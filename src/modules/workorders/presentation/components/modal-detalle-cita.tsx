@@ -1,0 +1,180 @@
+"use client";
+
+import {
+  Award,
+  Calendar,
+  CalendarClock,
+  ExternalLink,
+  FileText,
+  MapPin,
+  MessageCircle,
+  User,
+  Wrench,
+} from "lucide-react";
+import type { OrdenListaDto } from "../../contracts";
+import { BadgeEstadoOrden } from "./badge-estado-orden";
+import { formatCop, formatFecha, formatFechaHora, whatsappUrl } from "@/shared/presentation/format";
+import { Badge } from "@/shared/presentation/ui/badge";
+import { Button } from "@/shared/presentation/ui/button";
+import { Dialog } from "@/shared/presentation/ui/dialog";
+
+export interface ModalDetalleCitaProps {
+  orden: OrdenListaDto | null;
+  onClose: () => void;
+}
+
+export function ModalDetalleCita({ orden, onClose }: ModalDetalleCitaProps) {
+  const waHref = orden ? whatsappUrl(orden.cliente.telefono) : "#";
+  const sedeTitulo = orden
+    ? orden.sede.nombre
+      ? `${orden.sede.nombre} · ${orden.sede.municipio}`
+      : orden.sede.municipio
+    : "";
+
+  return (
+    <Dialog
+      open={orden !== null}
+      onClose={onClose}
+      title={orden ? `Cita #${orden.numero}` : "Detalle de la cita"}
+      description={orden ? orden.cliente.nombre : undefined}
+      size="md"
+    >
+      {orden ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle/45 px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono text-sm font-semibold text-foreground">
+                #{orden.numero}
+              </span>
+              <BadgeEstadoOrden estado={orden.estado} />
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+              <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span>{formatFechaHora(orden.fechaProgramada)}</span>
+            </div>
+          </div>
+
+          <dl className="grid gap-3 text-sm">
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <dt className="text-xs font-medium text-muted-foreground">Cliente</dt>
+              <dd className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">{orden.cliente.nombre}</span>
+                {waHref !== "#" ? (
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Escribir por WhatsApp a ${orden.cliente.nombre}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-success transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="tabular-nums">{orden.cliente.telefono}</span>
+                    <span>· WhatsApp</span>
+                  </a>
+                ) : (
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {orden.cliente.telefono}
+                  </span>
+                )}
+              </dd>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Sede</span>
+              </dt>
+              <dd className="mt-1 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">{sedeTitulo}</span>
+                  {orden.sede.linkMaps ? (
+                    <a
+                      href={orden.sede.linkMaps}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Abrir ubicación de ${orden.cliente.nombre} en Google Maps`}
+                      className="inline-flex items-center gap-1 rounded-lg text-xs font-medium text-primary transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span>Abrir en Google Maps</span>
+                      <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </div>
+                <p className="text-xs text-muted-foreground">{orden.sede.direccion}</p>
+              </dd>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <Wrench className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Servicio</span>
+              </dt>
+              <dd className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium text-foreground">{orden.servicio.nombre}</span>
+                {orden.servicio.requiereCertificado ? (
+                  <Badge variant="success">
+                    <Award className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Incluye certificado</span>
+                  </Badge>
+                ) : null}
+              </dd>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-border bg-card p-3.5">
+                <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Técnico asignado</span>
+                </dt>
+                <dd className="mt-1 font-medium text-foreground">
+                  {orden.tecnico ? (
+                    orden.tecnico.nombre
+                  ) : (
+                    <span className="text-muted-foreground">Sin asignar</span>
+                  )}
+                </dd>
+              </div>
+
+              <div className="rounded-xl border border-border bg-card p-3.5">
+                <dt className="text-xs font-medium text-muted-foreground">Valor cotizado</dt>
+                <dd className="mt-1 font-semibold tabular-nums text-foreground">
+                  {formatCop(orden.valorCotizado)}
+                </dd>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Próxima visita sugerida</span>
+              </dt>
+              <dd className="mt-1 font-medium text-foreground">
+                {formatFecha(orden.proximaVisita)}
+              </dd>
+            </div>
+
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Observaciones</span>
+              </dt>
+              <dd className="mt-1 max-w-[75ch] leading-5 text-foreground">
+                {orden.observaciones?.trim() ? (
+                  orden.observaciones
+                ) : (
+                  <span className="text-muted-foreground">Sin observaciones registradas</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="flex justify-end border-t border-border pt-4">
+            <Button variant="outline" onClick={onClose}>
+              Cerrar
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </Dialog>
+  );
+}
