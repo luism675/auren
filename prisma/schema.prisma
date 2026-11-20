@@ -1,0 +1,384 @@
+// =============================================================================
+// Plantilla de fumigación: modelo de datos del núcleo
+// -----------------------------------------------------------------------------
+// - Una instalación = una empresa. No hay tenantId (decisión consciente).
+// - Claves: id Int autoincremental (PK interna y FKs) + public_id UUIDv4 único
+//   (identificador externo expuesto en APIs y dominio). Excepción:
+//   ConfiguracionEmpresa (fila única id = 1).
+// - Dinero: siempre Decimal(12,2). Nunca Float.
+// - Borrado lógico (deletedAt) solo en Cliente y OrdenServicio.
+// - Cada slice es dueño de sus tablas (ver docs/slices.md). Las referencias
+//   entre slices son por id; el dominio no importa modelos de otro slice.
+// - La URL de la base de datos va en prisma.config.ts (Prisma 7).
+// =============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/shared/infrastructure/prisma/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ----------------------------------------------------------------------------
+// Enums
+// ----------------------------------------------------------------------------
+
+enum Rol {
+  ADMIN
+  ASESOR
+  TECNICO
+}
+
+enum TipoCliente {
+  PERSONA
+  EMPRESA
+}
+
+enum EstadoOrden {
+  NUEVO
+  PROGRAMADO
+  EN_PROCESO
+  FINALIZADO
+  CANCELADO
+  REPROGRAMADO
+}
+
+enum TipoEvidencia {
+  ANTES
+  DESPUES
+  OTRA
+}
+
+enum MetodoPago {
+  EFECTIVO
+  TRANSFERENCIA
+  TARJETA
+  OTRO
+}
+
+enum EstadoCobro {
+  PENDIENTE
+  PAGADO
+}
+
+enum EstadoReferido {
+  PENDIENTE
+  CONTACTADO
+  CONVERTIDO
+  DESCARTADO
+}
+
+// ----------------------------------------------------------------------------
+// identity
+// ----------------------------------------------------------------------------
+
+model Usuario {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  email        String   @unique
+  passwordHash String
+  nombre       String
+  apellido     String
+  telefono     String?
+  rol          Rol
+  activo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sesiones          SesionAuth[]
+  clientesCreados   Cliente[]       @relation("ClienteCreadoPor")
+  ordenesAsesor     OrdenServicio[] @relation("OrdenAsesor")
+  ordenesTecnico    OrdenServicio[] @relation("OrdenTecnico")
+  evidenciasSubidas Evidencia[]
+  portalTokens      PortalToken[]
+
+  @@index([rol, activo])
+  @@map("usuarios")
+}
+
+model SesionAuth {
+  id               Int      @id @default(autoincrement())
+  publicId         String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  usuarioId        Int
+  refreshTokenHash String
+  expiraEn         DateTime
+  revocada         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([expiraEn])
+  @@map("sesiones_auth")
+}
+
+// ----------------------------------------------------------------------------
+// customers
+// ----------------------------------------------------------------------------
+
+model Cliente {
+  id               Int         @id @default(autoincrement())
+  publicId         String      @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  tipo             TipoCliente @default(PERSONA)
+  nombre           String // persona o nombre comercial
+  apellido         String?
+  razonSocial      String?
+  documento        String? // cédula o NIT
+  telefono         String
+  correo           String?
+  codigoReferido   String      @unique // código que el cliente comparte desde el portal
+  aceptaContacto   Boolean     @default(false) // Ley 1581: consentimiento para contacto y referidos
+  consentimientoEn DateTime?
+  notas            String?
+  creadoPorId      Int?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  deletedAt        DateTime?
+
+  creadoPor          Usuario?        @relation("ClienteCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+  sedes              Sede[]
+  ordenes            OrdenServicio[]
+  portalTokens       PortalToken[]
+  referidosHechos    Referido[]      @relation("ReferidoReferidor")
+  referidoConvertido Referido[]      @relation("ReferidoConvertido")
+
+  @@index([telefono])
+  @@index([documento])
+  @@index([nombre, apellido])
+  @@index([deletedAt])
+  @@map("clientes")
+}
+
+model Sede {
+  id               Int      @id @default(autoincrement())
+  publicId         String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  clienteId        Int
+  nombre           String? // "Sede norte", "Casa"
+  direccion        String
+  barrio           String?
+  municipio        String
+  linkMaps         String?
+  tipoLugar        String? // casa, apartamento, local, bodega, restaurante...
+  contactoNombre   String?
+  contactoTelefono String?
+  notas            String? // restricciones de acceso, horarios, mascotas
+  activa           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  cliente Cliente         @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  ordenes OrdenServicio[]
+
+  @@index([clienteId])
+  @@index([municipio])
+  @@map("sedes")
+}
+
+// ----------------------------------------------------------------------------
+// catalog
+// ----------------------------------------------------------------------------
+
+model Servicio {
+  id                     Int      @id @default(autoincrement())
+  publicId               String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  nombre                 String   @unique
+  descripcion            String?
+  precioBase             Decimal? @db.Decimal(12, 2)
+  frecuenciaRefuerzoDias Int? // sugerencia para calcular la próxima visita
+  requiereCertificado    Boolean  @default(true)
+  activo                 Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  ordenes OrdenServicio[]
+
+  @@map("servicios")
+}
+
+// ----------------------------------------------------------------------------
+// workorders
+// ----------------------------------------------------------------------------
+
+model OrdenServicio {
+  id               Int         @id @default(autoincrement())
+  publicId         String      @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  numero           Int         @unique @default(autoincrement())
+  clienteId        Int
+  sedeId           Int
+  servicioId       Int
+  asesorId         Int?
+  tecnicoId        Int?
+  estado           EstadoOrden @default(NUEVO)
+  fechaProgramada  DateTime?
+  inicioReal       DateTime?
+  finReal          DateTime?
+  observaciones    String? // lo que pide el cliente o ve el asesor
+  observacionFinal String? // lo que reporta el técnico al terminar
+  valorCotizado    Decimal?    @db.Decimal(12, 2)
+  proximaVisita    DateTime? // fecha de refuerzo; alimenta retención
+  ordenOrigenId    Int? // si es un refuerzo, apunta a la orden original
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  deletedAt        DateTime?
+
+  cliente     Cliente         @relation(fields: [clienteId], references: [id])
+  sede        Sede            @relation(fields: [sedeId], references: [id])
+  servicio    Servicio        @relation(fields: [servicioId], references: [id])
+  asesor      Usuario?        @relation("OrdenAsesor", fields: [asesorId], references: [id], onDelete: SetNull)
+  tecnico     Usuario?        @relation("OrdenTecnico", fields: [tecnicoId], references: [id], onDelete: SetNull)
+  ordenOrigen OrdenServicio?  @relation("OrdenRefuerzo", fields: [ordenOrigenId], references: [id], onDelete: SetNull)
+  refuerzos   OrdenServicio[] @relation("OrdenRefuerzo")
+  evidencias  Evidencia[]
+  cobro       Cobro?
+  certificado Certificado?
+  valoracion  Valoracion?
+
+  @@index([estado, fechaProgramada])
+  @@index([tecnicoId, fechaProgramada])
+  @@index([clienteId])
+  @@index([proximaVisita])
+  @@index([deletedAt])
+  @@map("ordenes_servicio")
+}
+
+model Evidencia {
+  id          Int           @id @default(autoincrement())
+  publicId    String        @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  ordenId     Int
+  tipo        TipoEvidencia @default(OTRA)
+  ruta        String // ruta en el almacenamiento (detrás del puerto FileStorage)
+  subidaPorId Int?
+  createdAt   DateTime      @default(now())
+
+  orden     OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  subidaPor Usuario?      @relation(fields: [subidaPorId], references: [id], onDelete: SetNull)
+
+  @@index([ordenId])
+  @@map("evidencias")
+}
+
+// ----------------------------------------------------------------------------
+// billing
+// ----------------------------------------------------------------------------
+
+model Cobro {
+  id            Int         @id @default(autoincrement())
+  publicId      String      @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  ordenId       Int         @unique
+  valor         Decimal     @db.Decimal(12, 2)
+  metodo        MetodoPago?
+  estado        EstadoCobro @default(PENDIENTE)
+  referencia    String? // referencia de la transferencia
+  numeroFactura String? // la facturación electrónica vive en el proveedor del cliente
+  pagadoEn      DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+
+  @@index([estado])
+  @@map("cobros")
+}
+
+// ----------------------------------------------------------------------------
+// certificates
+// ----------------------------------------------------------------------------
+
+model Certificado {
+  id        Int      @id @default(autoincrement())
+  publicId  String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  ordenId   Int      @unique
+  codigo    String   @unique // código corto para validar el certificado
+  emitidoEn DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+
+  @@map("certificados")
+}
+
+// ----------------------------------------------------------------------------
+// portal
+// ----------------------------------------------------------------------------
+
+model PortalToken {
+  id          Int       @id @default(autoincrement())
+  publicId    String    @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  clienteId   Int
+  tokenHash   String    @unique // se guarda el hash, nunca el token
+  expiraEn    DateTime
+  revocadoEn  DateTime?
+  ultimoUsoEn DateTime?
+  creadoPorId Int?
+  createdAt   DateTime  @default(now())
+
+  cliente   Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  creadoPor Usuario? @relation(fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([clienteId])
+  @@index([expiraEn])
+  @@map("portal_tokens")
+}
+
+// ----------------------------------------------------------------------------
+// retention
+// ----------------------------------------------------------------------------
+
+model Valoracion {
+  id         Int       @id @default(autoincrement())
+  publicId   String    @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  ordenId    Int       @unique
+  conforme   Boolean // false = el cliente reporta un problema
+  puntaje    Int? // 1 a 5
+  comentario String?
+  atendidaEn DateTime? // el asesor ya hizo seguimiento
+  createdAt  DateTime  @default(now())
+
+  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+
+  @@index([conforme, atendidaEn])
+  @@map("valoraciones")
+}
+
+model Referido {
+  id                  Int            @id @default(autoincrement())
+  publicId            String         @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  referidorId         Int
+  nombre              String
+  telefono            String
+  estado              EstadoReferido @default(PENDIENTE)
+  clienteConvertidoId Int?
+  recompensaEntregada Boolean        @default(false) // el asesor la entrega a mano al principio
+  notas               String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  referidor         Cliente  @relation("ReferidoReferidor", fields: [referidorId], references: [id], onDelete: Cascade)
+  clienteConvertido Cliente? @relation("ReferidoConvertido", fields: [clienteConvertidoId], references: [id], onDelete: SetNull)
+
+  @@index([referidorId])
+  @@index([estado])
+  @@map("referidos")
+}
+
+// ----------------------------------------------------------------------------
+// settings (una sola fila: id = 1)
+// ----------------------------------------------------------------------------
+
+model ConfiguracionEmpresa {
+  id                 Int      @id @default(1)
+  nombre             String
+  nit                String?
+  telefono           String?
+  correo             String?
+  direccion          String?
+  logoRuta           String?
+  colorPrimario      String   @default("#0F766E")
+  textoCertificado   String? // texto legal o de garantía que sale en el certificado
+  diasVigenciaPortal Int      @default(30)
+  updatedAt          DateTime @updatedAt
+
+  @@map("configuracion_empresa")
+}

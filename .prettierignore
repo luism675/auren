@@ -1,0 +1,6 @@
+.next
+.agents
+node_modules
+pnpm-lock.yaml
+src/shared/infrastructure/prisma/generated
+.uploads

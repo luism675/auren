@@ -1,0 +1,175 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  /* Superficies y tinta */
+  --background: hsl(120 8% 96%);
+  --foreground: hsl(153 21% 8%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(153 21% 8%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(153 21% 8%);
+  --surface-subtle: hsl(140 10% 93%);
+
+  /* Marca y acentos (sobrescribible por ConfiguracionEmpresa.colorPrimario) */
+  --primary: hsl(160 61% 15%);
+  --primary-foreground: hsl(0 0% 100%);
+  --highlight: hsl(79 77% 67%);
+  --highlight-foreground: hsl(153 47% 11%);
+
+  /* Secundarios y neutros */
+  --secondary: hsl(140 10% 93%);
+  --secondary-foreground: hsl(153 21% 8%);
+  --muted: hsl(140 10% 93%);
+  --muted-foreground: hsl(148 7% 39%);
+  --accent: hsl(140 10% 93%);
+  --accent-foreground: hsl(153 21% 8%);
+
+  /* Bordes y foco */
+  --border: hsl(135 11% 90%);
+  --input: hsl(140 9% 85%);
+  --ring: hsl(160 61% 15%);
+
+  /* Estados semánticos */
+  --success: hsl(142 71% 29%);
+  --success-foreground: hsl(0 0% 100%);
+  --success-soft: hsl(144 54% 94%);
+
+  --info: hsl(224 76% 48%);
+  --info-foreground: hsl(0 0% 100%);
+  --info-soft: hsl(218 100% 96%);
+
+  --warning: hsl(32 95% 37%);
+  --warning-foreground: hsl(0 0% 100%);
+  --warning-soft: hsl(48 96% 89%);
+
+  --destructive: hsl(0 74% 42%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --destructive-soft: hsl(0 93% 94%);
+
+  --reprogrammed: hsl(263 70% 50%);
+  --reprogrammed-foreground: hsl(0 0% 100%);
+  --reprogrammed-soft: hsl(270 100% 95%);
+
+  /* Radios y elevación */
+  --radius: 0.75rem;
+  --shadow-card: 0 1px 2px rgba(15, 31, 24, 0.04), 0 8px 24px -12px rgba(15, 31, 24, 0.06);
+  --shadow-popover: 0 4px 12px rgba(15, 31, 24, 0.08), 0 16px 32px -12px rgba(15, 31, 24, 0.12);
+}
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-surface-subtle: var(--surface-subtle);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-reprogrammed: var(--reprogrammed);
+  --color-reprogrammed-foreground: var(--reprogrammed-foreground);
+  --color-reprogrammed-soft: var(--reprogrammed-soft);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 8px);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-popover: var(--shadow-popover);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-subtle);
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 100%
+  );
+  animation: skeleton-shimmer 1.45s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+.table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after {
+    animation: none;
+    display: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
