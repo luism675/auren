@@ -45,7 +45,7 @@ Nunca se edita una migración ya aplicada en una instalación de cliente. Si est
 | Número visible de orden | `numero Int @unique @default(autoincrement())`; el `id` nunca se muestra |
 | Dinero | `Decimal @db.Decimal(12, 2)`. Nunca `Float` |
 | Fechas | `DateTime` en UTC; `createdAt` y `updatedAt` en todas las tablas con ciclo de vida |
-| Borrado | Lógico (`deletedAt`) solo en `Cliente` y `OrdenServicio`. En el resto se desactiva (`activo`) o se borra de verdad |
+| Borrado | Lógico (`deletedAt`) en `Usuario`, `Cliente` y `OrdenServicio`. En el resto se desactiva (`activo`) o se borra de verdad |
 | Enums | Valores en `MAYUSCULAS_CON_GUION_BAJO`. Agregar un valor es seguro; quitar o renombrar exige migración de datos |
 | Relaciones | Siempre con `onDelete` explícito: `Cascade` si el hijo no existe sin el padre, `SetNull` si es opcional, `Restrict` si no debe borrarse |
 | Textos libres | `String?`. Los campos que el sistema usa para decidir son enums, no texto |

@@ -112,7 +112,7 @@ Agrega esto a `eslint.config.mjs` para que lo verifique el linter:
 | `certificates` | Certificado de servicio en PDF y validación por código |
 | `retention` | Valoraciones, referidos y clientes por vencer |
 | `portal` | Acceso del cliente por enlace único |
-| `dashboard` | Resumen del día y del mes (solo lectura) |
+| `dashboard` | Resumen del día y acumulado histórico (solo lectura) |
 | `settings` | Datos de la empresa, logo y color |
 
 Detalle completo en `docs/slices.md`.

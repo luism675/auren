@@ -1,21 +1,39 @@
-import type { TecnicoResumenDto } from "./contracts";
-import { listarUsuariosMock } from "./infrastructure/mock-usuarios";
+import type { Actor, Rol } from "@/shared/application/actor";
+import { ForbiddenError, UnauthorizedError } from "@/shared/domain/errors";
+import { makeIdentity, makeUsuariosQuery, type UsuariosQuery } from "./composition";
+import { leerTokenSesion, NOMBRE_COOKIE_SESION } from "./session-cookie";
 
 /** Puerto de solo lectura para consultar técnicos desde otros slices. */
-export interface UsuariosQuery {
-  listarTecnicos(): Promise<TecnicoResumenDto[]>;
-  obtenerNombre(id: string): Promise<string | null>;
+export type { UsuariosQuery };
+
+/** Fábrica del puerto de consulta de usuarios y técnicos activos. */
+export { makeUsuariosQuery };
+
+/** Nombre de la cookie httpOnly que almacena el token de sesión activo. */
+export { NOMBRE_COOKIE_SESION };
+
+/** Obtiene la sesión y el usuario actual a partir del token de cookie o devuelve null. */
+export async function obtenerSesionDesdeToken(token: string | null | undefined) {
+  return makeIdentity().obtenerUsuarioActual.ejecutar(token ?? null);
 }
 
-/** Fábrica en memoria de UsuariosQuery para desarrollo sin base de datos. */
-export function makeMockUsuariosQuery(): UsuariosQuery {
-  return {
-    async listarTecnicos() {
-      return listarUsuariosMock({ rol: "TECNICO", estado: "ACTIVOS" });
-    },
-    async obtenerNombre(id: string) {
-      const usuario = listarUsuariosMock().find((u) => u.id === id);
-      return usuario ? `${usuario.nombre} ${usuario.apellido}` : null;
-    },
-  };
+/** Obtiene el actor autenticado desde la cookie de sesión o devuelve null. */
+export async function getActor(req: Request): Promise<Actor | null> {
+  const token = leerTokenSesion(req);
+  const actual = await obtenerSesionDesdeToken(token);
+  if (!actual) return null;
+
+  return { id: actual.usuario.id, rol: actual.usuario.rol };
+}
+
+/** Exige sesión válida y rol autorizado; lanza UnauthorizedError o ForbiddenError. */
+export async function requireRole(req: Request, roles: readonly Rol[]): Promise<Actor> {
+  const actor = await getActor(req);
+  if (!actor) {
+    throw new UnauthorizedError("Debes iniciar sesión para continuar");
+  }
+  if (!roles.includes(actor.rol)) {
+    throw new ForbiddenError("No tienes permisos para realizar esta acción");
+  }
+  return actor;
 }

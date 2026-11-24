@@ -1,21 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
   Calendar,
   CalendarDays,
-  ExternalLink,
   HeartHandshake,
-  LogOut,
+  LayoutDashboard,
   Menu,
-  Plus,
   Settings,
   ShieldCheck,
   UserCog,
-  UserPlus,
   Users,
   Wallet,
   Wrench,
@@ -23,7 +20,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Rol } from "@/shared/application/actor";
+import { Badge, type BadgeProps } from "@/shared/presentation/ui/badge";
 import { cn } from "@/shared/presentation/ui/utils";
+import { AccionesHeader } from "./acciones-header";
+import { AvatarPerfilActual } from "./avatar-perfil-selector";
 
 interface NavItem {
   label: string;
@@ -33,6 +33,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
+  { label: "Resumen", href: "/resumen", icon: LayoutDashboard, roles: ["ADMIN", "ASESOR"] },
   { label: "Citas", href: "/citas", icon: Calendar, roles: ["ADMIN", "ASESOR"] },
   { label: "Calendario", href: "/calendario", icon: CalendarDays, roles: ["ADMIN", "ASESOR"] },
   { label: "Clientes", href: "/clientes", icon: Users, roles: ["ADMIN", "ASESOR"] },
@@ -44,26 +45,49 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Configuración", href: "/configuracion", icon: Settings, roles: ["ADMIN"] },
 ];
 
-const ROL_ACTUAL: Rol = "ADMIN";
+export interface UsuarioPanelResumen {
+  nombre: string;
+  apellido: string;
+  email: string;
+  rol: Rol;
+  avatar?: string | null;
+}
+
+const ROL_BADGE_CONFIG: Record<
+  Rol,
+  { label: string; variant: NonNullable<BadgeProps["variant"]> }
+> = {
+  ADMIN: { label: "Admin", variant: "reprogrammed" },
+  ASESOR: { label: "Asesor", variant: "info" },
+  TECNICO: { label: "Operario", variant: "warning" },
+};
 
 function SidebarContent({
   pathname,
+  usuario,
   onNavigate,
 }: {
   pathname: string;
+  usuario?: UsuarioPanelResumen | null;
   onNavigate?: () => void;
 }) {
-  const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(ROL_ACTUAL));
+  const rolEfectivo: Rol = usuario?.rol ?? "ADMIN";
+  const badgeRol = ROL_BADGE_CONFIG[rolEfectivo];
+  const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(rolEfectivo));
+  const nombreVisible = usuario
+    ? `${usuario.nombre} ${usuario.apellido}`.trim()
+    : "Administrador";
+  const subtituloVisible = usuario?.email ?? "Auren Fumigación";
 
   return (
     <div className="flex h-full flex-col justify-between p-4">
       <div className="space-y-6">
         <Link
-          href="/citas"
+          href="/resumen"
           onClick={onNavigate}
           className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div className="min-w-0">
@@ -72,85 +96,99 @@ function SidebarContent({
           </div>
         </Link>
 
-        <nav aria-label="Navegación principal" className="space-y-1">
-          {visibleItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium",
-                  "transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isActive
-                    ? "bg-surface-subtle text-foreground"
-                    : "text-muted-foreground hover:bg-surface-subtle/60 hover:text-foreground",
-                )}
-              >
-                <Icon className={cn("h-4 w-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        {visibleItems.length > 0 ? (
+          <nav aria-label="Navegación principal" className="space-y-1">
+            {visibleItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium",
+                    "transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isActive
+                      ? "bg-surface-subtle text-foreground"
+                      : "text-muted-foreground hover:bg-surface-subtle/60 hover:text-foreground",
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "h-4 w-4 shrink-0",
+                      isActive ? "text-primary" : "text-muted-foreground",
+                    )}
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        ) : (
+          <div className="rounded-xl border border-border bg-surface-subtle/50 p-3 text-xs leading-relaxed text-muted-foreground">
+            El rol <span className="font-medium text-foreground">Operario</span> utiliza la aplicación móvil nativa (APK offline-first) para gestionar sus órdenes en campo.
+          </div>
+        )}
       </div>
 
-      <div className="space-y-2">
-        <div className="rounded-xl border border-border bg-background/70 px-3 py-2.5">
-          <p className="truncate text-xs font-medium text-foreground">Administrador</p>
-          <p className="truncate text-xs text-muted-foreground">Auren Fumigación · Demo</p>
+      <Link
+        href="/perfil"
+        onClick={onNavigate}
+        aria-current={pathname === "/perfil" ? "page" : undefined}
+        title="Configuración de mi perfil"
+        className={cn(
+          "block rounded-xl border p-3 transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          pathname === "/perfil"
+            ? "border-primary/40 bg-surface-subtle"
+            : "border-border bg-background/70 hover:bg-surface-subtle/60",
+        )}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <AvatarPerfilActual
+              seedBase={usuario?.email ?? nombreVisible}
+              avatar={usuario?.avatar}
+              className="h-9 w-9 ring-1 ring-border"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-foreground">{nombreVisible}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{subtituloVisible}</p>
+            </div>
+          </div>
+          <Badge variant={badgeRol.variant} dot className="shrink-0">
+            {badgeRol.label}
+          </Badge>
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <Link
-            href="/portal/demo-cliente"
-            onClick={onNavigate}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 py-2 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <span className="truncate">Portal</span>
-          </Link>
-          <Link
-            href="/iniciar-sesion"
-            onClick={onNavigate}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 py-2 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">Salir</span>
-          </Link>
-        </div>
-      </div>
+      </Link>
     </div>
   );
 }
 
-export function PanelShell({ children }: { children: React.ReactNode }) {
+export function PanelShell({
+  children,
+  usuario,
+}: {
+  children: React.ReactNode;
+  usuario?: UsuarioPanelResumen | null;
+}) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
-  const quickMenuRef = useRef<HTMLDivElement>(null);
+  const rolEfectivo: Rol = usuario?.rol ?? "ADMIN";
+  const matchedNav = NAV_ITEMS.find(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+  );
+  const sinAccesoRuta =
+    rolEfectivo === "TECNICO" || Boolean(matchedNav && !matchedNav.roles.includes(rolEfectivo));
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setQuickMenuOpen(false);
-        setMobileMenuOpen(false);
-      }
-    }
-    function handleClickOutside(event: MouseEvent) {
-      if (quickMenuRef.current && !quickMenuRef.current.contains(event.target as Node)) {
-        setQuickMenuOpen(false);
-      }
+      if (event.key === "Escape") setMobileMenuOpen(false);
     }
     document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   return (
@@ -158,12 +196,17 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
       <div className="flex w-full gap-5 md:h-full md:min-h-0">
         <aside className="hidden w-60 shrink-0 lg:block lg:h-full">
           <div className="h-full rounded-2xl border border-border bg-card shadow-card">
-            <SidebarContent pathname={pathname} />
+            <SidebarContent pathname={pathname} usuario={usuario} />
           </div>
         </aside>
 
         {mobileMenuOpen ? (
-          <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menú lateral">
+          <div
+            className="fixed inset-0 z-40 lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú lateral"
+          >
             <div
               className="fixed inset-0 bg-foreground/20 backdrop-blur-[1px] transition-opacity duration-200"
               onClick={() => setMobileMenuOpen(false)}
@@ -177,110 +220,59 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
               >
                 <X className="h-4 w-4" />
               </button>
-              <SidebarContent pathname={pathname} onNavigate={() => setMobileMenuOpen(false)} />
+              <SidebarContent
+                pathname={pathname}
+                usuario={usuario}
+                onNavigate={() => setMobileMenuOpen(false)}
+              />
             </div>
           </div>
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:h-full md:min-h-0">
-          <header className="flex shrink-0 items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border/70 pb-3">
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Abrir menú"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-card transition-transform duration-150 active:scale-[0.97] lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-card transition-transform duration-150 active:scale-[0.97] lg:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
               <Link
-                href="/citas"
-                className="flex items-center gap-2 text-sm font-semibold text-foreground lg:hidden"
+                href="/resumen"
+                className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground lg:hidden"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                   <ShieldCheck className="h-4 w-4" />
                 </span>
-                <span>Auren Control</span>
+                <span className="truncate">Auren Control</span>
               </Link>
             </div>
 
-            <div className="relative ml-auto" ref={quickMenuRef}>
-              <button
-                type="button"
-                onClick={() => setQuickMenuOpen((prev) => !prev)}
-                aria-expanded={quickMenuOpen}
-                aria-haspopup="menu"
-                aria-label="Crear nuevo registro"
-                className={cn(
-                  "inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card",
-                  "transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
-                  "hover:bg-primary/92 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                )}
-              >
-                <Plus className={cn("h-5 w-5 transition-transform duration-150", quickMenuOpen && "rotate-45")} />
-              </button>
-
-              {quickMenuOpen ? (
-                <div
-                  role="menu"
-                  className={cn(
-                    "absolute top-12 right-0 z-30 w-52 origin-top-right rounded-2xl border border-border bg-popover p-1.5 shadow-popover",
-                    "transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
-                    "starting:scale-95 starting:opacity-0",
-                  )}
-                >
-                  <Link
-                    href="/citas/nueva"
-                    role="menuitem"
-                    onClick={() => setQuickMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-surface-subtle"
-                  >
-                    <Calendar className="h-4 w-4 text-primary" />
-                    <span>Nueva cita</span>
-                  </Link>
-                  <Link
-                    href="/clientes/nuevo"
-                    role="menuitem"
-                    onClick={() => setQuickMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-surface-subtle"
-                  >
-                    <UserPlus className="h-4 w-4 text-primary" />
-                    <span>Nuevo cliente</span>
-                  </Link>
-                  <Link
-                    href="/contabilidad"
-                    role="menuitem"
-                    onClick={() => setQuickMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-surface-subtle"
-                  >
-                    <Wallet className="h-4 w-4 text-primary" />
-                    <span>Contabilidad</span>
-                  </Link>
-                  <Link
-                    href="/servicios"
-                    role="menuitem"
-                    onClick={() => setQuickMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-surface-subtle"
-                  >
-                    <Wrench className="h-4 w-4 text-primary" />
-                    <span>Gestionar servicios</span>
-                  </Link>
-                  <Link
-                    href="/empleados"
-                    role="menuitem"
-                    onClick={() => setQuickMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-surface-subtle"
-                  >
-                    <UserCog className="h-4 w-4 text-primary" />
-                    <span>Gestionar empleados</span>
-                  </Link>
-                </div>
-              ) : null}
-            </div>
+            <AccionesHeader rol={usuario?.rol ?? "ADMIN"} />
           </header>
 
           <main className="flex min-h-0 min-w-0 flex-1 flex-col md:overflow-hidden">
-            {children}
+            {sinAccesoRuta ? (
+              <div className="flex flex-1 items-center justify-center p-6">
+                <div className="max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-card">
+                  <p className="text-base font-semibold text-foreground">
+                    {rolEfectivo === "TECNICO"
+                      ? "Acceso exclusivo desde la app móvil (APK)"
+                      : "Sección reservada para administradores"}
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    {rolEfectivo === "TECNICO"
+                      ? "Las cuentas de operario trabajan desde la aplicación nativa offline-first para operar en campo sin depender de datos móviles o Wi-Fi."
+                      : "Tu rol actual (Asesor) no tiene permisos para acceder a esta sección del panel."}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              children
+            )}
           </main>
         </div>
       </div>

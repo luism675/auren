@@ -61,6 +61,7 @@ export function LoginPage() {
       const res = await loginMutation.mutateAsync(values);
       toast.success(`Bienvenido, ${res.usuario.nombre}`);
       router.push("/citas");
+      router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
         for (const detail of err.details ?? []) {

@@ -131,8 +131,8 @@ Resumen en solo lectura.
 - **Tablas:** ninguna
 - **Casos de uso:** `ObtenerResumen` (servicios de hoy y del mes por estado, total de pagos pendientes, cantidad de clientes por vencer, valoraciones sin atender)
 - **Endpoints:** `GET /api/dashboard`
-- **Pantallas:** `/dashboard` (inicio del panel)
-- **Notas:** solo usa puertos de consulta (`OrdenesQuery`, `CobrosQuery`, `RetencionQuery`). Una sola petición, sin agregaciones pesadas.
+- **Pantallas:** `/resumen` (inicio del panel)
+- **Notas:** solo usa puertos de consulta (`OrdenesQuery`, `CobrosQuery`, `RetencionQuery`). Una sola petición, sin agregaciones pesadas. La vista se construyó primero con datos de ejemplo en `presentation/mock/`; el contrato del endpoint se define cuando exista el backend.
 - **Depende de:** `workorders`, `billing`, `retention`
 
 ## 10. settings

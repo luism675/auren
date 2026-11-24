@@ -1,0 +1,60 @@
+import type { ServiciosQuery } from "@/modules/catalog";
+import type { ClientesQuery } from "@/modules/customers";
+import type { UsuariosQuery } from "@/modules/identity";
+import type { OrdenListaDto } from "../contracts";
+import type { OrdenRecord } from "../domain/work-order";
+
+export interface HidratacionOrdenDeps {
+  clientes: ClientesQuery;
+  servicios: ServiciosQuery;
+  usuarios: UsuariosQuery;
+}
+
+/** Proyecta un registro interno de orden a su DTO de lectura cruzando puertos de consulta. */
+export async function hidratarOrden(
+  record: OrdenRecord,
+  deps: HidratacionOrdenDeps,
+): Promise<OrdenListaDto> {
+  const [sedeMatch, servicio, tecnicoNombre] = await Promise.all([
+    deps.clientes.obtenerSede(record.sedeId),
+    deps.servicios.obtener(record.servicioId),
+    record.tecnicoId ? deps.usuarios.obtenerNombre(record.tecnicoId) : Promise.resolve(null),
+  ]);
+
+  const clienteNombre = sedeMatch
+    ? sedeMatch.cliente.tipo === "PERSONA"
+      ? `${sedeMatch.cliente.nombre} ${sedeMatch.cliente.apellido ?? ""}`.trim()
+      : sedeMatch.cliente.nombre
+    : "Cliente no disponible";
+
+  return {
+    id: record.id,
+    numero: record.numero,
+    estado: record.estado,
+    fechaProgramada: record.fechaProgramada,
+    valorCotizado: record.valorCotizado,
+    observaciones: record.observaciones,
+    proximaVisita: record.proximaVisita,
+    createdAt: record.createdAt,
+    cliente: {
+      id: record.clienteId,
+      nombre: clienteNombre,
+      telefono: sedeMatch?.cliente.telefono ?? "",
+    },
+    sede: {
+      id: record.sedeId,
+      nombre: sedeMatch?.sede.nombre ?? null,
+      direccion: sedeMatch?.sede.direccion ?? "Sin dirección",
+      municipio: sedeMatch?.sede.municipio ?? "",
+      linkMaps: sedeMatch?.sede.linkMaps ?? null,
+    },
+    servicio: {
+      id: record.servicioId,
+      nombre: servicio?.nombre ?? "Servicio",
+      requiereCertificado: servicio?.requiereCertificado ?? true,
+    },
+    tecnico: record.tecnicoId
+      ? { id: record.tecnicoId, nombre: tecnicoNombre ?? "Técnico" }
+      : null,
+  };
+}

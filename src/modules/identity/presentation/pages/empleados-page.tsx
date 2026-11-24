@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Search, SearchX, ShieldCheck, UserCog, UserPlus, Users, Wrench, X, type LucideIcon } from "lucide-react";
 import type { FiltrosUsuarios, Rol, UsuarioDto } from "../../contracts";
 import { useUsuarios } from "../hooks/use-usuarios";
+import { ModalEliminarEmpleado } from "../components/modal-eliminar-empleado";
 import { ModalConfirmarEstadoEmpleado, ModalEmpleadoForm } from "../components/modal-empleado";
 import { TablaEmpleados, TablaEmpleadosSkeleton } from "../components/tabla-empleados";
 import { ApiError } from "@/shared/presentation/api-client";
@@ -120,6 +121,7 @@ export function EmpleadosPage() {
   const [estado, setEstado] = useState<FiltroEstado>("TODOS");
   const [modalForm, setModalForm] = useState<{ open: boolean; empleado: UsuarioDto | null }>({ open: false, empleado: null });
   const [empleadoEstado, setEmpleadoEstado] = useState<UsuarioDto | null>(null);
+  const [empleadoEliminar, setEmpleadoEliminar] = useState<UsuarioDto | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setBusquedaDebounced(busqueda), 200);
@@ -260,12 +262,14 @@ export function EmpleadosPage() {
             items={items}
             onEditar={(usuario) => setModalForm({ open: true, empleado: usuario })}
             onToggleActivo={setEmpleadoEstado}
+            onEliminar={setEmpleadoEliminar}
           />
         )}
       </div>
 
       <ModalEmpleadoForm open={modalForm.open} empleado={modalForm.empleado} onClose={() => setModalForm({ open: false, empleado: null })} />
       <ModalConfirmarEstadoEmpleado empleado={empleadoEstado} onClose={() => setEmpleadoEstado(null)} />
+      <ModalEliminarEmpleado empleado={empleadoEliminar} onClose={() => setEmpleadoEliminar(null)} />
     </section>
   );
 }

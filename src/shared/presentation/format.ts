@@ -15,6 +15,13 @@ const fechaFormatter = new Intl.DateTimeFormat("es-CO", {
   timeZone: "America/Bogota",
 });
 
+const fechaLargaFormatter = new Intl.DateTimeFormat("es-CO", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "America/Bogota",
+});
+
 const horaFormatter = new Intl.DateTimeFormat("es-CO", {
   timeStyle: "short",
   timeZone: "America/Bogota",
@@ -46,6 +53,14 @@ export function formatHora(iso: string | null | undefined): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "--:--";
   return horaFormatter.format(date);
+}
+
+/** Fecha con día de la semana, por ejemplo "viernes, 20 de noviembre". */
+export function formatFechaLarga(iso: string | null | undefined): string {
+  if (!iso) return "Sin fecha";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Sin fecha";
+  return fechaLargaFormatter.format(date);
 }
 
 export function normalizarTelefono(tel: string): string {

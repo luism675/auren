@@ -10,10 +10,22 @@ export interface TecnicoResumenDto {
   telefono: string | null;
 }
 
+export interface AvatarFavoritoIconoDto {
+  styleId: string;
+  variacion: string;
+}
+
+export interface AvatarFavoritosDto {
+  iconos: AvatarFavoritoIconoDto[];
+  lotes: number[];
+}
+
 export interface UsuarioDto extends TecnicoResumenDto {
   email: string;
   rol: Rol;
   activo: boolean;
+  avatar?: string | null;
+  avatarFavoritos?: AvatarFavoritosDto | null;
   createdAt: string;
 }
 
@@ -72,6 +84,65 @@ export type CrearUsuarioDto = z.output<typeof crearUsuarioSchema>;
 export type ActualizarUsuarioInput = z.input<typeof actualizarUsuarioSchema>;
 export type ActualizarUsuarioDto = z.output<typeof actualizarUsuarioSchema>;
 
+export const actualizarMiPerfilSchema = z.object({
+  nombre: z.string().trim().min(2, "Ingresa el nombre (mínimo 2 caracteres)"),
+  apellido: z.string().trim().min(2, "Ingresa el apellido (mínimo 2 caracteres)"),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine(
+      (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+      "Ingresa un correo electrónico válido",
+    ),
+  telefono: z
+    .string()
+    .trim()
+    .refine(
+      (val) => val === "" || val.replace(/\D/g, "").length >= 7,
+      "Ingresa un teléfono válido de al menos 7 dígitos",
+    ),
+  avatar: z.string().trim().max(120).nullable().optional(),
+  avatarFavoritos: z
+    .object({
+      iconos: z.array(
+        z.object({
+          styleId: z.string().trim().min(1).max(60),
+          variacion: z.string().trim().min(1).max(120),
+        }),
+      ),
+      lotes: z.array(z.number().int().min(0)),
+    })
+    .nullable()
+    .optional(),
+});
+
+export type ActualizarMiPerfilInput = z.input<typeof actualizarMiPerfilSchema>;
+export type ActualizarMiPerfilDto = z.output<typeof actualizarMiPerfilSchema>;
+
+export const cambiarMiPasswordSchema = z
+  .object({
+    passwordActual: z
+      .string()
+      .min(8, "Ingresa tu contraseña actual (mínimo 8 caracteres)"),
+    passwordNueva: z
+      .string()
+      .min(8, "La nueva contraseña debe tener al menos 8 caracteres"),
+    confirmarPassword: z.string().min(8, "Confirma tu nueva contraseña"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.passwordNueva !== data.confirmarPassword) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["confirmarPassword"],
+        message: "Las contraseñas no coinciden",
+      });
+    }
+  });
+
+export type CambiarMiPasswordInput = z.input<typeof cambiarMiPasswordSchema>;
+export type CambiarMiPasswordDto = z.output<typeof cambiarMiPasswordSchema>;
+
 export interface FiltrosUsuarios {
   q?: string;
   rol?: Rol | "TODOS";
@@ -87,7 +158,7 @@ export const loginSchema = z.object({
       (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido",
     ),
-  password: z.string().min(6, "Ingresa tu contraseña (mínimo 6 caracteres)"),
+  password: z.string().min(8, "Ingresa tu contraseña (mínimo 8 caracteres)"),
 });
 
 export const registroSchema = z
@@ -123,9 +194,15 @@ export const registroSchema = z
   });
 
 export type LoginInput = z.input<typeof loginSchema>;
+export type LoginDto = z.output<typeof loginSchema>;
 export type RegistroInput = z.input<typeof registroSchema>;
+export type RegistroDto = z.output<typeof registroSchema>;
 
 export interface AuthSessionResponse {
   usuario: UsuarioDto;
   mensaje: string;
+}
+
+export interface SesionActualResponse {
+  usuario: UsuarioDto;
 }

@@ -1,55 +1,61 @@
+import { z } from "zod";
+import { requireRole } from "@/modules/identity";
 import { handle, json, readJson } from "@/shared/presentation/http";
+import { makeBilling } from "./composition";
 import {
   actualizarFacturaSchema,
   ESTADOS_CAJA,
   METODOS_PAGO,
   registrarPagoSchema,
-  type EstadoCaja,
-  type MetodoPago,
 } from "./contracts";
-import {
-  actualizarFacturaMock,
-  listarMovimientosCajaMock,
-  registrarPagoMock,
-} from "./infrastructure/mock-cobros-store";
 
-function parseEstadoCaja(raw: string | null): EstadoCaja | "TODOS" {
-  if (raw && (ESTADOS_CAJA as readonly string[]).includes(raw)) {
-    return raw as EstadoCaja;
-  }
-  return "TODOS";
-}
+const filtrosQuerySchema = z.object({
+  q: z.string().optional(),
+  estadoCaja: z.enum([...ESTADOS_CAJA, "TODOS"]).optional().catch("TODOS"),
+  metodo: z.enum([...METODOS_PAGO, "TODOS"]).optional().catch("TODOS"),
+});
 
-function parseMetodo(raw: string | null): MetodoPago | "TODOS" {
-  if (raw && (METODOS_PAGO as readonly string[]).includes(raw)) {
-    return raw as MetodoPago;
-  }
-  return "TODOS";
-}
+const idParamSchema = z.object({
+  id: z.string().trim().min(1, "Identificador de cobro requerido"),
+});
 
 export const cobros = {
   GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const url = new URL(req.url);
-    const q = url.searchParams.get("q") ?? undefined;
-    const estadoCaja = parseEstadoCaja(url.searchParams.get("estadoCaja"));
-    const metodo = parseMetodo(url.searchParams.get("metodo"));
+    const parsed = filtrosQuerySchema.parse({
+      q: url.searchParams.get("q") ?? undefined,
+      estadoCaja: url.searchParams.get("estadoCaja") ?? undefined,
+      metodo: url.searchParams.get("metodo") ?? undefined,
+    });
 
-    return json(listarMovimientosCajaMock({ q, estadoCaja, metodo }));
+    return json(
+      await makeBilling().listarMovimientosCaja.ejecutar(
+        {
+          q: parsed.q,
+          estadoCaja: parsed.estadoCaja ?? "TODOS",
+          metodo: parsed.metodo ?? "TODOS",
+        },
+        actor,
+      ),
+    );
   }),
 };
 
 export const cobroPorId = {
   PATCH: handle(async (req, ctx) => {
-    const { id } = await ctx.params;
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
     const dto = actualizarFacturaSchema.parse(await readJson(req));
-    return json(actualizarFacturaMock(id ?? "", dto));
+    return json(await makeBilling().actualizarNumeroFactura.ejecutar(id, dto, actor));
   }),
 };
 
 export const cobroPago = {
   POST: handle(async (req, ctx) => {
-    const { id } = await ctx.params;
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
     const dto = registrarPagoSchema.parse(await readJson(req));
-    return json(registrarPagoMock(id ?? "", dto));
+    return json(await makeBilling().registrarPago.ejecutar(id, dto, actor));
   }),
 };

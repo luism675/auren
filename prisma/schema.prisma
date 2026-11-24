@@ -6,7 +6,7 @@
 //   (identificador externo expuesto en APIs y dominio). Excepción:
 //   ConfiguracionEmpresa (fila única id = 1).
 // - Dinero: siempre Decimal(12,2). Nunca Float.
-// - Borrado lógico (deletedAt) solo en Cliente y OrdenServicio.
+// - Borrado lógico (deletedAt) en Usuario, Cliente y OrdenServicio.
 // - Cada slice es dueño de sus tablas (ver docs/slices.md). Las referencias
 //   entre slices son por id; el dominio no importa modelos de otro slice.
 // - La URL de la base de datos va en prisma.config.ts (Prisma 7).
@@ -82,10 +82,13 @@ model Usuario {
   nombre       String
   apellido     String
   telefono     String?
+  avatar          String?
+  avatarFavoritos Json?
   rol          Rol
-  activo       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  activo       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
 
   sesiones          SesionAuth[]
   clientesCreados   Cliente[]       @relation("ClienteCreadoPor")
@@ -95,6 +98,7 @@ model Usuario {
   portalTokens      PortalToken[]
 
   @@index([rol, activo])
+  @@index([deletedAt])
   @@map("usuarios")
 }
 

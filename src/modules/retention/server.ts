@@ -1,83 +1,83 @@
+import { z } from "zod";
+import { requireRole } from "@/modules/identity";
 import { handle, json, readJson } from "@/shared/presentation/http";
-import {
-  actualizarReferidoSchema,
-  ESTADOS_REFERIDO,
-  type EstadoReferido,
-  type FiltrosPorVencer,
-  type FiltrosValoraciones,
-} from "./contracts";
-import {
-  actualizarReferidoMock,
-  listarPorVencerMock,
-  listarReferidosMock,
-  listarValoracionesMock,
-  marcarValoracionAtendidaMock,
-} from "./infrastructure/mock-retencion-store";
+import { makeRetention } from "./composition";
+import { actualizarReferidoSchema, ESTADOS_REFERIDO } from "./contracts";
 
-function parseVentana(raw: string | null): FiltrosPorVencer["ventana"] {
-  if (raw === "VENCIDOS" || raw === "7_DIAS" || raw === "30_DIAS" || raw === "TODOS") {
-    return raw;
-  }
-  return "TODOS";
-}
+const idParamSchema = z.object({
+  id: z.string().trim().min(1, "Identificador requerido"),
+});
 
-function parseFiltroValoracion(raw: string | null): FiltrosValoraciones["filtro"] {
-  if (
-    raw === "TODAS" ||
-    raw === "SIN_ATENDER" ||
-    raw === "INCONFORMES" ||
-    raw === "ATENDIDAS"
-  ) {
-    return raw;
-  }
-  return "TODAS";
-}
+const porVencerQuerySchema = z.object({
+  q: z.string().optional(),
+  ventana: z.enum(["TODOS", "VENCIDOS", "7_DIAS", "30_DIAS"]).optional().catch("TODOS"),
+});
 
-function parseEstadoReferido(raw: string | null): EstadoReferido | "TODOS" {
-  if (raw && (ESTADOS_REFERIDO as readonly string[]).includes(raw)) {
-    return raw as EstadoReferido;
-  }
-  return "TODOS";
-}
+const valoracionesQuerySchema = z.object({
+  q: z.string().optional(),
+  filtro: z
+    .enum(["TODAS", "SIN_ATENDER", "INCONFORMES", "ATENDIDAS"])
+    .optional()
+    .catch("TODAS"),
+});
+
+const referidosQuerySchema = z.object({
+  q: z.string().optional(),
+  estado: z
+    .enum([...ESTADOS_REFERIDO, "TODOS"])
+    .optional()
+    .catch("TODOS"),
+});
 
 export const retencionPorVencer = {
   GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const url = new URL(req.url);
-    const q = url.searchParams.get("q") ?? undefined;
-    const ventana = parseVentana(url.searchParams.get("ventana"));
-    return json(listarPorVencerMock({ q, ventana }));
+    const filtros = porVencerQuerySchema.parse({
+      q: url.searchParams.get("q") ?? undefined,
+      ventana: url.searchParams.get("ventana") ?? undefined,
+    });
+    return json(await makeRetention().listarPorVencer.ejecutar(filtros, actor));
   }),
 };
 
 export const retencionValoraciones = {
   GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const url = new URL(req.url);
-    const q = url.searchParams.get("q") ?? undefined;
-    const filtro = parseFiltroValoracion(url.searchParams.get("filtro"));
-    return json(listarValoracionesMock({ q, filtro }));
+    const filtros = valoracionesQuerySchema.parse({
+      q: url.searchParams.get("q") ?? undefined,
+      filtro: url.searchParams.get("filtro") ?? undefined,
+    });
+    return json(await makeRetention().listarValoraciones.ejecutar(filtros, actor));
   }),
 };
 
 export const valoracionAtender = {
-  PATCH: handle(async (_req, ctx) => {
-    const { id } = await ctx.params;
-    return json(marcarValoracionAtendidaMock(id ?? ""));
+  PATCH: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
+    return json(await makeRetention().atenderValoracion.ejecutar(id, actor));
   }),
 };
 
 export const referidos = {
   GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const url = new URL(req.url);
-    const q = url.searchParams.get("q") ?? undefined;
-    const estado = parseEstadoReferido(url.searchParams.get("estado"));
-    return json(listarReferidosMock({ q, estado }));
+    const filtros = referidosQuerySchema.parse({
+      q: url.searchParams.get("q") ?? undefined,
+      estado: url.searchParams.get("estado") ?? undefined,
+    });
+    return json(await makeRetention().listarReferidos.ejecutar(filtros, actor));
   }),
 };
 
 export const referidoPorId = {
   PATCH: handle(async (req, ctx) => {
-    const { id } = await ctx.params;
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
     const dto = actualizarReferidoSchema.parse(await readJson(req));
-    return json(actualizarReferidoMock(id ?? "", dto));
+    return json(await makeRetention().actualizarReferido.ejecutar(id, dto, actor));
   }),
 };

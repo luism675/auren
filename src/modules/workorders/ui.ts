@@ -8,4 +8,7 @@ export { CalendarioPage } from "./presentation/pages/calendario-page";
 export { NuevaCitaPage } from "./presentation/pages/nueva-cita-page";
 
 /** Indicador visual unificado de estado para órdenes de servicio. */
-export { BadgeEstadoOrden } from "./presentation/components/badge-estado-orden";
+export {
+  BadgeEstadoOrden,
+  etiquetaEstadoOrden,
+} from "./presentation/components/badge-estado-orden";

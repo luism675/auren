@@ -1,27 +1,40 @@
+import { z } from "zod";
+import { requireRole } from "@/modules/identity";
 import { handle, json, readJson } from "@/shared/presentation/http";
-import { crearClienteSchema, TIPOS_CLIENTE, type TipoCliente } from "./contracts";
-import { crearClienteMock, listarClientes } from "./infrastructure/mock-clientes-store";
+import { makeCustomers } from "./composition";
+import { crearClienteSchema, TIPOS_CLIENTE } from "./contracts";
 
-function parseTipo(raw: string | null): TipoCliente | "TODOS" {
-  if (raw && (TIPOS_CLIENTE as readonly string[]).includes(raw)) {
-    return raw as TipoCliente;
-  }
-  return "TODOS";
-}
+const filtrosQuerySchema = z.object({
+  q: z.string().optional(),
+  tipo: z.enum([...TIPOS_CLIENTE, "TODOS"]).optional().catch("TODOS"),
+  consentimiento: z.enum(["TODOS", "SI"]).optional().catch("TODOS"),
+});
 
 export const clientes = {
   GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const url = new URL(req.url);
-    const q = url.searchParams.get("q") ?? undefined;
-    const tipo = parseTipo(url.searchParams.get("tipo"));
-    const consentimiento = url.searchParams.get("consentimiento") === "SI" ? "SI" : "TODOS";
+    const parsed = filtrosQuerySchema.parse({
+      q: url.searchParams.get("q") ?? undefined,
+      tipo: url.searchParams.get("tipo") ?? undefined,
+      consentimiento: url.searchParams.get("consentimiento") ?? undefined,
+    });
 
-    return json(listarClientes({ q, tipo, consentimiento }));
+    return json(
+      await makeCustomers().listarClientes.ejecutar(
+        {
+          q: parsed.q,
+          tipo: parsed.tipo ?? "TODOS",
+          consentimiento: parsed.consentimiento ?? "TODOS",
+        },
+        actor,
+      ),
+    );
   }),
 
   POST: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const dto = crearClienteSchema.parse(await readJson(req));
-    const creado = crearClienteMock(dto);
-    return json(creado, 201);
+    return json(await makeCustomers().crearCliente.ejecutar(dto, actor), 201);
   }),
 };

@@ -13,6 +13,11 @@ const ESTADO_CONFIG: Record<
   REPROGRAMADO: { label: "Reprogramado", variant: "reprogrammed" },
 };
 
+/** Etiqueta en español de un estado de orden, para textos y gráficos. */
+export function etiquetaEstadoOrden(estado: EstadoOrden): string {
+  return ESTADO_CONFIG[estado].label;
+}
+
 export function BadgeEstadoOrden({ estado }: { estado: EstadoOrden }) {
   const config = ESTADO_CONFIG[estado];
   return (

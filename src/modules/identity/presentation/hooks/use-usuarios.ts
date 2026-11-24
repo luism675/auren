@@ -2,17 +2,25 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  ActualizarMiPerfilInput,
   ActualizarUsuarioInput,
+  CambiarMiPasswordInput,
   CrearUsuarioInput,
   FiltrosUsuarios,
   LoginInput,
   RegistroInput,
 } from "../../contracts";
 import {
+  deleteEliminarMiCuenta,
+  deleteEliminarUsuario,
+  fetchSesionActual,
   fetchUsuarios,
+  patchActualizarMiPerfil,
   patchActualizarUsuario,
+  patchCambiarMiPassword,
   postCrearUsuario,
   postLogin,
+  postLogout,
   postRegistro,
 } from "../api-client";
 
@@ -44,9 +52,33 @@ export function useActualizarUsuario() {
   });
 }
 
+export function useEliminarUsuario() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, permanente }: { id: string; permanente?: boolean }) =>
+      deleteEliminarUsuario(id, { permanente }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["usuarios"] });
+    },
+  });
+}
+
+export function useSesionActual() {
+  return useQuery({
+    queryKey: ["auth", "me"],
+    queryFn: () => fetchSesionActual(),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
 export function useLogin() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: LoginInput) => postLogin(input),
+    onSuccess: (data) => {
+      qc.setQueryData(["auth", "me"], { usuario: data.usuario });
+    },
   });
 }
 
@@ -54,8 +86,48 @@ export function useRegistro() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: RegistroInput) => postRegistro(input),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      qc.setQueryData(["auth", "me"], { usuario: data.usuario });
       void qc.invalidateQueries({ queryKey: ["usuarios"] });
+    },
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => postLogout(),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ["auth"] });
+      qc.clear();
+    },
+  });
+}
+
+export function useActualizarMiPerfil() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Partial<ActualizarMiPerfilInput>) => patchActualizarMiPerfil(input),
+    onSuccess: (data) => {
+      qc.setQueryData(["auth", "me"], data);
+      void qc.invalidateQueries({ queryKey: ["usuarios"] });
+    },
+  });
+}
+
+export function useCambiarMiPassword() {
+  return useMutation({
+    mutationFn: (input: CambiarMiPasswordInput) => patchCambiarMiPassword(input),
+  });
+}
+
+export function useEliminarMiCuenta() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (opciones?: { permanente?: boolean }) => deleteEliminarMiCuenta(opciones),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ["auth"] });
+      qc.clear();
     },
   });
 }

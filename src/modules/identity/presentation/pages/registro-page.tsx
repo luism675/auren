@@ -128,6 +128,7 @@ export function RegistroPage() {
       await registroMutation.mutateAsync(values);
       toast.success("Cuenta creada correctamente");
       router.push("/citas");
+      router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
         mapearErroresRegistro(err, setError);

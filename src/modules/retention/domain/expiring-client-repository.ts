@@ -1,0 +1,12 @@
+import type { ClientePorVencer } from "./expiring-client";
+
+export interface CriteriosBusquedaPorVencer {
+  q?: string;
+  ventana?: "TODOS" | "VENCIDOS" | "7_DIAS" | "30_DIAS";
+}
+
+/** Puerto de lectura para clientes con refuerzo próximo a vencer o vencido. */
+export interface ClientePorVencerRepository {
+  listar(filtros: CriteriosBusquedaPorVencer): Promise<ClientePorVencer[]>;
+  listarTodos(): Promise<ClientePorVencer[]>;
+}

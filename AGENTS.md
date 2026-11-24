@@ -9,6 +9,7 @@ Sistema de gestión para empresas de fumigación (Colombia). Se vende como copia
 Antes de empezar una tarea, carga el skill que corresponda:
 
 - Backend de un slice → `skills/backend-slice/SKILL.md`
+- Principios SOLID y refactorización → `skills/solid-principles/SKILL.md`
 - Interfaz de un slice → `skills/frontend-slice/SKILL.md`
 - Cambios al esquema o migraciones → `skills/database-models/SKILL.md`
 
@@ -25,10 +26,46 @@ Antes de empezar una tarea, carga el skill que corresponda:
 9. **Dinero con `Decimal(12,2)` en la BD**, y `number` en pesos colombianos (sin centavos) en el dominio y los contratos. Nunca `Float`.
 10. **Nada de secretos en el código.** Todo por variables de entorno, y se documentan en `.env.example`.
 
+## Harness de arquitectura
+
+El harness es la puerta de entrada: **si está en rojo, el slice no se entrega.**
+
+```bash
+pnpm verify   # tsc --noEmit && eslint . && node scripts/check-arch.mjs && vitest run
+```
+
+Dos piezas:
+
+- `eslint.config.mjs` — reglas de importación por capa, tamaño de archivo y `throw` en adaptadores.
+- `scripts/check-arch.mjs` — lo estructural que ESLint no ve: capas, tests y nombres.
+
+### Qué verifica
+
+| Regla | Qué exige |
+|---|---|
+| **R1 Capas** | Si hay `server.ts`, existen `domain/`, `application/` y `composition.ts`. |
+| **R2 Tests** | Todo caso de uso (`async ejecutar`) tiene su `.test.ts` hermano. |
+| **R3 Nombres** | Backend en inglés; presentación en `kebab-case` español. |
+| **R4 Handlers** | `server.ts` no lanza errores de negocio: solo `UnauthorizedError`. |
+| **L1 Dominio puro** | `domain/` no importa `contracts`, `application`, `infrastructure`, `presentation`, zod, React, Next, Prisma ni `node:*`. |
+| **L2 Aplicación** | `application/` no importa `infrastructure`, `presentation`, zod, React, Next ni Prisma. |
+| **L3 Adaptadores** | `infrastructure/` no lanza `ValidationError`, `NotFoundError`, `ConflictError`, `ForbiddenError`, `UnauthorizedError`. Devuelve datos o `null`. |
+| **L4 HTTP** | `server.ts` importa `./composition`, nunca `./infrastructure`. |
+| **L5 UI** | `presentation/` no importa `../infrastructure`, `../server` ni Prisma. |
+| **L6 Contratos** | `contracts.ts` no importa capas internas, Next, React ni Prisma. |
+| **L7 Shared** | `src/shared/` no importa ningún slice. |
+| **L8 Tamaño** | Máximo 300 líneas por archivo (600 para `*-seed.ts`). |
+
+### Nombres
+
+- **Backend** (`domain/`, `application/`, `infrastructure/`, `contracts.ts`, `server.ts`, `composition.ts`): **inglés**. `create-service.ts`, `service-repository.ts`, `mock-service-store.ts`.
+- **Presentación** (`presentation/`, `ui.ts`): **español**, porque define rutas y textos que ve el usuario. `servicios-page.tsx`, `tabla-servicios.tsx`.
+- **Identificadores**: el lenguaje ubicuo del negocio sigue en español (`Servicio`, `Cliente`, `OrdenServicio`, `Rol`). El nombre del archivo es técnico; la entidad es del negocio. Un archivo `service-repository.ts` puede exportar `ServicioRepository`.
+
 ## Convenciones
 
 - **Idioma:** términos del negocio en español (`Cliente`, `OrdenServicio`, `crearOrden`); términos técnicos en inglés (`repository`, `handler`). Textos de la interfaz en español de Colombia, trato de "tú" en el panel y de "usted" en el portal del cliente.
-- **Archivos:** `kebab-case`. Un caso de uso por archivo, con el nombre del verbo (`crear-servicio.ts` → clase `CrearServicio`).
+- **Archivos:** `kebab-case`. Un caso de uso por archivo, con el nombre del verbo en inglés (`create-service.ts` → clase `CrearServicio`).
 - **Fechas:** se guardan en UTC y se muestran en `America/Bogota`.
 - **Errores:** se lanzan `DomainError` (`shared/domain/errors.ts`); el handler los traduce a HTTP. No se devuelven códigos a mano.
 - **Autorización:** el handler obtiene el `Actor` de la sesión y el caso de uso valida el rol. Nunca confiar en que la UI oculta un botón.
@@ -62,7 +99,7 @@ Antes de lanzar una fase, el orquestador define los **contratos**: qué exporta 
 ## Definición de terminado (por slice)
 
 - [ ] Todos los casos de uso de `docs/slices.md` están implementados, cada uno con su test en `application/` usando repositorios en memoria.
-- [ ] `pnpm vitest run`, `pnpm tsc --noEmit` y `pnpm lint` pasan sin errores.
+- [ ] `pnpm verify` pasa sin errores (`tsc`, `eslint`, `check:arch`, `vitest`).
 - [ ] No hay importaciones prohibidas entre slices.
 - [ ] Todos los endpoints validan la entrada con zod y comprueban el rol.
 - [ ] Las pantallas tienen estado de carga, vacío y error, y se ven bien en un celular.
@@ -80,3 +117,13 @@ Antes de lanzar una fase, el orquestador define los **contratos**: qué exporta 
 ## Lo que NO se construye en el núcleo
 
 Nómina y comisiones, consignaciones y anticipos, inventario y proveedores, contratos y planes de cliente, GPS, facturación electrónica, pagos en línea, chat, puntos o recompensas automáticas, multi-empresa y suscripciones. Si el cliente piloto pide algo de esto, se crea un slice nuevo en una fase posterior.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

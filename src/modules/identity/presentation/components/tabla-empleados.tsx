@@ -1,8 +1,12 @@
 "use client";
 
-import { MessageCircle, Pencil, UserCheck, UserX } from "lucide-react";
+import { MessageCircle, Pencil, Trash2, UserCheck, UserX } from "lucide-react";
 import type { UsuarioDto } from "../../contracts";
 import { formatFecha, whatsappUrl } from "@/shared/presentation/format";
+import {
+  AvatarSvgPreview,
+  parsearAvatarConfig,
+} from "@/shared/presentation/layout/avatar-perfil-selector";
 import { Badge } from "@/shared/presentation/ui/badge";
 import { Button } from "@/shared/presentation/ui/button";
 import { Card } from "@/shared/presentation/ui/card";
@@ -14,18 +18,13 @@ export interface TablaEmpleadosProps {
   items: UsuarioDto[];
   onEditar: (u: UsuarioDto) => void;
   onToggleActivo: (u: UsuarioDto) => void;
+  onEliminar: (u: UsuarioDto) => void;
 }
 
 const COLUMNAS = ["Empleado", "Rol", "Teléfono", "Estado", "Ingreso", "Acciones"] as const;
 
 function getNombreCompleto(u: UsuarioDto): string {
   return `${u.nombre} ${u.apellido}`.trim() || u.email;
-}
-
-function getIniciales(u: UsuarioDto): string {
-  const a = u.nombre.trim().charAt(0).toUpperCase();
-  const b = u.apellido.trim().charAt(0).toUpperCase();
-  return `${a}${b}` || "?";
 }
 
 function formatTelefonoVisual(telefono: string): string {
@@ -56,17 +55,15 @@ function TableHeaderEmpleados() {
 
 function AvatarEmpleado({ usuario, mobile = false }: { usuario: UsuarioDto; mobile?: boolean }) {
   const nombre = getNombreCompleto(usuario);
+  const pref = parsearAvatarConfig(usuario.avatar);
   return (
     <div className={cn("flex items-center gap-3", mobile ? "min-w-0 flex-1" : "max-w-[280px]")}>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-          usuario.activo ? "bg-surface-subtle text-primary" : "bg-surface-subtle/70 text-muted-foreground",
-        )}
-      >
-        {getIniciales(usuario)}
-      </span>
+      <AvatarSvgPreview
+        styleId={pref.styleId}
+        seed={`${usuario.email}-${pref.variacion}`}
+        size={36}
+        className={cn("h-9 w-9 shrink-0", !usuario.activo && "opacity-60")}
+      />
       <div className="min-w-0 flex-1">
         {mobile ? (
           <h3 className="truncate text-sm font-semibold text-foreground">{nombre}</h3>
@@ -113,8 +110,12 @@ function EstadoEmpleadoBadge({ activo }: { activo: boolean }) {
   );
 }
 
-function BotonesAccion({ usuario, onEditar, onToggleActivo, mobile = false }: {
-  usuario: UsuarioDto; onEditar: (u: UsuarioDto) => void; onToggleActivo: (u: UsuarioDto) => void; mobile?: boolean;
+function BotonesAccion({ usuario, onEditar, onToggleActivo, onEliminar, mobile = false }: {
+  usuario: UsuarioDto;
+  onEditar: (u: UsuarioDto) => void;
+  onToggleActivo: (u: UsuarioDto) => void;
+  onEliminar: (u: UsuarioDto) => void;
+  mobile?: boolean;
 }) {
   const nombre = getNombreCompleto(usuario);
   const ToggleIcon = usuario.activo ? UserX : UserCheck;
@@ -137,11 +138,21 @@ function BotonesAccion({ usuario, onEditar, onToggleActivo, mobile = false }: {
         <ToggleIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{usuario.activo ? "Desactivar" : "Activar"}</span>
       </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => onEliminar(usuario)}
+        aria-label={`Eliminar a ${nombre}`}
+        className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+      >
+        <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className={mobile ? undefined : "sr-only"}>Eliminar</span>
+      </Button>
     </div>
   );
 }
 
-export function TablaEmpleados({ items, onEditar, onToggleActivo }: TablaEmpleadosProps) {
+export function TablaEmpleados({ items, onEditar, onToggleActivo, onEliminar }: TablaEmpleadosProps) {
   return (
     <>
       <Card className="hidden overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col">
@@ -158,7 +169,7 @@ export function TablaEmpleados({ items, onEditar, onToggleActivo }: TablaEmplead
                     <td className="px-4 py-3.5 align-middle whitespace-nowrap"><TelefonoWhatsApp telefono={usuario.telefono} nombre={nombre} /></td>
                     <td className="px-4 py-3.5 align-middle whitespace-nowrap"><EstadoEmpleadoBadge activo={usuario.activo} /></td>
                     <td className="px-4 py-3.5 align-middle whitespace-nowrap text-sm text-muted-foreground tabular-nums">{formatFecha(usuario.createdAt)}</td>
-                    <td className="py-3.5 pr-5 pl-4 align-middle whitespace-nowrap"><BotonesAccion usuario={usuario} onEditar={onEditar} onToggleActivo={onToggleActivo} /></td>
+                    <td className="py-3.5 pr-5 pl-4 align-middle whitespace-nowrap"><BotonesAccion usuario={usuario} onEditar={onEditar} onToggleActivo={onToggleActivo} onEliminar={onEliminar} /></td>
                   </tr>
                 );
               })}
@@ -191,7 +202,7 @@ export function TablaEmpleados({ items, onEditar, onToggleActivo }: TablaEmplead
                 </div>
               </div>
               <div className="mt-3.5 border-t border-border pt-3">
-                <BotonesAccion usuario={usuario} onEditar={onEditar} onToggleActivo={onToggleActivo} mobile />
+                <BotonesAccion usuario={usuario} onEditar={onEditar} onToggleActivo={onToggleActivo} onEliminar={onEliminar} mobile />
               </div>
             </Card>
           );
