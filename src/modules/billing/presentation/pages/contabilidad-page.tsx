@@ -5,7 +5,8 @@ import { Receipt, Search, Wallet, X } from "lucide-react";
 import { METODOS_PAGO, type CajaResumenDto, type EstadoCaja, type FiltrosCaja, type MetodoPago, type MovimientoCajaDto } from "../../contracts";
 import { useCobros } from "../hooks/use-cobros";
 import { etiquetaMetodoPago } from "../components/badge-estado-cobro";
-import { ModalDetalleMovimiento, ModalRegistrarPago } from "../components/modal-registrar-pago";
+import { ModalDetalleMovimiento } from "../components/modal-detalle-movimiento";
+import { ModalRegistrarPago } from "../components/modal-registrar-pago";
 import { TablaCaja, TablaCajaSkeleton } from "../components/tabla-caja";
 import { formatCop } from "@/shared/presentation/format";
 import { Button } from "@/shared/presentation/ui/button";
@@ -22,14 +23,18 @@ const METODOS_RESUMEN: readonly MetodoPago[] = ["EFECTIVO", "TRANSFERENCIA", "TA
 const FILTROS_ESTADO: ReadonlyArray<{ value: EstadoCaja | "TODOS"; label: string }> = [
   { value: "TODOS", label: "Todos" },
   { value: "PENDIENTE", label: "Por cobrar" },
+  { value: "PARCIAL", label: "Parciales" },
   { value: "PAGADO", label: "En caja" },
   { value: "COTIZADO", label: "Solo cotizado" },
 ];
 
 function contarEstado(resumen: CajaResumenDto | undefined, estado: EstadoCaja | "TODOS"): number | null {
   if (!resumen) return null;
-  if (estado === "TODOS") return resumen.enCajaCount + resumen.porCobrarCount + resumen.soloCotizadoCount;
+  if (estado === "TODOS") {
+    return resumen.enCajaCount + resumen.parciales + resumen.porCobrarCount + resumen.soloCotizadoCount;
+  }
   if (estado === "PAGADO") return resumen.enCajaCount;
+  if (estado === "PARCIAL") return resumen.parciales;
   if (estado === "PENDIENTE") return resumen.porCobrarCount;
   return resumen.soloCotizadoCount;
 }
@@ -95,13 +100,13 @@ function ContabilidadKpis({ resumen }: { resumen: CajaResumenDto }) {
 
       <KpiCard etiqueta="Por cobrar (pendientes)" valor={formatCop(resumen.porCobrar)}>
         <p className="mt-3 text-xs tabular-nums text-muted-foreground">
-          {resumen.porCobrarCount} {resumen.porCobrarCount === 1 ? "servicio finalizado sin pago" : "servicios finalizados sin pago"}
+          {resumen.porCobrarCount} sin abono · {resumen.parciales} con pago parcial
         </p>
       </KpiCard>
 
       <KpiCard etiqueta="Solo cotizados" valor={formatCop(resumen.soloCotizado)}>
         <p className="mt-3 text-xs tabular-nums text-muted-foreground">
-          {resumen.soloCotizadoCount} {resumen.soloCotizadoCount === 1 ? "cita programada o nueva" : "citas programadas o nuevas"}
+          {resumen.soloCotizadoCount} {resumen.soloCotizadoCount === 1 ? "cita programada o por confirmar" : "citas programadas o por confirmar"}
         </p>
       </KpiCard>
 

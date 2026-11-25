@@ -4,7 +4,7 @@ import type { EstadoOrden } from "@/modules/workorders/contracts";
 export const METODOS_PAGO = ["EFECTIVO", "TRANSFERENCIA", "TARJETA", "OTRO"] as const;
 export type MetodoPago = (typeof METODOS_PAGO)[number];
 
-export const ESTADOS_CAJA = ["PAGADO", "PENDIENTE", "COTIZADO"] as const;
+export const ESTADOS_CAJA = ["PAGADO", "PARCIAL", "PENDIENTE", "COTIZADO"] as const;
 export type EstadoCaja = (typeof ESTADOS_CAJA)[number];
 
 export interface MovimientoCajaDto {
@@ -19,6 +19,8 @@ export interface MovimientoCajaDto {
   servicioNombre: string;
   fechaServicio: string | null;
   valor: number;
+  valorPagado: number;
+  saldoPendiente: number;
   metodo: MetodoPago | null;
   referencia: string | null;
   numeroFactura: string | null;
@@ -34,6 +36,7 @@ export interface DesgloseMetodoPagoDto {
 export interface CajaResumenDto {
   enCaja: number;
   enCajaCount: number;
+  parciales: number;
   porCobrar: number;
   porCobrarCount: number;
   soloCotizado: number;
@@ -49,6 +52,7 @@ export interface CajaListResponse {
 }
 
 export const registrarPagoSchema = z.object({
+  monto: z.number().positive("El monto debe ser mayor a 0").optional(),
   metodo: z.enum(METODOS_PAGO),
   referencia: z.string().trim(),
   numeroFactura: z.string().trim(),

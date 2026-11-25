@@ -17,12 +17,12 @@ import { Skeleton } from "@/shared/presentation/ui/skeleton";
 import { cn } from "@/shared/presentation/ui/utils";
 
 const ESTADO_LABEL: Record<EstadoOrden, string> = {
-  NUEVO: "Nuevo",
-  PROGRAMADO: "Programado",
-  EN_PROCESO: "En proceso",
-  FINALIZADO: "Finalizado",
-  REPROGRAMADO: "Reprogramado",
-  CANCELADO: "Cancelado",
+  POR_CONFIRMAR: "Por confirmar",
+  CONFIRMADA: "Confirmada",
+  EN_EJECUCION: "En ejecución",
+  COMPLETADA: "Completada",
+  REPROGRAMADA: "Reprogramada",
+  CANCELADA: "Cancelada",
 };
 
 const FILTROS_ESTADO: ReadonlyArray<{ value: EstadoOrden | "TODOS"; label: string }> = [
@@ -141,8 +141,8 @@ export function CitasPage() {
         <section aria-label="Resumen de citas" className="grid shrink-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             { etiqueta: "Citas de hoy", valor: data.resumen.hoy },
-            { etiqueta: "Programadas", valor: data.resumen.programadas },
-            { etiqueta: "En proceso", valor: data.resumen.enProceso },
+            { etiqueta: "Confirmadas", valor: data.resumen.confirmadas },
+            { etiqueta: "En ejecución", valor: data.resumen.enEjecucion },
             { etiqueta: "Valor cotizado", valor: formatCop(data.resumen.valorCotizadoTotal) },
           ].map((kpi) => (
             <Card key={kpi.etiqueta}>

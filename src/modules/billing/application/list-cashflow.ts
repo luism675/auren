@@ -8,11 +8,13 @@ import {
   type MovimientoCajaDto,
 } from "../contracts";
 import type { CobroRepository } from "../domain/charge-repository";
+import { aMovimientoCajaDto } from "./charge-mapper";
 
 const PRIORIDAD_ESTADO: Record<EstadoCaja, number> = {
   PENDIENTE: 0,
-  PAGADO: 1,
-  COTIZADO: 2,
+  PARCIAL: 1,
+  PAGADO: 2,
+  COTIZADO: 3,
 };
 
 export class ListarMovimientosCaja {
@@ -23,29 +25,37 @@ export class ListarMovimientosCaja {
       throw new ForbiddenError("No tienes permisos para consultar contabilidad");
     }
 
-    const todos: MovimientoCajaDto[] = (await this.repo.listarTodos()).map((c) => c.toDto());
+    const todos: MovimientoCajaDto[] = (await this.repo.listarTodos()).map((c) =>
+      aMovimientoCajaDto(c.toDto()),
+    );
 
     const pagados = todos.filter((m) => m.estadoCaja === "PAGADO");
+    const parciales = todos.filter((m) => m.estadoCaja === "PARCIAL");
     const pendientes = todos.filter((m) => m.estadoCaja === "PENDIENTE");
     const cotizados = todos.filter((m) => m.estadoCaja === "COTIZADO");
 
-    const enCaja = pagados.reduce((acc, m) => acc + m.valor, 0);
-    const porCobrar = pendientes.reduce((acc, m) => acc + m.valor, 0);
+    const cobrados = [...pagados, ...parciales];
+    const enCaja = cobrados.reduce((acc, m) => acc + m.valorPagado, 0);
+    const porCobrar = [...pendientes, ...parciales].reduce(
+      (acc, m) => acc + m.saldoPendiente,
+      0,
+    );
     const soloCotizado = cotizados.reduce((acc, m) => acc + m.valor, 0);
 
     const resumen = {
       enCaja,
       enCajaCount: pagados.length,
+      parciales: parciales.length,
       porCobrar,
       porCobrarCount: pendientes.length,
       soloCotizado,
       soloCotizadoCount: cotizados.length,
       totalProyectado: enCaja + porCobrar + soloCotizado,
       porMetodo: METODOS_PAGO.map((metodo) => {
-        const delMetodo = pagados.filter((m) => m.metodo === metodo);
+        const delMetodo = cobrados.filter((m) => m.metodo === metodo);
         return {
           metodo,
-          total: delMetodo.reduce((acc, m) => acc + m.valor, 0),
+          total: delMetodo.reduce((acc, m) => acc + m.valorPagado, 0),
           cantidad: delMetodo.length,
         };
       }),

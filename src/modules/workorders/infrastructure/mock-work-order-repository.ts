@@ -3,17 +3,17 @@ import type { OrdenRepository } from "../domain/work-order-repository";
 import { buildSeedOrdenes } from "./work-order-seed";
 
 const globalStore = globalThis as unknown as {
-  __aurenOrdenesRepo?: Map<string, OrdenRecord>;
-  __aurenOrdenesSeq?: number;
+  __aurenOrdenesRepoV2?: Map<string, OrdenRecord>;
+  __aurenOrdenesSeqV2?: number;
 };
 
 function getStore(): Map<string, OrdenRecord> {
-  if (!globalStore.__aurenOrdenesRepo) {
+  if (!globalStore.__aurenOrdenesRepoV2) {
     const seed = buildSeedOrdenes();
-    globalStore.__aurenOrdenesRepo = new Map(seed.map((o) => [o.id, { ...o }] as const));
-    globalStore.__aurenOrdenesSeq = 1016;
+    globalStore.__aurenOrdenesRepoV2 = new Map(seed.map((o) => [o.id, { ...o }] as const));
+    globalStore.__aurenOrdenesSeqV2 = 1016;
   }
-  return globalStore.__aurenOrdenesRepo;
+  return globalStore.__aurenOrdenesRepoV2;
 }
 
 /** Adaptador de demostración: mismo puerto que el repositorio de Prisma. */
@@ -33,8 +33,8 @@ export class MockOrdenRepository implements OrdenRepository {
 
   async siguienteNumero(): Promise<number> {
     getStore();
-    const actual = globalStore.__aurenOrdenesSeq ?? 1016;
-    globalStore.__aurenOrdenesSeq = actual + 1;
+    const actual = globalStore.__aurenOrdenesSeqV2 ?? 1016;
+    globalStore.__aurenOrdenesSeqV2 = actual + 1;
     return actual;
   }
 }

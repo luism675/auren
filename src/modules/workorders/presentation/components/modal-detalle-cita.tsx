@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { OrdenListaDto } from "../../contracts";
 import { BadgeEstadoOrden } from "./badge-estado-orden";
+import { BadgeEstadoPagoOrden, etiquetaMetodoPagoOrden } from "./etiquetas-pago-cita";
 import { formatCop, formatFecha, formatFechaHora, whatsappUrl } from "@/shared/presentation/format";
 import { Badge } from "@/shared/presentation/ui/badge";
 import { Button } from "@/shared/presentation/ui/button";
@@ -136,9 +137,28 @@ export function ModalDetalleCita({ orden, onClose }: ModalDetalleCitaProps) {
               </div>
 
               <div className="rounded-xl border border-border bg-card p-3.5">
-                <dt className="text-xs font-medium text-muted-foreground">Valor cotizado</dt>
-                <dd className="mt-1 font-semibold tabular-nums text-foreground">
-                  {formatCop(orden.valorCotizado)}
+                <dt className="text-xs font-medium text-muted-foreground">Total y pago</dt>
+                <dd className="mt-1 space-y-1">
+                  <p className="font-semibold tabular-nums text-foreground">
+                    {formatCop(orden.totalFinal ?? orden.valorCotizado)}
+                  </p>
+                  {orden.descuentoValor > 0 ? (
+                    <p className="text-xs text-success tabular-nums">
+                      Descuento: -{formatCop(orden.descuentoValor)}
+                      {orden.cuponCodigo ? ` (${orden.cuponCodigo})` : ""}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <BadgeEstadoPagoOrden estado={orden.estadoPago} />
+                    <span className="text-xs text-muted-foreground">
+                      {etiquetaMetodoPagoOrden(orden.metodoPagoAcordado)}
+                    </span>
+                  </div>
+                  {orden.estadoPago === "PARCIAL" ? (
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      Abonado: {formatCop(orden.valorPagado)} · Saldo: {formatCop(orden.saldoPendiente)}
+                    </p>
+                  ) : null}
                 </dd>
               </div>
             </div>

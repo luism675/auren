@@ -60,7 +60,7 @@ export class CrearOrdenDesdePortalUseCase implements CrearOrdenDesdePortal {
       sedeId: input.sedeId,
       servicioId: input.servicioId,
       fechaPreferida,
-      valorCotizado: servicio.precioBase,
+      valorCotizado: null,
       notas: input.notas,
       ahora: this.clock.ahora(),
     });

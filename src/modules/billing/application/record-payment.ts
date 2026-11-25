@@ -4,6 +4,7 @@ import { parseFechaColombia } from "@/shared/domain/bogota-date";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/domain/errors";
 import type { MovimientoCajaDto, RegistrarPagoDto } from "../contracts";
 import type { CobroRepository } from "../domain/charge-repository";
+import { aMovimientoCajaDto } from "./charge-mapper";
 
 export class RegistrarPago {
   constructor(
@@ -28,6 +29,7 @@ export class RegistrarPago {
     }
 
     cobro.registrarPago({
+      monto: dto.monto,
       metodo: dto.metodo,
       referencia: dto.referencia,
       numeroFactura: dto.numeroFactura,
@@ -35,6 +37,6 @@ export class RegistrarPago {
     });
 
     await this.repo.guardar(cobro);
-    return cobro.toDto();
+    return aMovimientoCajaDto(cobro.toDto());
   }
 }

@@ -18,6 +18,10 @@ export interface ModalDetalleLogProps {
 const ETIQUETAS_CAMPO: Record<string, string> = {
   numero: "Número de orden", estado: "Estado", servicio: "Servicio",
   tecnico: "Operario asignado", valorCotizado: "Valor cotizado", precioBase: "Precio base",
+  precioMinM2: "Precio mín. / m²", precioMaxM2: "Precio máx. / m²", areaM2: "Área (m²)",
+  descuentoValor: "Descuento", cuponCodigo: "Cupón / Referido",
+  metodoPagoAcordado: "Método de pago acordado", estadoPago: "Estado de pago",
+  valorPagado: "Valor pagado",
   frecuenciaRefuerzoDias: "Frecuencia de refuerzo (días)", requiereCertificado: "Requiere certificado",
   inicioReal: "Inicio real", deletedAt: "Registro archivado", telefono: "Teléfono",
   nombre: "Nombre", dispositivo: "Dispositivo", rol: "Rol", metodo: "Método de pago",

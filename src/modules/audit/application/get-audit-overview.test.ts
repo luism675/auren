@@ -83,8 +83,8 @@ async function seedTestAudit() {
       entidadId: "o-1",
       entidadEtiqueta: "Cita #1001",
       resumen: "Inició atención en sitio",
-      antes: { estado: "PROGRAMADO" },
-      despues: { estado: "EN_PROCESO" },
+      antes: { estado: "CONFIRMADA" },
+      despues: { estado: "EN_EJECUCION" },
       ip: "186.114.42.90",
     }),
   );

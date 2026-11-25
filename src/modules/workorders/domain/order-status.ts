@@ -1,20 +1,26 @@
 import { ValidationError } from "@/shared/domain/errors";
 
 export type EstadoOrdenDominio =
-  | "NUEVO"
-  | "PROGRAMADO"
-  | "EN_PROCESO"
-  | "FINALIZADO"
-  | "CANCELADO"
-  | "REPROGRAMADO";
+  | "POR_CONFIRMAR"
+  | "CONFIRMADA"
+  | "EN_EJECUCION"
+  | "COMPLETADA"
+  | "REPROGRAMADA"
+  | "CANCELADA";
+
+export type EstadoInicialOrdenDominio = "POR_CONFIRMAR" | "CONFIRMADA";
+
+export type MetodoPagoOrdenDominio = "EFECTIVO" | "TRANSFERENCIA" | "TARJETA" | "OTRO";
+
+export type EstadoPagoOrdenDominio = "PENDIENTE" | "PARCIAL" | "PAGADO";
 
 export const TRANSICIONES_VALIDAS: Record<EstadoOrdenDominio, readonly EstadoOrdenDominio[]> = {
-  NUEVO: ["PROGRAMADO", "CANCELADO"],
-  PROGRAMADO: ["EN_PROCESO", "REPROGRAMADO", "CANCELADO"],
-  REPROGRAMADO: ["PROGRAMADO", "EN_PROCESO", "CANCELADO"],
-  EN_PROCESO: ["FINALIZADO"],
-  FINALIZADO: [],
-  CANCELADO: [],
+  POR_CONFIRMAR: ["CONFIRMADA", "CANCELADA"],
+  CONFIRMADA: ["EN_EJECUCION", "REPROGRAMADA", "CANCELADA"],
+  REPROGRAMADA: ["CONFIRMADA", "EN_EJECUCION", "CANCELADA"],
+  EN_EJECUCION: ["COMPLETADA"],
+  COMPLETADA: [],
+  CANCELADA: [],
 };
 
 export function puedeTransicionar(

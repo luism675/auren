@@ -22,12 +22,12 @@ import { Select } from "@/shared/presentation/ui/select";
 import { cn } from "@/shared/presentation/ui/utils";
 
 const ESTADOS_LEYENDA: readonly EstadoOrden[] = [
-  "NUEVO",
-  "PROGRAMADO",
-  "EN_PROCESO",
-  "FINALIZADO",
-  "REPROGRAMADO",
-  "CANCELADO",
+  "POR_CONFIRMAR",
+  "CONFIRMADA",
+  "EN_EJECUCION",
+  "COMPLETADA",
+  "REPROGRAMADA",
+  "CANCELADA",
 ];
 
 const monthLongFmt = new Intl.DateTimeFormat("es-CO", {

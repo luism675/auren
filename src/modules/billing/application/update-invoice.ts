@@ -2,6 +2,7 @@ import type { Actor } from "@/shared/application/actor";
 import { ForbiddenError, NotFoundError } from "@/shared/domain/errors";
 import type { ActualizarFacturaDto, MovimientoCajaDto } from "../contracts";
 import type { CobroRepository } from "../domain/charge-repository";
+import { aMovimientoCajaDto } from "./charge-mapper";
 
 export class ActualizarNumeroFactura {
   constructor(private readonly repo: CobroRepository) {}
@@ -22,6 +23,6 @@ export class ActualizarNumeroFactura {
 
     cobro.actualizarNumeroFactura(dto.numeroFactura);
     await this.repo.guardar(cobro);
-    return cobro.toDto();
+    return aMovimientoCajaDto(cobro.toDto());
   }
 }

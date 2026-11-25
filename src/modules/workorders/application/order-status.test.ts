@@ -20,15 +20,15 @@ describe("OrdenServicio máquina de estados", () => {
       ahora,
     });
 
-    expect(orden.estado).toBe("PROGRAMADO");
+    expect(orden.estado).toBe("CONFIRMADA");
     expect(() => orden.iniciar()).toThrow(ValidationError);
 
     orden.asignarTecnico("tec-1");
     orden.iniciar();
-    expect(orden.estado).toBe("EN_PROCESO");
+    expect(orden.estado).toBe("EN_EJECUCION");
 
     orden.finalizar("Todo en orden", 30, ahora);
-    expect(orden.estado).toBe("FINALIZADO");
+    expect(orden.estado).toBe("COMPLETADA");
     expect(() => orden.cancelar()).toThrow(ValidationError);
   });
 });

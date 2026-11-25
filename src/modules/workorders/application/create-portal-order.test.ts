@@ -11,7 +11,7 @@ const clock: Clock = { ahora: () => new Date("2026-11-21T15:00:00.000Z") };
 const ids: IdGenerator = { nuevo: () => "ord-portal-1" };
 
 describe("CrearOrdenDesdePortalUseCase", () => {
-  it("crea orden en estado NUEVO y valida pertenencia de sede", async () => {
+  it("crea orden en estado POR_CONFIRMAR y valida pertenencia de sede", async () => {
     const repo = new InMemoryOrdenRepository();
     const clientes: ClientesQuery = {
       async obtenerResumen() {
@@ -47,6 +47,7 @@ describe("CrearOrdenDesdePortalUseCase", () => {
             municipio: "Envigado",
             linkMaps: null,
             tipoLugar: null,
+            areaM2: 100,
             contactoNombre: null,
             contactoTelefono: null,
             notas: null,
@@ -62,7 +63,8 @@ describe("CrearOrdenDesdePortalUseCase", () => {
           id: "srv-1",
           nombre: "Fumigación residencial",
           descripcion: null,
-          precioBase: 120000,
+          precioMinM2: 1500,
+          precioMaxM2: 2500,
           frecuenciaRefuerzoDias: 90,
           requiereCertificado: true,
           activo: true,
@@ -84,7 +86,7 @@ describe("CrearOrdenDesdePortalUseCase", () => {
 
     expect(res.ordenNumero).toBe(1001);
     const guardada = await repo.buscarPorId("ord-portal-1");
-    expect(guardada?.estado).toBe("NUEVO");
+    expect(guardada?.estado).toBe("POR_CONFIRMAR");
     expect(guardada?.toRecord().observaciones).toContain("Solicitada desde el portal");
 
     await expect(

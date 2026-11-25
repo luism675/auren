@@ -18,12 +18,12 @@ const PILL_BTN =
   "flex min-w-[52px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-xl border px-2.5 py-2 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export const ESTADO_META: Record<EstadoOrden, { label: string; dotClass: string }> = {
-  NUEVO: { label: "Nuevo", dotClass: "bg-muted-foreground" },
-  PROGRAMADO: { label: "Programado", dotClass: "bg-info" },
-  EN_PROCESO: { label: "En proceso", dotClass: "bg-warning" },
-  FINALIZADO: { label: "Finalizado", dotClass: "bg-success" },
-  REPROGRAMADO: { label: "Reprogramado", dotClass: "bg-reprogrammed" },
-  CANCELADO: { label: "Cancelado", dotClass: "bg-destructive" },
+  POR_CONFIRMAR: { label: "Por confirmar", dotClass: "bg-muted-foreground" },
+  CONFIRMADA: { label: "Confirmada", dotClass: "bg-info" },
+  EN_EJECUCION: { label: "En ejecución", dotClass: "bg-warning" },
+  COMPLETADA: { label: "Completada", dotClass: "bg-success" },
+  REPROGRAMADA: { label: "Reprogramada", dotClass: "bg-reprogrammed" },
+  CANCELADA: { label: "Cancelada", dotClass: "bg-destructive" },
 };
 
 const bogotaDayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" });

@@ -5,7 +5,7 @@ import { InMemoryCobroRepository } from "../infrastructure/in-memory-charge-repo
 import { ListarMovimientosCaja } from "./list-cashflow";
 
 describe("ListarMovimientosCaja", () => {
-  it("calcula resumen financiero y ordena por prioridad PENDIENTE -> PAGADO -> COTIZADO", async () => {
+  it("calcula resumen financiero con pagos parciales y ordena PENDIENTE -> PARCIAL -> PAGADO -> COTIZADO", async () => {
     const repo = new InMemoryCobroRepository();
     await repo.guardar(
       Cobro.restaurar({
@@ -13,17 +13,38 @@ describe("ListarMovimientosCaja", () => {
         cobroId: "c-1",
         ordenId: "o-1",
         ordenNumero: 1001,
-        ordenEstado: "FINALIZADO",
+        ordenEstado: "COMPLETADA",
         estadoCaja: "PAGADO",
         clienteNombre: "Cliente Uno",
         clienteTelefono: "3001112233",
         servicioNombre: "Fumigación",
         fechaServicio: null,
         valor: 120000,
+        valorPagado: 120000,
         metodo: "EFECTIVO",
         referencia: null,
         numeroFactura: null,
         pagadoEn: "2026-11-20T15:00:00.000Z",
+      }),
+    );
+    await repo.guardar(
+      Cobro.restaurar({
+        id: "c-3",
+        cobroId: "c-3",
+        ordenId: "o-3",
+        ordenNumero: 1003,
+        ordenEstado: "COMPLETADA",
+        estadoCaja: "PARCIAL",
+        clienteNombre: "Cliente Tres",
+        clienteTelefono: "3003334455",
+        servicioNombre: "Desratización",
+        fechaServicio: null,
+        valor: 300000,
+        valorPagado: 100000,
+        metodo: "TRANSFERENCIA",
+        referencia: "ABN-3",
+        numeroFactura: null,
+        pagadoEn: "2026-11-20T16:00:00.000Z",
       }),
     );
     await repo.guardar(
@@ -42,10 +63,11 @@ describe("ListarMovimientosCaja", () => {
     const uc = new ListarMovimientosCaja(repo);
     const res = await uc.ejecutar({}, { id: "asesor-1", rol: "ASESOR" });
 
-    expect(res.items.map((i) => i.estadoCaja)).toEqual(["PENDIENTE", "PAGADO"]);
-    expect(res.resumen.enCaja).toBe(120000);
-    expect(res.resumen.porCobrar).toBe(200000);
-    expect(res.resumen.totalProyectado).toBe(320000);
+    expect(res.items.map((i) => i.estadoCaja)).toEqual(["PENDIENTE", "PARCIAL", "PAGADO"]);
+    expect(res.resumen.enCaja).toBe(220000);
+    expect(res.resumen.porCobrar).toBe(400000);
+    expect(res.resumen.parciales).toBe(1);
+    expect(res.resumen.totalProyectado).toBe(620000);
 
     await expect(uc.ejecutar({}, { id: "tec-1", rol: "TECNICO" })).rejects.toThrow(ForbiddenError);
   });

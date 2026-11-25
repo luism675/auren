@@ -1,0 +1,88 @@
+"use client";
+
+import { Card } from "@/shared/presentation/ui/card";
+import { Skeleton } from "@/shared/presentation/ui/skeleton";
+import { cn } from "@/shared/presentation/ui/utils";
+
+export const COLUMNAS_CAJA = [
+  { label: "# Orden", align: "text-left" },
+  { label: "Cliente y servicio", align: "text-left" },
+  { label: "Estado cita", align: "text-left" },
+  { label: "Estado caja", align: "text-left" },
+  { label: "Método y referencia", align: "text-left" },
+  { label: "Factura", align: "text-left" },
+  { label: "Valor", align: "text-right" },
+  { label: "Acciones", align: "text-right" },
+] as const;
+
+export function TablaCajaHead() {
+  return (
+    <thead className="sticky top-0 z-10 border-b border-border bg-[color-mix(in_oklab,var(--surface-subtle)_60%,var(--card))]">
+      <tr>
+        {COLUMNAS_CAJA.map((col) => (
+          <th
+            key={col.label}
+            scope="col"
+            className={cn(
+              "px-4 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5",
+              col.align,
+            )}
+          >
+            {col.label}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
+export function TablaCajaSkeleton() {
+  return (
+    <>
+      <Card className="hidden overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col" aria-hidden="true">
+        <div className="table-scroll min-h-0 flex-1 overflow-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <TablaCajaHead />
+            <tbody className="divide-y divide-border">
+              {[0, 1, 2, 3, 4, 5].map((row) => (
+                <tr key={row}>
+                  <td className="py-4 pr-4 pl-5 align-top"><Skeleton className="h-4 w-12" /></td>
+                  <td className="px-4 py-4 align-top">
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-3 w-44" />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                  </td>
+                  <td className="px-4 py-4 align-top"><Skeleton shape="pill" className="h-6 w-24" /></td>
+                  <td className="px-4 py-4 align-top"><Skeleton shape="pill" className="h-6 w-24" /></td>
+                  <td className="px-4 py-4 align-top"><Skeleton className="h-4 w-24" /></td>
+                  <td className="px-4 py-4 align-top"><Skeleton className="h-4 w-20" /></td>
+                  <td className="px-4 py-4 align-top text-right"><Skeleton className="ml-auto h-4 w-20" /></td>
+                  <td className="py-4 pr-5 pl-4 align-top text-right"><Skeleton className="ml-auto h-8 w-28" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <div className="table-scroll grid gap-3 overflow-y-auto md:hidden" aria-hidden="true">
+        {[0, 1, 2].map((idx) => (
+          <Card key={idx} className="space-y-3 p-4">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-4 w-14" />
+              <Skeleton shape="pill" className="h-5 w-24" />
+            </div>
+            <Skeleton className="h-4 w-44" />
+            <Skeleton className="h-3 w-36" />
+            <div className="flex items-center justify-between border-t border-border pt-3">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-9 w-32" />
+            </div>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}

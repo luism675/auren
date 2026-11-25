@@ -1,34 +1,103 @@
 import { z } from "zod";
 
 export const ESTADOS_ORDEN = [
-  "NUEVO",
-  "PROGRAMADO",
-  "EN_PROCESO",
-  "FINALIZADO",
-  "CANCELADO",
-  "REPROGRAMADO",
+  "POR_CONFIRMAR",
+  "CONFIRMADA",
+  "EN_EJECUCION",
+  "COMPLETADA",
+  "REPROGRAMADA",
+  "CANCELADA",
 ] as const;
 
 export type EstadoOrden = (typeof ESTADOS_ORDEN)[number];
 
-export const crearOrdenSchema = z.object({
-  clienteId: z.string().trim().min(1, "Selecciona un cliente"),
-  sedeId: z.string().trim().min(1, "Selecciona una sede"),
-  servicioId: z.string().trim().min(1, "Selecciona un servicio"),
-  tecnicoId: z.string().trim(),
-  fechaProgramada: z
-    .string()
-    .trim()
-    .refine(
-      (val) => val === "" || !Number.isNaN(new Date(val).getTime()),
-      "Ingresa una fecha y hora válida",
-    ),
-  valorCotizado: z
-    .number()
-    .nonnegative("El valor cotizado no puede ser negativo")
-    .nullable(),
-  observaciones: z.string().trim(),
-});
+export const ESTADOS_INICIALES_ORDEN = ["POR_CONFIRMAR", "CONFIRMADA"] as const;
+export type EstadoInicialOrden = (typeof ESTADOS_INICIALES_ORDEN)[number];
+
+export const METODOS_PAGO_ORDEN = ["EFECTIVO", "TRANSFERENCIA", "TARJETA", "OTRO"] as const;
+export type MetodoPagoOrden = (typeof METODOS_PAGO_ORDEN)[number];
+
+export const ESTADOS_PAGO_ORDEN = ["PENDIENTE", "PARCIAL", "PAGADO"] as const;
+export type EstadoPagoOrden = (typeof ESTADOS_PAGO_ORDEN)[number];
+
+export const crearOrdenSchema = z
+  .object({
+    clienteId: z.string().trim().min(1, "Selecciona un cliente"),
+    sedeId: z.string().trim().min(1, "Selecciona una sede"),
+    servicioId: z.string().trim().min(1, "Selecciona un servicio"),
+    tecnicoId: z.string().trim(),
+    estadoInicial: z.enum(ESTADOS_INICIALES_ORDEN),
+    fechaProgramada: z
+      .string()
+      .trim()
+      .refine(
+        (val) => val === "" || !Number.isNaN(new Date(val).getTime()),
+        "Ingresa una fecha y hora válida",
+      ),
+    valorCotizado: z
+      .number()
+      .nonnegative("El valor cotizado no puede ser negativo")
+      .nullable(),
+    descuentoValor: z.number().nonnegative("El descuento no puede ser negativo"),
+    cuponCodigo: z.string().trim(),
+    metodoPagoAcordado: z.enum(METODOS_PAGO_ORDEN).nullable(),
+    estadoPago: z.enum(ESTADOS_PAGO_ORDEN),
+    valorPagado: z.number().nonnegative("El valor pagado no puede ser negativo"),
+    observaciones: z.string().trim(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.estadoInicial === "CONFIRMADA" && !data.fechaProgramada.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["fechaProgramada"],
+        message: "Ingresa fecha y hora para confirmar la cita",
+      });
+    }
+    if (data.descuentoValor > 0 && data.valorCotizado === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["descuentoValor"],
+        message: "Ingresa un valor cotizado para aplicar un descuento",
+      });
+    }
+    if (data.valorCotizado !== null && data.descuentoValor > data.valorCotizado) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["descuentoValor"],
+        message: "El descuento no puede superar el valor cotizado",
+      });
+    }
+
+    const totalFinal =
+      data.valorCotizado !== null ? Math.max(0, data.valorCotizado - data.descuentoValor) : null;
+
+    if (data.estadoPago !== "PENDIENTE") {
+      if (totalFinal === null || totalFinal <= 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["valorCotizado"],
+          message: "Ingresa un valor cotizado mayor a 0 para registrar el pago",
+        });
+      }
+      if (!data.metodoPagoAcordado) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["metodoPagoAcordado"],
+          message: "Selecciona el método de pago",
+        });
+      }
+    }
+
+    if (data.estadoPago === "PARCIAL" && totalFinal !== null && totalFinal > 0) {
+      if (data.valorPagado <= 0 || data.valorPagado >= totalFinal) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["valorPagado"],
+          message: "El abono debe ser mayor a 0 y menor al total final",
+        });
+      }
+    }
+  });
 
 export type CrearOrdenInput = z.input<typeof crearOrdenSchema>;
 export type CrearOrdenDto = z.output<typeof crearOrdenSchema>;
@@ -39,6 +108,13 @@ export interface OrdenListaDto {
   estado: EstadoOrden;
   fechaProgramada: string | null;
   valorCotizado: number | null;
+  descuentoValor: number;
+  totalFinal: number | null;
+  cuponCodigo: string | null;
+  metodoPagoAcordado: MetodoPagoOrden | null;
+  estadoPago: EstadoPagoOrden;
+  valorPagado: number;
+  saldoPendiente: number | null;
   observaciones: string | null;
   proximaVisita: string | null;
   createdAt: string;
@@ -70,8 +146,9 @@ export interface OrdenesListResponse {
   total: number;
   resumen: {
     hoy: number;
-    programadas: number;
-    enProceso: number;
+    porConfirmar: number;
+    confirmadas: number;
+    enEjecucion: number;
     valorCotizadoTotal: number;
   };
 }

@@ -1,14 +1,14 @@
 import { ConflictError, ValidationError } from "@/shared/domain/errors";
 
 export type MetodoPagoDominio = "EFECTIVO" | "TRANSFERENCIA" | "TARJETA" | "OTRO";
-export type EstadoCajaDominio = "PAGADO" | "PENDIENTE" | "COTIZADO";
+export type EstadoCajaDominio = "PAGADO" | "PARCIAL" | "PENDIENTE" | "COTIZADO";
 export type EstadoOrdenDominio =
-  | "NUEVO"
-  | "PROGRAMADO"
-  | "EN_PROCESO"
-  | "FINALIZADO"
-  | "CANCELADO"
-  | "REPROGRAMADO";
+  | "POR_CONFIRMAR"
+  | "CONFIRMADA"
+  | "EN_EJECUCION"
+  | "COMPLETADA"
+  | "REPROGRAMADA"
+  | "CANCELADA";
 
 export interface CobroSnapshot {
   id: string;
@@ -22,6 +22,7 @@ export interface CobroSnapshot {
   servicioNombre: string;
   fechaServicio: string | null;
   valor: number;
+  valorPagado: number;
   metodo: MetodoPagoDominio | null;
   referencia: string | null;
   numeroFactura: string | null;
@@ -51,13 +52,14 @@ export class Cobro {
       cobroId: input.id,
       ordenId: input.ordenId,
       ordenNumero: input.ordenNumero,
-      ordenEstado: "FINALIZADO",
+      ordenEstado: "COMPLETADA",
       estadoCaja: "PENDIENTE",
       clienteNombre: input.clienteNombre,
       clienteTelefono: input.clienteTelefono,
       servicioNombre: input.servicioNombre,
       fechaServicio: input.fechaServicio,
       valor: input.valor,
+      valorPagado: 0,
       metodo: null,
       referencia: null,
       numeroFactura: null,
@@ -85,22 +87,39 @@ export class Cobro {
     return this.props.valor;
   }
 
+  get valorPagado(): number {
+    return this.props.valorPagado;
+  }
+
+  get saldoPendiente(): number {
+    return Math.max(0, this.props.valor - this.props.valorPagado);
+  }
+
   registrarPago(input: {
+    monto?: number;
     metodo: MetodoPagoDominio;
     referencia: string;
     numeroFactura: string;
     pagadoEn: Date;
   }): void {
     if (this.props.estadoCaja === "COTIZADO") {
-      throw new ValidationError("Solo puedes registrar pagos de servicios finalizados por cobrar");
+      throw new ValidationError("Solo puedes registrar pagos de servicios completados por cobrar");
     }
     if (this.props.estadoCaja === "PAGADO") {
       throw new ConflictError("Este cobro ya fue registrado como pagado");
     }
 
-    this.props.estadoCaja = "PAGADO";
+    const saldo = this.saldoPendiente;
+    const abono = input.monto !== undefined ? Math.round(input.monto) : saldo;
+    if (abono <= 0 || abono > saldo) {
+      throw new ValidationError("El monto del pago debe ser mayor a 0 y no superar el saldo pendiente");
+    }
+
+    const nuevoPagado = this.props.valorPagado + abono;
+    this.props.valorPagado = nuevoPagado;
+    this.props.estadoCaja = nuevoPagado >= this.props.valor ? "PAGADO" : "PARCIAL";
     this.props.metodo = input.metodo;
-    this.props.referencia = input.referencia.trim() || null;
+    this.props.referencia = input.referencia.trim() || this.props.referencia;
     this.props.numeroFactura = input.numeroFactura.trim() || this.props.numeroFactura;
     this.props.pagadoEn = input.pagadoEn.toISOString();
   }

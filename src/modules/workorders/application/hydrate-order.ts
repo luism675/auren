@@ -27,12 +27,26 @@ export async function hidratarOrden(
       : sedeMatch.cliente.nombre
     : "Cliente no disponible";
 
+  const totalFinal =
+    record.valorCotizado !== null
+      ? Math.max(0, record.valorCotizado - record.descuentoValor)
+      : null;
+  const saldoPendiente =
+    totalFinal !== null ? Math.max(0, totalFinal - record.valorPagado) : null;
+
   return {
     id: record.id,
     numero: record.numero,
     estado: record.estado,
     fechaProgramada: record.fechaProgramada,
     valorCotizado: record.valorCotizado,
+    descuentoValor: record.descuentoValor,
+    totalFinal,
+    cuponCodigo: record.cuponCodigo,
+    metodoPagoAcordado: record.metodoPagoAcordado,
+    estadoPago: record.estadoPago,
+    valorPagado: record.valorPagado,
+    saldoPendiente,
     observaciones: record.observaciones,
     proximaVisita: record.proximaVisita,
     createdAt: record.createdAt,

@@ -34,13 +34,14 @@ export class ListarOrdenes {
         (o) =>
           o.fechaProgramada !== null &&
           bogotaDayKey(new Date(o.fechaProgramada)) === hoyKey &&
-          o.estado !== "CANCELADO",
+          o.estado !== "CANCELADA",
       ).length,
-      programadas: hidratadas.filter((o) => o.estado === "PROGRAMADO").length,
-      enProceso: hidratadas.filter((o) => o.estado === "EN_PROCESO").length,
+      porConfirmar: hidratadas.filter((o) => o.estado === "POR_CONFIRMAR").length,
+      confirmadas: hidratadas.filter((o) => o.estado === "CONFIRMADA").length,
+      enEjecucion: hidratadas.filter((o) => o.estado === "EN_EJECUCION").length,
       valorCotizadoTotal: hidratadas
-        .filter((o) => o.estado !== "CANCELADO")
-        .reduce((acc, o) => acc + (o.valorCotizado ?? 0), 0),
+        .filter((o) => o.estado !== "CANCELADA")
+        .reduce((acc, o) => acc + (o.totalFinal ?? o.valorCotizado ?? 0), 0),
     };
 
     const q = filtros.q?.trim().toLowerCase() ?? "";

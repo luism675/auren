@@ -8,6 +8,7 @@ const ESTADO_CAJA_CONFIG: Record<
   { label: string; variant: NonNullable<BadgeProps["variant"]> }
 > = {
   PAGADO: { label: "En caja", variant: "success" },
+  PARCIAL: { label: "Pago parcial", variant: "reprogrammed" },
   PENDIENTE: { label: "Por cobrar", variant: "warning" },
   COTIZADO: { label: "Solo cotizado", variant: "info" },
 };

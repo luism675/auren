@@ -5,12 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/presentation/
 import { cn } from "@/shared/presentation/ui/utils";
 
 const COLOR_ESTADO: Record<ConteoEstado["estado"], string> = {
-  NUEVO: "bg-muted-foreground/50",
-  PROGRAMADO: "bg-info",
-  EN_PROCESO: "bg-warning",
-  FINALIZADO: "bg-success",
-  CANCELADO: "bg-destructive",
-  REPROGRAMADO: "bg-reprogrammed",
+  POR_CONFIRMAR: "bg-muted-foreground/50",
+  CONFIRMADA: "bg-info",
+  EN_EJECUCION: "bg-warning",
+  COMPLETADA: "bg-success",
+  CANCELADA: "bg-destructive",
+  REPROGRAMADA: "bg-reprogrammed",
 };
 
 export function OrdenesPorEstado({

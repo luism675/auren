@@ -12,7 +12,7 @@ import {
 import { hidratarOrden } from "./application/hydrate-order";
 import { ListarOrdenes } from "./application/list-orders";
 import type { OrdenListaDto } from "./contracts";
-import { MockOrdenRepository } from "./infrastructure/mock-work-order-repository";
+import { PrismaOrdenRepository } from "./infrastructure/prisma-work-order-repository";
 
 export type OrdenFinalizadaEvent = DomainEvent<
   "OrdenFinalizada",
@@ -42,7 +42,7 @@ function buildDeps() {
 
 /** Fábrica principal de casos de uso del slice workorders. */
 export function makeWorkorders() {
-  const repo = new MockOrdenRepository();
+  const repo = new PrismaOrdenRepository();
   const deps = buildDeps();
   const ids = new UuidGenerator();
   const clock = new SystemClock();
@@ -55,7 +55,7 @@ export function makeWorkorders() {
 
 /** Fábrica del puerto de consulta de órdenes para otros slices. */
 export function makeOrdenesQuery(): OrdenesQuery {
-  const repo = new MockOrdenRepository();
+  const repo = new PrismaOrdenRepository();
   const deps = buildDeps();
 
   return {
@@ -72,7 +72,7 @@ export function makeOrdenesQuery(): OrdenesQuery {
       const todas = await repo.listarTodas();
       const limite = hasta.getTime();
       const proximas = todas.filter((o) => {
-        if (!o.proximaVisita || o.estado === "CANCELADO") return false;
+        if (!o.proximaVisita || o.estado === "CANCELADA") return false;
         return new Date(o.proximaVisita).getTime() <= limite;
       });
       return Promise.all(proximas.map((o) => hidratarOrden(o.toRecord(), deps)));
@@ -82,7 +82,7 @@ export function makeOrdenesQuery(): OrdenesQuery {
 
 /** Fábrica del puerto de comando para crear órdenes desde el portal del cliente. */
 export function makeCrearOrdenDesdePortal(): CrearOrdenDesdePortal {
-  const repo = new MockOrdenRepository();
+  const repo = new PrismaOrdenRepository();
   const deps = buildDeps();
   const ids = new UuidGenerator();
   const clock = new SystemClock();
