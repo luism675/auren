@@ -93,6 +93,16 @@ export const authLogin = {
   }),
 };
 
+export const authReactivate = {
+  POST: handle(async (req) => {
+    const dto = loginSchema.parse(await readJson(req));
+    const sesion = await makeIdentity().reactivarCuenta.ejecutar(dto);
+    const res = json({ usuario: sesion.usuario, mensaje: "Cuenta reactivada" });
+    res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
+    return res;
+  }),
+};
+
 export const authRegister = {
   POST: handle(async (req) => {
     const dto = registroSchema.parse(await readJson(req));

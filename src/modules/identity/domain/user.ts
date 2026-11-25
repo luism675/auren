@@ -153,6 +153,11 @@ export class Usuario {
     this._passwordHash = hash;
   }
 
+  reactivar(): void {
+    this._deletedAt = null;
+    this.props.activo = true;
+  }
+
   toDto(): UsuarioSnapshot {
     return { ...this.props };
   }

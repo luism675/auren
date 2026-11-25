@@ -1,5 +1,6 @@
 /** Una sesión dura 7 días; renovarla es un caso de uso aparte. */
-export const DURACION_SESION_MS = 7 * 24 * 60 * 60 * 1000;
+export const DURACION_SESION_MS = 8 * 60 * 60 * 1000;
+export const INACTIVIDAD_MAX_MS = 60 * 60 * 1000;
 
 export interface SesionProps {
   id: string;

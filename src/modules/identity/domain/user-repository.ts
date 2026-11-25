@@ -9,6 +9,7 @@ export interface CriteriosBusquedaUsuarios {
 /** Puerto de persistencia de usuarios del equipo. */
 export interface UsuarioRepository {
   buscarPorEmail(email: string): Promise<Usuario | null>;
+  buscarPorEmailIncluyendoEliminados?(email: string): Promise<Usuario | null>;
   buscarPorId(id: string): Promise<Usuario | null>;
   listar(filtros: CriteriosBusquedaUsuarios): Promise<Usuario[]>;
   guardar(usuario: Usuario): Promise<void>;

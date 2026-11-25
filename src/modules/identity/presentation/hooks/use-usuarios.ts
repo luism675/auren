@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ActualizarMiPerfilInput,
   ActualizarUsuarioInput,
@@ -20,6 +20,7 @@ import {
   patchCambiarMiPassword,
   postCrearUsuario,
   postLogin,
+  postReactivarCuenta,
   postLogout,
   postRegistro,
 } from "../api-client";
@@ -28,6 +29,7 @@ export function useUsuarios(filtros: FiltrosUsuarios = {}) {
   return useQuery({
     queryKey: ["usuarios", "list", filtros],
     queryFn: () => fetchUsuarios(filtros),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -76,6 +78,16 @@ export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: LoginInput) => postLogin(input),
+    onSuccess: (data) => {
+      qc.setQueryData(["auth", "me"], { usuario: data.usuario });
+    },
+  });
+}
+
+export function useReactivarCuenta() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: LoginInput) => postReactivarCuenta(input),
     onSuccess: (data) => {
       qc.setQueryData(["auth", "me"], { usuario: data.usuario });
     },

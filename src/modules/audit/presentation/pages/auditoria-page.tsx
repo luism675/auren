@@ -35,7 +35,12 @@ const TABS_AUDITORIA: ReadonlyArray<{ value: TabAuditoria; label: string }> = [
 ];
 const FILTROS_ACCION: ReadonlyArray<{ value: AccionAuditoria | "TODOS"; label: string }> = [
   { value: "TODOS", label: "Todos" },
-  ...ACCIONES_AUDITORIA.map((accion) => ({ value: accion, label: etiquetaAccion(accion) })),
+  ...ACCIONES_AUDITORIA.filter(
+    (a) => a !== "LOGIN" && a !== "LOGOUT" && a !== "ESTADO",
+  ).map((accion) => ({
+    value: accion,
+    label: etiquetaAccion(accion),
+  })),
 ];
 
 function KpiGrid({ resumen }: { resumen: AuditoriaResumenDto }) {
@@ -47,15 +52,21 @@ function KpiGrid({ resumen }: { resumen: AuditoriaResumenDto }) {
   ];
   return (
     <div className="grid shrink-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {kpis.map(({ label, valor, detalle, icon: Icon }) => (
-        <Card key={label}><CardContent className="p-4 sm:p-4"><div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">{label}</p>
-            <p className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-foreground tabular-nums xl:text-3xl">{valor}</p>
-            <p className="mt-1 text-xs text-muted-foreground tabular-nums">{detalle}</p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-primary"><Icon className="h-4 w-4" aria-hidden="true" /></span>
-        </div></CardContent></Card>
+      {kpis.map(({ label, valor, detalle, icon: Icon }, index) => (
+        <Card
+          key={label}
+          className="transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-1.5 starting:opacity-0 motion-reduce:starting:translate-y-0"
+          style={{ transitionDelay: `${index * 35}ms` }}
+        >
+          <CardContent className="p-4 sm:p-4"><div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted-foreground">{label}</p>
+              <p className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-foreground tabular-nums xl:text-3xl">{valor}</p>
+              <p className="mt-1 text-xs text-muted-foreground tabular-nums">{detalle}</p>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-primary"><Icon className="h-4 w-4" aria-hidden="true" /></span>
+          </div></CardContent>
+        </Card>
       ))}
     </div>
   );
@@ -143,7 +154,7 @@ export function AuditoriaPage() {
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[28px]">Monitoreo y auditoría</h1>
           <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">{subtitulo}</p>
         </div>
-        <div role="tablist" aria-label="Vistas de auditoría" className="inline-flex w-full items-center rounded-xl border border-border bg-surface-subtle/70 p-1 sm:w-auto">
+        <div role="tablist" aria-label="Vistas de auditoría" className="relative grid w-full grid-cols-2 items-center rounded-xl border border-border bg-surface-subtle/70 p-1 sm:inline-grid sm:w-auto">
           {TABS_AUDITORIA.map((opcion) => {
             const activo = tab === opcion.value;
             return (
@@ -157,12 +168,21 @@ export function AuditoriaPage() {
                   if (e.key === "ArrowRight" || e.key === "ArrowLeft") setTab(opcion.value === "logs" ? "sesiones" : "logs");
                 }}
                 className={cn(
-                  "inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg px-3.5 text-xs font-medium whitespace-nowrap sm:flex-initial transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  activo ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground",
+                  "inline-flex h-8 cursor-pointer items-center justify-center rounded-lg px-3.5 text-xs font-medium whitespace-nowrap text-muted-foreground transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  activo && "text-foreground",
                 )}
               >{opcion.label}</button>
             );
           })}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-1 grid grid-cols-2 items-center transition-[clip-path] duration-250 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none"
+            style={{ clipPath: tab === "logs" ? "inset(0 50% 0 0 round 0.5rem)" : "inset(0 0 0 50% round 0.5rem)" }}
+          >
+            {TABS_AUDITORIA.map((opcion) => (
+              <span key={opcion.value} className="inline-flex h-8 items-center justify-center rounded-lg bg-card px-3.5 text-xs font-medium whitespace-nowrap text-foreground shadow-card">{opcion.label}</span>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -187,7 +207,7 @@ export function AuditoriaPage() {
                 type="button"
                 aria-label="Limpiar búsqueda"
                 onClick={() => { setBusqueda(""); setBusquedaDebounced(""); }}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-muted-foreground transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-muted-foreground transition-[opacity,transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-95 starting:opacity-0 motion-reduce:starting:scale-100 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -217,10 +237,10 @@ export function AuditoriaPage() {
                 "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap",
                 "transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
                 "active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                soloActivas ? "border-success/30 bg-success-soft text-success" : "border-input bg-card text-foreground hover:bg-surface-subtle",
+                soloActivas ? "border-success/30 bg-success-soft text-success" : "border-input bg-card text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle",
               )}
             >
-              <span className={cn("h-2 w-2 rounded-full", soloActivas ? "bg-success" : "bg-muted-foreground")} aria-hidden="true" />
+              <span className={cn("h-2 w-2 rounded-full transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]", soloActivas ? "bg-success" : "bg-muted-foreground")} aria-hidden="true" />
               <span>Solo en línea</span>
             </button>
           )}
@@ -236,8 +256,8 @@ export function AuditoriaPage() {
                   aria-pressed={activo}
                   onClick={() => setAccion(opcion.value)}
                   className={cn(
-                    "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    activo ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-surface-subtle/60 hover:text-foreground",
+                    "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activo ? "bg-primary text-primary-foreground" : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle/60 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                   )}
                 >{opcion.label}</button>
               );
@@ -246,7 +266,10 @@ export function AuditoriaPage() {
         ) : null}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        key={tab}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0"
+      >
         {isLoading ? (
           tab === "logs" ? <TablaLogsSkeleton /> : <TablaSesionesSkeleton />
         ) : isError ? (

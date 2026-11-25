@@ -6,6 +6,7 @@ import type { FiltrosUsuarios, Rol, UsuarioDto } from "../../contracts";
 import { useUsuarios } from "../hooks/use-usuarios";
 import { ModalEliminarEmpleado } from "../components/modal-eliminar-empleado";
 import { ModalConfirmarEstadoEmpleado, ModalEmpleadoForm } from "../components/modal-empleado";
+import { GrupoPills } from "../components/grupo-pills";
 import { TablaEmpleados, TablaEmpleadosSkeleton } from "../components/tabla-empleados";
 import { ApiError } from "@/shared/presentation/api-client";
 import { Button } from "@/shared/presentation/ui/button";
@@ -32,11 +33,14 @@ const OPCIONES_ESTADO: ReadonlyArray<{ value: FiltroEstado; label: string }> = [
   { value: "INACTIVOS", label: "Inactivos" },
 ];
 
-function KpiCard({ label, valor, detalle, icon: Icon }: {
-  label: string; valor: number; detalle: string; icon: LucideIcon;
+function KpiCard({ label, valor, detalle, icon: Icon, delayMs = 0 }: {
+  label: string; valor: number; detalle: string; icon: LucideIcon; delayMs?: number;
 }) {
   return (
-    <Card>
+    <Card
+      className="transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-1.5 starting:opacity-0 motion-reduce:starting:translate-y-0"
+      style={{ transitionDelay: `${delayMs}ms` }}
+    >
       <CardContent className="p-5 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -70,39 +74,6 @@ function KpiCardsSkeleton() {
           </CardContent>
         </Card>
       ))}
-    </div>
-  );
-}
-
-function GrupoPills<T extends string>({ label, opciones, valor, onChange }: {
-  label: string;
-  opciones: ReadonlyArray<{ value: T; label: string }>;
-  valor: T;
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex flex-wrap items-center gap-0.5 rounded-xl border border-border bg-card p-1 shadow-xs"
-    >
-      {opciones.map((opcion) => {
-        const activo = valor === opcion.value;
-        return (
-          <button
-            key={opcion.value}
-            type="button"
-            aria-pressed={activo}
-            onClick={() => onChange(opcion.value)}
-            className={cn(
-              "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              activo ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-surface-subtle/60 hover:text-foreground",
-            )}
-          >
-            {opcion.label}
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -192,10 +163,10 @@ export function EmpleadosPage() {
         <KpiCardsSkeleton />
       ) : !resumenQuery.isError ? (
         <div className="grid shrink-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard label="Total equipo" valor={totalEquipo.total} detalle={totalEquipo.detalle} icon={Users} />
-          <KpiCard label="Administradores" valor={admins.total} detalle={admins.detalle} icon={ShieldCheck} />
-          <KpiCard label="Asesores" valor={asesores.total} detalle={asesores.detalle} icon={UserCog} />
-          <KpiCard label="Operarios" valor={operarios.total} detalle={operarios.detalle} icon={Wrench} />
+          <KpiCard label="Total equipo" valor={totalEquipo.total} detalle={totalEquipo.detalle} icon={Users} delayMs={0} />
+          <KpiCard label="Administradores" valor={admins.total} detalle={admins.detalle} icon={ShieldCheck} delayMs={35} />
+          <KpiCard label="Asesores" valor={asesores.total} detalle={asesores.detalle} icon={UserCog} delayMs={70} />
+          <KpiCard label="Operarios" valor={operarios.total} detalle={operarios.detalle} icon={Wrench} delayMs={105} />
         </div>
       ) : null}
 
@@ -220,7 +191,7 @@ export function EmpleadosPage() {
                 setBusquedaDebounced("");
               }}
               aria-label="Limpiar búsqueda"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-muted-foreground transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-surface-subtle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-muted-foreground transition-[opacity,transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-95 starting:opacity-0 motion-reduce:starting:scale-100 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -233,7 +204,12 @@ export function EmpleadosPage() {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-hidden transition-opacity duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+          listaQuery.isPlaceholderData && "opacity-65",
+        )}
+      >
         {listaQuery.isLoading ? (
           <TablaEmpleadosSkeleton />
         ) : listaQuery.isError ? (

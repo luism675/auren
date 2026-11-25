@@ -14,6 +14,7 @@ import { ObtenerUsuario } from "./application/get-user";
 import { IniciarSesion } from "./application/sign-in";
 import { ListarTecnicos } from "./application/list-technicians";
 import { ListarUsuarios } from "./application/list-users";
+import { ReactivarCuenta } from "./application/reactivate-account";
 import { RegistrarUsuario } from "./application/register-user";
 import type { TecnicoResumenDto } from "./contracts";
 import { CryptoTokenGenerator } from "./infrastructure/crypto-token-generator";
@@ -40,6 +41,15 @@ export function makeIdentity() {
   return {
     iniciarSesion: new IniciarSesion(usuarios, sesiones, hasher, ids, tokens, tokenHasher, clock),
     registrarUsuario: new RegistrarUsuario(
+      usuarios,
+      sesiones,
+      hasher,
+      ids,
+      tokens,
+      tokenHasher,
+      clock,
+    ),
+    reactivarCuenta: new ReactivarCuenta(
       usuarios,
       sesiones,
       hasher,

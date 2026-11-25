@@ -24,6 +24,7 @@ import { Badge, type BadgeProps } from "@/shared/presentation/ui/badge";
 import { cn } from "@/shared/presentation/ui/utils";
 import { AccionesHeader } from "./acciones-header";
 import { AvatarPerfilActual } from "./avatar-perfil-selector";
+import { useActividadSesion } from "./use-actividad-sesion";
 
 interface NavItem {
   label: string;
@@ -175,6 +176,7 @@ export function PanelShell({
   usuario?: UsuarioPanelResumen | null;
 }) {
   const pathname = usePathname();
+  useActividadSesion(pathname);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const rolEfectivo: Rol = usuario?.rol ?? "ADMIN";
   const matchedNav = NAV_ITEMS.find(

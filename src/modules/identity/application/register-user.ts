@@ -26,7 +26,16 @@ export class RegistrarUsuario {
   async ejecutar(dto: RegistroDto): Promise<SesionIniciada> {
     const email = dto.email.trim().toLowerCase();
 
-    if (await this.usuarios.buscarPorEmail(email)) {
+    const existente = this.usuarios.buscarPorEmailIncluyendoEliminados
+      ? await this.usuarios.buscarPorEmailIncluyendoEliminados(email)
+      : await this.usuarios.buscarPorEmail(email);
+
+    if (existente) {
+      if (existente.deletedAt !== null) {
+        throw new ConflictError(
+          "Esta cuenta fue deshabilitada temporalmente. Puedes reactivarla desde Iniciar sesión.",
+        );
+      }
       throw new ConflictError(`Ya existe una cuenta con el correo "${email}"`);
     }
 

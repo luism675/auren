@@ -8,7 +8,7 @@ import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { loginSchema, type LoginInput } from "../../contracts";
 import { AuthShell } from "../components/auth-shell";
-import { useLogin } from "../hooks/use-usuarios";
+import { useLogin, useReactivarCuenta } from "../hooks/use-usuarios";
 import { ApiError } from "@/shared/presentation/api-client";
 import { Button } from "@/shared/presentation/ui/button";
 import { Input } from "@/shared/presentation/ui/input";
@@ -29,6 +29,7 @@ const CUENTAS_DEMO: ReadonlyArray<{
 export function LoginPage() {
   const router = useRouter();
   const loginMutation = useLogin();
+  const reactivarMutation = useReactivarCuenta();
   const emailId = useId();
   const passwordId = useId();
 
@@ -165,6 +166,30 @@ export function LoginPage() {
 
         <Button type="submit" size="lg" disabled={loginMutation.isPending} className="w-full">
           {loginMutation.isPending ? "Ingresando..." : "Iniciar sesión"}
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={loginMutation.isPending}
+          onClick={handleSubmit((values) => {
+            reactivarMutation.mutate(values, {
+              onSuccess: () => {
+                toast.success("Cuenta reactivada correctamente");
+                router.push("/resumen");
+                router.refresh();
+              },
+              onError: (err) => {
+                toast.error(
+                  err instanceof Error ? err.message : "No pudimos reactivar tu cuenta",
+                );
+              },
+            });
+          })}
+          className="w-full text-xs text-muted-foreground hover:text-foreground"
+        >
+          ¿Deshabilitaste tu cuenta temporalmente? Reactivarla con estas credenciales
         </Button>
       </form>
 

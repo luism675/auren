@@ -60,6 +60,14 @@ export class PrismaUsuarioRepository implements UsuarioRepository {
     return fila ? aEntidad(fila) : null;
   }
 
+  async buscarPorEmailIncluyendoEliminados(email: string): Promise<Usuario | null> {
+    const normalizado = email.trim().toLowerCase();
+    const fila = await prisma.usuario.findFirst({
+      where: { email: normalizado },
+    });
+    return fila ? aEntidad(fila) : null;
+  }
+
   async buscarPorId(id: string): Promise<Usuario | null> {
     if (!esUuidValido(id)) return null;
     const fila = await prisma.usuario.findFirst({

@@ -56,6 +56,13 @@ export function postLogin(input: LoginInput): Promise<AuthSessionResponse> {
   });
 }
 
+export function postReactivarCuenta(input: LoginInput): Promise<AuthSessionResponse> {
+  return apiFetch<AuthSessionResponse>("/api/auth/reactivar", {
+    method: "POST",
+    body: input,
+  });
+}
+
 export function postRegistro(input: RegistroInput): Promise<AuthSessionResponse> {
   return apiFetch<AuthSessionResponse>("/api/auth/register", {
     method: "POST",
