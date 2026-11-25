@@ -51,7 +51,8 @@ export interface PortalPendienteValoracionDto {
 export interface PortalServicioDisponibleDto {
   id: string;
   nombre: string;
-  precioBase: number | null;
+  precioMinM2: number | null;
+  precioMaxM2: number | null;
 }
 
 export interface PortalVistaDto {

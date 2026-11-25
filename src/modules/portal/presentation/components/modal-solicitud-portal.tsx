@@ -14,7 +14,7 @@ import {
 } from "../../contracts";
 import { useSolicitarServicioPortal } from "../hooks/use-portal";
 import { ApiError } from "@/shared/presentation/api-client";
-import { formatCop, formatFecha } from "@/shared/presentation/format";
+import { formatFecha, formatRangoM2 } from "@/shared/presentation/format";
 import { Badge } from "@/shared/presentation/ui/badge";
 import { Button } from "@/shared/presentation/ui/button";
 import { Dialog } from "@/shared/presentation/ui/dialog";
@@ -130,7 +130,7 @@ function FormularioSolicitudPortal({ token, sedes, servicios, colorPrimario, onC
           <option value="">Seleccione un servicio</option>
           {servicios.map((servicio) => (
             <option key={servicio.id} value={servicio.id}>
-              {servicio.nombre} — {formatCop(servicio.precioBase)}
+              {servicio.nombre} — {formatRangoM2(servicio.precioMinM2, servicio.precioMaxM2)}
             </option>
           ))}
         </Select>

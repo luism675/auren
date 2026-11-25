@@ -43,11 +43,11 @@ const empresaQuery: PortalEmpresaQuery = {
 const serviciosQuery: PortalServiciosQuery = {
   async obtener(id) {
     return id === "srv-1"
-      ? { id: "srv-1", nombre: "Fumigación general", precioBase: 120000 }
+      ? { id: "srv-1", nombre: "Fumigación general", precioMinM2: 1500, precioMaxM2: 2500 }
       : null;
   },
   async listarActivos() {
-    return [{ id: "srv-1", nombre: "Fumigación general", precioBase: 120000 }];
+    return [{ id: "srv-1", nombre: "Fumigación general", precioMinM2: 1500, precioMaxM2: 2500 }];
   },
 };
 

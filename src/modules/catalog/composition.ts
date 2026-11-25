@@ -3,7 +3,7 @@ import { CrearServicio } from "./application/create-service";
 import { ListarServicios } from "./application/list-services";
 import { ActualizarServicio } from "./application/update-service";
 import type { ServicioDto } from "./contracts";
-import { MockServicioRepository } from "./infrastructure/mock-service-repository";
+import { PrismaServicioRepository } from "./infrastructure/prisma-service-repository";
 
 /** Puerto de solo lectura para consultar servicios desde otros slices. */
 export interface ServiciosQuery {
@@ -13,7 +13,7 @@ export interface ServiciosQuery {
 
 /** Fábrica principal de casos de uso del slice catalog. */
 export function makeCatalog() {
-  const repo = new MockServicioRepository();
+  const repo = new PrismaServicioRepository();
   const ids = new UuidGenerator();
 
   return {
@@ -25,7 +25,7 @@ export function makeCatalog() {
 
 /** Fábrica del puerto de consulta de servicios para otros slices. */
 export function makeServiciosQuery(): ServiciosQuery {
-  const repo = new MockServicioRepository();
+  const repo = new PrismaServicioRepository();
 
   return {
     async obtener(id: string) {

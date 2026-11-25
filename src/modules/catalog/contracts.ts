@@ -1,13 +1,40 @@
 // Contratos del slice: schemas zod y tipos. Sin dependencias de servidor, los puede importar la UI.
 import { z } from "zod";
 
-export const crearServicioSchema = z.object({
-  nombre: z.string().trim().min(3, "El nombre debe tener al menos 3 caracteres"),
-  descripcion: z.string().trim().nullable().default(null),
-  precioBase: z.number().nonnegative("El precio no puede ser negativo").nullable().default(null),
-  frecuenciaRefuerzoDias: z.number().int().positive().nullable().default(null),
-  requiereCertificado: z.boolean().default(true),
-});
+const precioM2Schema = z
+  .number()
+  .nonnegative("El precio por m² no puede ser negativo")
+  .nullable();
+
+function validarRangoPrecioM2(
+  data: { precioMinM2?: number | null; precioMaxM2?: number | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    data.precioMinM2 !== undefined &&
+    data.precioMinM2 !== null &&
+    data.precioMaxM2 !== undefined &&
+    data.precioMaxM2 !== null &&
+    data.precioMaxM2 < data.precioMinM2
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["precioMaxM2"],
+      message: "El valor máximo por m² debe ser mayor o igual al mínimo",
+    });
+  }
+}
+
+export const crearServicioSchema = z
+  .object({
+    nombre: z.string().trim().min(3, "El nombre debe tener al menos 3 caracteres"),
+    descripcion: z.string().trim().nullable().default(null),
+    precioMinM2: precioM2Schema.default(null),
+    precioMaxM2: precioM2Schema.default(null),
+    frecuenciaRefuerzoDias: z.number().int().positive().nullable().default(null),
+    requiereCertificado: z.boolean().default(true),
+  })
+  .superRefine(validarRangoPrecioM2);
 
 /** Lo que envía el formulario (antes de aplicar defaults). */
 export type CrearServicioInput = z.input<typeof crearServicioSchema>;
@@ -18,16 +45,18 @@ export interface ServicioDto {
   id: string;
   nombre: string;
   descripcion: string | null;
-  precioBase: number | null;
+  precioMinM2: number | null;
+  precioMaxM2: number | null;
   frecuenciaRefuerzoDias: number | null;
   requiereCertificado: boolean;
   activo: boolean;
 }
 
-export const servicioFormSchema = z.object({
+const servicioFormBaseSchema = z.object({
   nombre: z.string().trim().min(3, "El nombre debe tener al menos 3 caracteres"),
   descripcion: z.string().trim(),
-  precioBase: z.number().nonnegative("El precio no puede ser negativo").nullable(),
+  precioMinM2: precioM2Schema,
+  precioMaxM2: precioM2Schema,
   frecuenciaRefuerzoDias: z
     .number()
     .int("Ingresa un número entero de días")
@@ -36,11 +65,14 @@ export const servicioFormSchema = z.object({
   requiereCertificado: z.boolean(),
 });
 
-export const actualizarServicioSchema = servicioFormSchema
+export const servicioFormSchema = servicioFormBaseSchema.superRefine(validarRangoPrecioM2);
+
+export const actualizarServicioSchema = servicioFormBaseSchema
   .extend({
     activo: z.boolean(),
   })
-  .partial();
+  .partial()
+  .superRefine(validarRangoPrecioM2);
 
 export type ServicioFormInput = z.input<typeof servicioFormSchema>;
 export type ServicioFormDto = z.output<typeof servicioFormSchema>;

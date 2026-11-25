@@ -7,16 +7,16 @@ import { filtrarServicios } from "./service-filters";
 import { SEED_SERVICIOS } from "./service-seed";
 
 const globalStore = globalThis as unknown as {
-  __aurenServiciosRepo?: Map<string, ServicioSnapshot>;
+  __aurenServiciosRepoV2?: Map<string, ServicioSnapshot>;
 };
 
 function getStore(): Map<string, ServicioSnapshot> {
-  if (!globalStore.__aurenServiciosRepo) {
-    globalStore.__aurenServiciosRepo = new Map(
+  if (!globalStore.__aurenServiciosRepoV2) {
+    globalStore.__aurenServiciosRepoV2 = new Map(
       SEED_SERVICIOS.map((s) => [s.id, { ...s }] as const),
     );
   }
-  return globalStore.__aurenServiciosRepo;
+  return globalStore.__aurenServiciosRepoV2;
 }
 
 /** Adaptador de demostración: mismo puerto que el repositorio de Prisma. */

@@ -4,7 +4,8 @@ import { useEffect, useId, useState } from "react";
 import { CheckCircle2, CircleDollarSign, Plus, Search, SearchX, ShieldCheck, Wrench, X, type LucideIcon } from "lucide-react";
 import type { FiltrosServicios, ServicioDto } from "../../contracts";
 import { useServicios } from "../hooks/use-servicios";
-import { ModalConfirmarEstadoServicio, ModalDetalleServicio, ModalServicioForm } from "../components/modal-servicio";
+import { ModalServicioForm } from "../components/modal-servicio";
+import { ModalConfirmarEstadoServicio, ModalDetalleServicio } from "../components/modales-detalle-servicio";
 import { TablaServicios, TablaServiciosSkeleton } from "../components/tabla-servicios";
 import { ApiError } from "@/shared/presentation/api-client";
 import { formatCop } from "@/shared/presentation/format";
@@ -93,8 +94,16 @@ export function ServiciosPage() {
   const activos = todos.filter((s) => s.activo).length;
   const inactivos = total - activos;
   const conCertificado = todos.filter((s) => s.requiereCertificado).length;
-  const conPrecio = todos.filter((s): s is ServicioDto & { precioBase: number } => s.precioBase !== null);
-  const precioPromedio = conPrecio.length > 0 ? Math.round(conPrecio.reduce((acc, s) => acc + s.precioBase, 0) / conPrecio.length) : null;
+  const tarifasMedias = todos
+    .map((s) => {
+      if (s.precioMinM2 !== null && s.precioMaxM2 !== null) return (s.precioMinM2 + s.precioMaxM2) / 2;
+      return s.precioMinM2 ?? s.precioMaxM2;
+    })
+    .filter((v): v is number => v !== null);
+  const tarifaPromedioM2 =
+    tarifasMedias.length > 0
+      ? Math.round(tarifasMedias.reduce((acc, v) => acc + v, 0) / tarifasMedias.length)
+      : null;
 
   const hayFiltros = busqueda.trim().length > 0 || estado !== "TODOS" || soloCertificado;
   const hayFiltrosAplicados = Boolean(filtros.q) || estado !== "TODOS" || soloCertificado;
@@ -109,7 +118,15 @@ export function ServiciosPage() {
     { label: "Total servicios", valor: total, detalle: total > 0 ? `${inactivos} ${inactivos === 1 ? "inactivo" : "inactivos"}` : "Catálogo vacío", icon: Wrench },
     { label: "Activos", valor: activos, detalle: total > 0 ? `${Math.round((activos / total) * 100)}% del catálogo` : "Sin servicios aún", icon: CheckCircle2 },
     { label: "Con certificado", valor: conCertificado, detalle: total > 0 ? "Requieren certificado sanitario" : "Sin servicios aún", icon: ShieldCheck },
-    { label: "Precio promedio", valor: formatCop(precioPromedio), detalle: conPrecio.length > 0 ? `Sobre ${conPrecio.length} ${conPrecio.length === 1 ? "tarifa base" : "tarifas base"}` : "Sin tarifas definidas", icon: CircleDollarSign },
+    {
+      label: "Tarifa promedio / m²",
+      valor: tarifaPromedioM2 !== null ? `${formatCop(tarifaPromedioM2)} / m²` : "Por cotizar",
+      detalle:
+        tarifasMedias.length > 0
+          ? `Sobre ${tarifasMedias.length} ${tarifasMedias.length === 1 ? "servicio con tarifa" : "servicios con tarifa"}`
+          : "Sin tarifas definidas",
+      icon: CircleDollarSign,
+    },
   ];
 
   function limpiarFiltros() {
@@ -147,7 +164,7 @@ export function ServiciosPage() {
                 </>
               )
             ) : (
-              "Catálogo de tratamientos, tarifas base y frecuencias de refuerzo"
+              "Catálogo de tratamientos, tarifas por m² y frecuencias de refuerzo"
             )}
           </p>
         </div>
@@ -232,7 +249,7 @@ export function ServiciosPage() {
           <EstadoVacio
             icon={<Wrench className="h-5 w-5" aria-hidden="true" />}
             titulo="Aún no hay servicios"
-            descripcion="Crea tu primer servicio para definir tarifas base y frecuencias de refuerzo."
+            descripcion="Crea tu primer servicio para definir tarifas por m² y frecuencias de refuerzo."
             accion={<Button type="button" onClick={abrirCrear}><Plus className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Crear servicio</span></Button>}
           />
         ) : items.length === 0 ? (

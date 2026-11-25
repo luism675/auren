@@ -44,7 +44,8 @@ export class ObtenerVistaPortal {
       serviciosDisponibles: servicios.map((s) => ({
         id: s.id,
         nombre: s.nombre,
-        precioBase: s.precioBase,
+        precioMinM2: s.precioMinM2,
+        precioMaxM2: s.precioMaxM2,
       })),
     };
   }

@@ -3,12 +3,9 @@
 import type { ReactNode } from "react";
 import { Controller, useForm, type Control, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil } from "lucide-react";
 import { servicioFormSchema, type ServicioDto, type ServicioFormInput } from "../../contracts";
 import { useActualizarServicio, useCrearServicio } from "../hooks/use-servicios";
 import { ApiError } from "@/shared/presentation/api-client";
-import { formatCop } from "@/shared/presentation/format";
-import { Badge } from "@/shared/presentation/ui/badge";
 import { Button } from "@/shared/presentation/ui/button";
 import { Dialog } from "@/shared/presentation/ui/dialog";
 import { Input } from "@/shared/presentation/ui/input";
@@ -16,7 +13,14 @@ import { Label } from "@/shared/presentation/ui/label";
 import { Textarea } from "@/shared/presentation/ui/textarea";
 import { toast } from "@/shared/presentation/ui/toast";
 
-const CAMPOS_FORM = new Set(["nombre", "descripcion", "precioBase", "frecuenciaRefuerzoDias", "requiereCertificado"]);
+const CAMPOS_FORM = new Set([
+  "nombre",
+  "descripcion",
+  "precioMinM2",
+  "precioMaxM2",
+  "frecuenciaRefuerzoDias",
+  "requiereCertificado",
+]);
 
 function parseNumeroOpcional(raw: string): number | null {
   const limpio = raw.trim();
@@ -44,8 +48,15 @@ function Campo({ id, label, hint, error, children }: { id: string; label: string
 function CampoNumeroOpcional({
   id, name, label, hint, placeholder, min, step, error, control,
 }: {
-  id: string; name: "precioBase" | "frecuenciaRefuerzoDias"; label: string; hint: string;
-  placeholder: string; min: number; step: number; error?: string; control: Control<ServicioFormInput>;
+  id: string;
+  name: "precioMinM2" | "precioMaxM2" | "frecuenciaRefuerzoDias";
+  label: string;
+  hint?: string;
+  placeholder: string;
+  min: number;
+  step: number;
+  error?: string;
+  control: Control<ServicioFormInput>;
 }) {
   return (
     <Campo id={id} label={label} hint={hint} error={error}>
@@ -55,7 +66,7 @@ function CampoNumeroOpcional({
         render={({ field }) => (
           <Input
             id={id} type="number" min={min} step={step} inputMode="numeric" placeholder={placeholder} className="tabular-nums"
-            aria-invalid={Boolean(error)} aria-describedby={describedBy(id, Boolean(error), true)}
+            aria-invalid={Boolean(error)} aria-describedby={describedBy(id, Boolean(error), Boolean(hint))}
             name={field.name} ref={field.ref} onBlur={field.onBlur}
             value={field.value === null || field.value === undefined ? "" : String(field.value)}
             onChange={(event) => field.onChange(parseNumeroOpcional(event.target.value))}
@@ -78,7 +89,8 @@ function FormularioServicio({ servicio, onClose }: { servicio: ServicioDto | nul
     defaultValues: {
       nombre: servicio?.nombre ?? "",
       descripcion: servicio?.descripcion ?? "",
-      precioBase: servicio?.precioBase ?? null,
+      precioMinM2: servicio?.precioMinM2 ?? null,
+      precioMaxM2: servicio?.precioMaxM2 ?? null,
       frecuenciaRefuerzoDias: servicio?.frecuenciaRefuerzoDias ?? null,
       requiereCertificado: servicio?.requiereCertificado ?? true,
     },
@@ -126,18 +138,27 @@ function FormularioServicio({ servicio, onClose }: { servicio: ServicioDto | nul
         />
       </Campo>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <CampoNumeroOpcional
-          id="servicio-precio-base" name="precioBase" label="Precio base (COP)"
-          hint="Déjalo vacío si se define por cotización." placeholder="Por cotizar"
-          min={0} step={1000} error={errors.precioBase?.message} control={control}
-        />
-        <CampoNumeroOpcional
-          id="servicio-frecuencia" name="frecuenciaRefuerzoDias" label="Frecuencia de refuerzo (días)"
-          hint="Opcional. Días sugeridos para próximo control." placeholder="Sin frecuencia"
-          min={1} step={1} error={errors.frecuenciaRefuerzoDias?.message} control={control}
-        />
+      <div className="space-y-1.5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CampoNumeroOpcional
+            id="servicio-precio-min-m2" name="precioMinM2" label="Mínimo por m² (COP)"
+            placeholder="Ej. 1.500" min={0} step={100} error={errors.precioMinM2?.message} control={control}
+          />
+          <CampoNumeroOpcional
+            id="servicio-precio-max-m2" name="precioMaxM2" label="Máximo por m² (COP)"
+            placeholder="Ej. 2.800" min={0} step={100} error={errors.precioMaxM2?.message} control={control}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Rangos de referencia para cotizar según el área; déjalos vacíos si se cotiza caso a caso.
+        </p>
       </div>
+
+      <CampoNumeroOpcional
+        id="servicio-frecuencia" name="frecuenciaRefuerzoDias" label="Frecuencia de refuerzo (días)"
+        hint="Opcional. Días sugeridos para próximo control." placeholder="Sin frecuencia"
+        min={1} step={1} error={errors.frecuenciaRefuerzoDias?.message} control={control}
+      />
 
       <div className="space-y-1.5">
         <div className="flex items-start gap-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5">
@@ -168,90 +189,9 @@ export function ModalServicioForm({ open, servicio, onClose }: { open: boolean; 
   return (
     <Dialog
       open={open} onClose={onClose} title={servicio ? "Editar servicio" : "Crear servicio"}
-      description={servicio ? "Actualiza la tarifa base, frecuencia de refuerzo o condiciones del servicio." : "Registra un nuevo servicio en el catálogo operativo."}
+      description={servicio ? "Actualiza la tarifa por m², frecuencia de refuerzo o condiciones del servicio." : "Registra un nuevo servicio en el catálogo operativo."}
     >
       <FormularioServicio key={servicio?.id ?? "new"} servicio={servicio} onClose={onClose} />
-    </Dialog>
-  );
-}
-
-export function ModalDetalleServicio({ servicio, onClose, onEditar }: { servicio: ServicioDto | null; onClose: () => void; onEditar: (s: ServicioDto) => void }) {
-  const detalles = servicio
-    ? [
-        { label: "Precio base", valor: formatCop(servicio.precioBase), tabular: true, span: false },
-        { label: "Frecuencia de refuerzo", valor: servicio.frecuenciaRefuerzoDias !== null ? `Cada ${servicio.frecuenciaRefuerzoDias} días` : "Sin frecuencia", tabular: true, span: false },
-        { label: "Certificado sanitario", valor: servicio.requiereCertificado ? "Obligatorio al finalizar la orden de servicio" : "Opcional según solicitud del cliente", tabular: false, span: true },
-      ]
-    : [];
-
-  return (
-    <Dialog open={servicio !== null} onClose={onClose} title={servicio?.nombre ?? "Detalle del servicio"} description="Información operativa y condiciones configuradas en el catálogo.">
-      {servicio ? (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={servicio.activo ? "success" : "neutral"} dot>{servicio.activo ? "Activo" : "Inactivo"}</Badge>
-            <Badge variant={servicio.requiereCertificado ? "info" : "neutral"}>{servicio.requiereCertificado ? "Requiere certificado" : "Certificado opcional"}</Badge>
-          </div>
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Descripción</p>
-            <p className="text-sm leading-relaxed text-foreground">{servicio.descripcion ?? "Sin descripción registrada."}</p>
-          </div>
-          <dl className="grid gap-3 rounded-xl border border-border bg-surface-subtle/45 p-4 sm:grid-cols-2">
-            {detalles.map((d) => (
-              <div key={d.label} className={d.span ? "space-y-0.5 sm:col-span-2" : "space-y-0.5"}>
-                <dt className="text-xs text-muted-foreground">{d.label}</dt>
-                <dd className={d.tabular ? "text-sm font-semibold text-foreground tabular-nums" : "text-sm font-medium text-foreground"}>{d.valor}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" onClick={onClose}>Cerrar</Button>
-            <Button type="button" onClick={() => onEditar(servicio)}>
-              <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Editar servicio</span>
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </Dialog>
-  );
-}
-
-export function ModalConfirmarEstadoServicio({ servicio, onClose }: { servicio: ServicioDto | null; onClose: () => void }) {
-  const actualizarServicio = useActualizarServicio();
-  const desactivando = servicio?.activo ?? false;
-
-  async function handleConfirmar() {
-    if (!servicio) return;
-    const siguienteEstado = !servicio.activo;
-    try {
-      await actualizarServicio.mutateAsync({ id: servicio.id, input: { activo: siguienteEstado } });
-      toast.success(siguienteEstado ? `Servicio "${servicio.nombre}" activado` : `Servicio "${servicio.nombre}" desactivado`);
-      onClose();
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "No pudimos actualizar el estado del servicio. Intenta de nuevo.");
-    }
-  }
-
-  return (
-    <Dialog size="sm" open={servicio !== null} onClose={onClose} title={desactivando ? "Desactivar servicio" : "Activar servicio"}>
-      {servicio ? (
-        <div className="space-y-5">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {desactivando ? (
-              <>El servicio <span className="font-medium text-foreground">&ldquo;{servicio.nombre}&rdquo;</span> dejará de aparecer disponible al programar nuevas citas, pero se conservará en el historial.</>
-            ) : (
-              <>El servicio <span className="font-medium text-foreground">&ldquo;{servicio.nombre}&rdquo;</span> volverá a estar disponible para programar nuevas citas.</>
-            )}
-          </p>
-          <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" onClick={onClose} disabled={actualizarServicio.isPending}>Cancelar</Button>
-            <Button type="button" variant={desactivando ? "destructive" : "primary"} onClick={() => void handleConfirmar()} disabled={actualizarServicio.isPending}>
-              {actualizarServicio.isPending ? "Guardando..." : desactivando ? "Desactivar servicio" : "Activar servicio"}
-            </Button>
-          </div>
-        </div>
-      ) : null}
     </Dialog>
   );
 }

@@ -4,7 +4,8 @@ export interface ServicioSnapshot {
   id: string;
   nombre: string;
   descripcion: string | null;
-  precioBase: number | null;
+  precioMinM2: number | null;
+  precioMaxM2: number | null;
   frecuenciaRefuerzoDias: number | null;
   requiereCertificado: boolean;
   activo: boolean;
@@ -13,7 +14,8 @@ export interface ServicioSnapshot {
 export interface CambiosServicio {
   nombre?: string;
   descripcion?: string | null;
-  precioBase?: number | null;
+  precioMinM2?: number | null;
+  precioMaxM2?: number | null;
   frecuenciaRefuerzoDias?: number | null;
   requiereCertificado?: boolean;
   activo?: boolean;
@@ -27,9 +29,15 @@ function validarNombre(nombre: string): string {
   return limpio;
 }
 
-function validarPrecio(precio: number | null): void {
-  if (precio !== null && precio < 0) {
-    throw new ValidationError("El precio no puede ser negativo");
+function validarRangoPreciosM2(min: number | null, max: number | null): void {
+  if (min !== null && min < 0) {
+    throw new ValidationError("El precio mínimo por m² no puede ser negativo");
+  }
+  if (max !== null && max < 0) {
+    throw new ValidationError("El precio máximo por m² no puede ser negativo");
+  }
+  if (min !== null && max !== null && max < min) {
+    throw new ValidationError("El precio máximo por m² no puede ser menor al mínimo");
   }
 }
 
@@ -39,7 +47,7 @@ export class Servicio {
   /** Crea un servicio nuevo aplicando las reglas de negocio. */
   static crear(input: Omit<ServicioSnapshot, "activo">): Servicio {
     const nombre = validarNombre(input.nombre);
-    validarPrecio(input.precioBase);
+    validarRangoPreciosM2(input.precioMinM2, input.precioMaxM2);
     const descripcion = input.descripcion?.trim() || null;
 
     return new Servicio({
@@ -64,15 +72,25 @@ export class Servicio {
   }
 
   actualizar(cambios: CambiosServicio): void {
+    const nextMin =
+      cambios.precioMinM2 !== undefined ? cambios.precioMinM2 : this.props.precioMinM2;
+    const nextMax =
+      cambios.precioMaxM2 !== undefined ? cambios.precioMaxM2 : this.props.precioMaxM2;
+
+    if (cambios.precioMinM2 !== undefined || cambios.precioMaxM2 !== undefined) {
+      validarRangoPreciosM2(nextMin, nextMax);
+    }
     if (cambios.nombre !== undefined) {
       this.props.nombre = validarNombre(cambios.nombre);
     }
     if (cambios.descripcion !== undefined) {
       this.props.descripcion = cambios.descripcion?.trim() || null;
     }
-    if (cambios.precioBase !== undefined) {
-      validarPrecio(cambios.precioBase);
-      this.props.precioBase = cambios.precioBase;
+    if (cambios.precioMinM2 !== undefined) {
+      this.props.precioMinM2 = cambios.precioMinM2;
+    }
+    if (cambios.precioMaxM2 !== undefined) {
+      this.props.precioMaxM2 = cambios.precioMaxM2;
     }
     if (cambios.frecuenciaRefuerzoDias !== undefined) {
       this.props.frecuenciaRefuerzoDias = cambios.frecuenciaRefuerzoDias;

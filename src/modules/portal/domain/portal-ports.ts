@@ -12,7 +12,8 @@ export interface PortalEmpresaInfo {
 export interface PortalServicioInfo {
   id: string;
   nombre: string;
-  precioBase: number | null;
+  precioMinM2: number | null;
+  precioMaxM2: number | null;
 }
 
 /** Puerto de lectura de datos corporativos necesarios para el portal. */

@@ -2,7 +2,7 @@
 
 import { Eye, Pencil, Power } from "lucide-react";
 import type { ServicioDto } from "../../contracts";
-import { formatCop } from "@/shared/presentation/format";
+import { formatRangoM2 } from "@/shared/presentation/format";
 import { Badge } from "@/shared/presentation/ui/badge";
 import { Button } from "@/shared/presentation/ui/button";
 import { Card } from "@/shared/presentation/ui/card";
@@ -18,7 +18,7 @@ export interface TablaServiciosProps {
 
 const COLUMNAS = [
   { label: "Servicio", align: "text-left" },
-  { label: "Precio base", align: "text-left" },
+  { label: "Tarifa por m²", align: "text-left" },
   { label: "Refuerzo", align: "text-left" },
   { label: "Certificado", align: "text-left" },
   { label: "Estado", align: "text-left" },
@@ -110,8 +110,15 @@ export function TablaServicios({ items, onVer, onEditar, onToggleActivo }: Tabla
                     </div>
                   </td>
                   <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                    <span className={cn("tabular-nums", servicio.precioBase !== null ? "font-medium text-foreground" : "text-xs text-muted-foreground")}>
-                      {formatCop(servicio.precioBase)}
+                    <span
+                      className={cn(
+                        "tabular-nums",
+                        servicio.precioMinM2 !== null || servicio.precioMaxM2 !== null
+                          ? "font-medium text-foreground"
+                          : "text-xs text-muted-foreground",
+                      )}
+                    >
+                      {formatRangoM2(servicio.precioMinM2, servicio.precioMaxM2)}
                     </span>
                   </td>
                   <td className="px-4 py-3.5 align-middle whitespace-nowrap">
@@ -152,9 +159,16 @@ export function TablaServicios({ items, onVer, onEditar, onToggleActivo }: Tabla
 
             <div className="mt-3 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">Precio base</span>
-                <span className={cn("tabular-nums", servicio.precioBase !== null ? "font-medium text-foreground" : "text-muted-foreground")}>
-                  {formatCop(servicio.precioBase)}
+                <span className="text-muted-foreground">Tarifa por m²</span>
+                <span
+                  className={cn(
+                    "tabular-nums",
+                    servicio.precioMinM2 !== null || servicio.precioMaxM2 !== null
+                      ? "font-medium text-foreground"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {formatRangoM2(servicio.precioMinM2, servicio.precioMaxM2)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">

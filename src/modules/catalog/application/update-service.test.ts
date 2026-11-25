@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/domain/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/domain/errors";
 import { Servicio } from "../domain/service";
 import { InMemoryServicioRepository } from "../infrastructure/in-memory-service-repository";
 import { ActualizarServicio } from "./update-service";
@@ -8,14 +8,15 @@ const admin = { id: "u1", rol: "ADMIN" as const };
 const asesor = { id: "u2", rol: "ASESOR" as const };
 
 describe("ActualizarServicio", () => {
-  it("actualiza nombre, precio y estado cuando es ADMIN", async () => {
+  it("actualiza nombre, tarifas por m² y estado cuando es ADMIN", async () => {
     const repo = new InMemoryServicioRepository();
     await repo.guardar(
       Servicio.crear({
         id: "s-1",
         nombre: "Control general",
         descripcion: "Inicial",
-        precioBase: 100000,
+        precioMinM2: 1500,
+        precioMaxM2: 2500,
         frecuenciaRefuerzoDias: 90,
         requiereCertificado: true,
       }),
@@ -24,13 +25,33 @@ describe("ActualizarServicio", () => {
     const uc = new ActualizarServicio(repo);
     const actualizado = await uc.ejecutar(
       "s-1",
-      { nombre: "Control residencial", precioBase: 140000, activo: false },
+      { nombre: "Control residencial", precioMinM2: 1800, precioMaxM2: 3000, activo: false },
       admin,
     );
 
     expect(actualizado.nombre).toBe("Control residencial");
-    expect(actualizado.precioBase).toBe(140000);
+    expect(actualizado.precioMinM2).toBe(1800);
+    expect(actualizado.precioMaxM2).toBe(3000);
     expect(actualizado.activo).toBe(false);
+  });
+
+  it("rechaza actualización parcial que deje máximo menor al mínimo", async () => {
+    const repo = new InMemoryServicioRepository();
+    await repo.guardar(
+      Servicio.crear({
+        id: "s-1",
+        nombre: "Control general",
+        descripcion: null,
+        precioMinM2: 2000,
+        precioMaxM2: 3500,
+        frecuenciaRefuerzoDias: 90,
+        requiereCertificado: true,
+      }),
+    );
+
+    const uc = new ActualizarServicio(repo);
+    await expect(uc.ejecutar("s-1", { precioMaxM2: 1500 }, admin)).rejects.toThrow(ValidationError);
+    await expect(uc.ejecutar("s-1", { precioMinM2: 4000 }, admin)).rejects.toThrow(ValidationError);
   });
 
   it("valida permisos, existencia y unicidad de nombre", async () => {
@@ -40,7 +61,8 @@ describe("ActualizarServicio", () => {
         id: "s-1",
         nombre: "Control general",
         descripcion: null,
-        precioBase: 100000,
+        precioMinM2: 1500,
+        precioMaxM2: 2500,
         frecuenciaRefuerzoDias: 90,
         requiereCertificado: true,
       }),
@@ -50,7 +72,8 @@ describe("ActualizarServicio", () => {
         id: "s-2",
         nombre: "Control de roedores",
         descripcion: null,
-        precioBase: 160000,
+        precioMinM2: 1800,
+        precioMaxM2: 3200,
         frecuenciaRefuerzoDias: 30,
         requiereCertificado: true,
       }),
