@@ -55,7 +55,7 @@ describe("ListarClientes", () => {
           id: "s-2",
           nombre: "Planta",
           direccion: "Carrera 42 # 72-110",
-          barrio: "",
+          barrio: "Belén",
           municipio: "Itagüí",
           linkMaps: "",
           tipoLugar: "Bodega",
@@ -80,6 +80,37 @@ describe("ListarClientes", () => {
       empresas: 1,
       conConsentimiento: 1,
     });
+
+    const sinTildeMunicipio = await uc.ejecutar({ q: "itagui" }, { id: "asesor-1", rol: "ASESOR" });
+    expect(sinTildeMunicipio.items.map((c) => c.id)).toEqual(["c-2"]);
+
+    const sinTildeBarrio = await uc.ejecutar({ q: "belen" }, { id: "asesor-1", rol: "ASESOR" });
+    expect(sinTildeBarrio.items.map((c) => c.id)).toEqual(["c-2"]);
+
+    const porMunicipio = await uc.ejecutar(
+      { municipio: "itagui" },
+      { id: "asesor-1", rol: "ASESOR" },
+    );
+    expect(porMunicipio.items.map((c) => c.id)).toEqual(["c-2"]);
+    expect(porMunicipio.ubicaciones.municipios).toEqual([
+      { nombre: "Envigado", clientes: 1 },
+      { nombre: "Itagüí", clientes: 1 },
+    ]);
+    expect(porMunicipio.ubicaciones.barrios).toEqual([
+      { nombre: "Belén", municipio: "Itagüí", clientes: 1 },
+    ]);
+
+    const porMunicipioYBarrio = await uc.ejecutar(
+      { municipio: "Itagüí", barrio: "belen" },
+      { id: "asesor-1", rol: "ASESOR" },
+    );
+    expect(porMunicipioYBarrio.items.map((c) => c.id)).toEqual(["c-2"]);
+
+    const combinacionInexistente = await uc.ejecutar(
+      { municipio: "Envigado", barrio: "Belén" },
+      { id: "asesor-1", rol: "ASESOR" },
+    );
+    expect(combinacionInexistente.items).toHaveLength(0);
 
     await expect(uc.ejecutar({}, { id: "tec-1", rol: "TECNICO" })).rejects.toThrow(ForbiddenError);
   });

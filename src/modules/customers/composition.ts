@@ -1,11 +1,13 @@
 import { SystemClock } from "@/shared/application/clock";
 import { UuidGenerator } from "@/shared/application/id-generator";
+import { ArchivarCliente } from "./application/archive-customer";
 import { CrearCliente } from "./application/create-customer";
+import { ActualizarCliente } from "./application/update-customer";
 import { ObtenerCliente } from "./application/get-customer";
 import { ListarClientes } from "./application/list-customers";
 import type { ClienteResumenDto, SedeDto } from "./contracts";
 import { CryptoCodigoReferidoGenerator } from "./infrastructure/crypto-referral-code-generator";
-import { MockClienteRepository } from "./infrastructure/mock-customer-repository";
+import { PrismaClienteRepository } from "./infrastructure/prisma-customer-repository";
 
 /** Puerto de solo lectura para consultar clientes y sedes desde otros slices. */
 export interface ClientesQuery {
@@ -16,7 +18,7 @@ export interface ClientesQuery {
 
 /** Fábrica principal de casos de uso del slice customers. */
 export function makeCustomers() {
-  const repo = new MockClienteRepository();
+  const repo = new PrismaClienteRepository();
   const codigos = new CryptoCodigoReferidoGenerator();
   const ids = new UuidGenerator();
   const clock = new SystemClock();
@@ -25,12 +27,14 @@ export function makeCustomers() {
     listarClientes: new ListarClientes(repo),
     crearCliente: new CrearCliente(repo, codigos, ids, clock),
     obtenerCliente: new ObtenerCliente(repo),
+    actualizarCliente: new ActualizarCliente(repo, ids, clock),
+    archivarCliente: new ArchivarCliente(repo, clock),
   };
 }
 
 /** Fábrica del puerto de consulta de clientes y sedes. */
 export function makeClientesQuery(): ClientesQuery {
-  const repo = new MockClienteRepository();
+  const repo = new PrismaClienteRepository();
 
   return {
     async obtenerResumen(id: string) {

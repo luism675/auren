@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/client";
 
-const PRISMA_SCHEMA_KEY = "__aurenPrismaClient_v2";
+const PRISMA_SCHEMA_KEY = "__aurenPrismaClient_v3";
 
 const globalForPrisma = globalThis as unknown as {
   [PRISMA_SCHEMA_KEY]?: PrismaClient;

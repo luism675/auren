@@ -20,7 +20,7 @@ export class CrearCliente {
       throw new ForbiddenError("No tienes permisos para crear clientes");
     }
 
-    const existentes = new Set((await this.repo.listarTodos()).map((c) => c.codigoReferido));
+    const existentes = new Set(await this.repo.listarCodigosReferido());
     const codigoReferido = this.codigos.generar(dto.nombre, existentes);
 
     const cliente = Cliente.crear({

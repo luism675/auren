@@ -129,7 +129,10 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
         >
           <span className="text-muted-foreground">Buscar y seleccionar un cliente...</span>
           <ChevronDown
-            className={cn("h-4 w-4 text-muted-foreground transition-transform duration-150", abierto && "rotate-180")}
+            className={cn(
+              "h-4 w-4 text-muted-foreground transition-transform duration-150",
+              abierto && "rotate-180",
+            )}
           />
         </button>
       )}
@@ -162,7 +165,11 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
           ) : isError ? (
             <div className="flex items-center justify-between rounded-xl bg-destructive-soft px-3 py-2 text-xs text-destructive">
               <span>No pudimos cargar los clientes.</span>
-              <button type="button" onClick={() => void refetch()} className="font-semibold underline">
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="font-semibold underline"
+              >
                 Reintentar
               </button>
             </div>
@@ -188,7 +195,9 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
                       }}
                       className={cn(
                         "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors duration-150",
-                        isSelected ? "bg-surface-subtle text-foreground" : "hover:bg-surface-subtle/60",
+                        isSelected
+                          ? "bg-surface-subtle text-foreground"
+                          : "hover:bg-surface-subtle/60",
                       )}
                     >
                       <div className="min-w-0">

@@ -4,6 +4,10 @@ const copFormatter = new Intl.NumberFormat("es-CO", {
   maximumFractionDigits: 0,
 });
 
+const enteroFormatter = new Intl.NumberFormat("es-CO", {
+  maximumFractionDigits: 0,
+});
+
 const fechaHoraFormatter = new Intl.DateTimeFormat("es-CO", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -32,6 +36,28 @@ export function formatCop(valor: number | null | undefined): string {
     return "Por cotizar";
   }
   return copFormatter.format(valor);
+}
+
+export function formatRangoM2(
+  min: number | null | undefined,
+  max: number | null | undefined,
+): string {
+  const minValido = min !== null && min !== undefined && !Number.isNaN(min);
+  const maxValido = max !== null && max !== undefined && !Number.isNaN(max);
+  if (!minValido && !maxValido) return "Por cotizar";
+  if (minValido && maxValido) {
+    if (min === max) return `${copFormatter.format(min)} / m²`;
+    return `${copFormatter.format(min)} – ${copFormatter.format(max)} / m²`;
+  }
+  if (minValido) return `Desde ${copFormatter.format(min)} / m²`;
+  return `Hasta ${copFormatter.format(max as number)} / m²`;
+}
+
+export function formatAreaM2(area: number | null | undefined): string {
+  if (area === null || area === undefined || Number.isNaN(area)) {
+    return "Sin área";
+  }
+  return `${enteroFormatter.format(area)} m²`;
 }
 
 export function formatFechaHora(iso: string | null | undefined): string {

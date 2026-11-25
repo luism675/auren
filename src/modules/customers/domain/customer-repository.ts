@@ -8,4 +8,5 @@ export interface ClienteRepository {
   buscarPorSedeId(sedeId: string): Promise<{ cliente: Cliente; sede: Sede } | null>;
   listarTodos(): Promise<Cliente[]>;
   existePorTelefono(telefono: string): Promise<boolean>;
+  listarCodigosReferido(): Promise<string[]>;
 }

@@ -21,3 +21,8 @@ Registro de ajustes propuestos desde los slices durante la fase frontend-first p
 - Cambio: agregar a `ConfiguracionEmpresa` las columnas opcionales `politicaDatosUrl String?`, `correoHabeasData String?` y `avisoTratamientoDatos String?`.
 - Motivo: dejar explícito en el portal del cliente y en la autorización de contacto quién es la empresa Responsable del Tratamiento de los datos personales y su canal de Hábeas Data, desvinculando al proveedor de la plantilla.
 - Impacto: `settings` los administra y expone vía `ConfiguracionQuery`; `portal` y `customers` los leen para mostrar el aviso al cliente final.
+
+## customers: ficha, edición con múltiples sedes y archivado (soft delete)
+- Cambio: ninguno requerido.
+- Motivo: `Cliente` y `Sede` ya cubren los datos, las sedes múltiples, `Sede.activa` y `Cliente.deletedAt` (con índice `[deletedAt]`). Las sedes y clientes con historial no se borran físicamente por las restricciones `onDelete: Restrict` con `OrdenServicio`; las sedes se desactivan y los clientes se archivan.
+- Impacto: `customers` expone `PATCH /api/clientes/:id` (sincronización del agregado) y `DELETE /api/clientes/:id` (`ArchivarCliente`, soft delete).

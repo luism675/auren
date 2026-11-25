@@ -17,7 +17,7 @@ export const crearSedeSchema = z.object({
   nombre: z.string().trim(),
   direccion: z.string().trim().min(5, "Ingresa la dirección completa (mínimo 5 caracteres)"),
   barrio: z.string().trim(),
-  municipio: z.string().trim().min(2, "Ingresa el municipio o ciudad"),
+  municipio: z.string().trim().min(2, "Selecciona un municipio o ciudad"),
   linkMaps: z
     .string()
     .trim()
@@ -26,6 +26,13 @@ export const crearSedeSchema = z.object({
       "Ingresa una URL válida que empiece por http:// o https://",
     ),
   tipoLugar: z.string().trim(),
+  areaM2: z
+    .number()
+    .int("Ingresa un número entero de m²")
+    .min(1, "El área debe ser mayor a 0")
+    .nullable()
+    .optional()
+    .default(null),
   contactoNombre: z.string().trim(),
   contactoTelefono: z
     .string()
@@ -62,6 +69,25 @@ export const crearClienteSchema = z.object({
   sedeInicial: crearSedeSchema,
 });
 
+export const actualizarSedeSchema = crearSedeSchema.extend({
+  id: z.string().trim().min(1).optional(),
+  activa: z.boolean(),
+});
+
+export const actualizarClienteSchema = crearClienteSchema
+  .omit({ sedeInicial: true })
+  .extend({
+    sedes: z.array(actualizarSedeSchema).min(1, "El cliente debe tener al menos una sede"),
+  })
+  .refine((v) => v.sedes.some((s) => s.activa), {
+    message: "Debe quedar al menos una sede activa",
+    path: ["sedes"],
+  });
+
+export type ActualizarSedeInput = z.input<typeof actualizarSedeSchema>;
+export type ActualizarClienteInput = z.input<typeof actualizarClienteSchema>;
+export type ActualizarClienteDto = z.output<typeof actualizarClienteSchema>;
+
 export type CrearSedeInput = z.input<typeof crearSedeSchema>;
 export type CrearClienteInput = z.input<typeof crearClienteSchema>;
 export type CrearClienteDto = z.output<typeof crearClienteSchema>;
@@ -74,6 +100,7 @@ export interface SedeDto {
   municipio: string;
   linkMaps: string | null;
   tipoLugar: string | null;
+  areaM2: number | null;
   contactoNombre: string | null;
   contactoTelefono: string | null;
   notas: string | null;
@@ -97,6 +124,17 @@ export interface ClienteResumenDto {
   sedes: SedeDto[];
 }
 
+export interface UbicacionMunicipioConteo {
+  nombre: string;
+  clientes: number;
+}
+
+export interface UbicacionBarrioConteo {
+  nombre: string;
+  municipio: string;
+  clientes: number;
+}
+
 export interface ClientesListResponse {
   items: ClienteResumenDto[];
   total: number;
@@ -106,10 +144,16 @@ export interface ClientesListResponse {
     empresas: number;
     conConsentimiento: number;
   };
+  ubicaciones: {
+    municipios: UbicacionMunicipioConteo[];
+    barrios: UbicacionBarrioConteo[];
+  };
 }
 
 export interface FiltrosClientes {
   q?: string;
   tipo?: TipoCliente | "TODOS";
   consentimiento?: "TODOS" | "SI";
+  municipio?: string;
+  barrio?: string;
 }

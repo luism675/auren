@@ -1,5 +1,5 @@
 import { ValidationError } from "@/shared/domain/errors";
-import { Sede, type CrearSedeProps, type SedeSnapshot } from "./branch";
+import { Sede, type CrearSedeProps, type DatosSedeProps, type SedeSnapshot } from "./branch";
 
 export type TipoClienteDominio = "PERSONA" | "EMPRESA";
 
@@ -36,6 +36,29 @@ export interface CrearClienteProps {
   sedeInicial: CrearSedeProps;
 }
 
+export type ActualizarDatosClienteProps = Omit<
+  CrearClienteProps,
+  "id" | "codigoReferido" | "ahora" | "sedeInicial"
+>;
+
+export interface SedeCambio extends DatosSedeProps {
+  id?: string;
+  activa: boolean;
+}
+
+type DatosClienteNormalizados = Pick<
+  ClienteSnapshot,
+  | "tipo"
+  | "nombre"
+  | "apellido"
+  | "razonSocial"
+  | "documento"
+  | "telefono"
+  | "correo"
+  | "aceptaContacto"
+  | "notas"
+>;
+
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function textoOpcional(valor: string): string | null {
@@ -47,57 +70,67 @@ function soloDigitos(valor: string): string {
   return valor.replace(/\D/g, "");
 }
 
+function normalizarDatosCliente(input: ActualizarDatosClienteProps): DatosClienteNormalizados {
+  const nombre = input.nombre.trim();
+  if (nombre.length < 2) {
+    throw new ValidationError("El nombre debe tener al menos 2 caracteres");
+  }
+
+  const telefono = soloDigitos(input.telefono);
+  if (telefono.length < 7) {
+    throw new ValidationError("El teléfono debe tener al menos 7 dígitos");
+  }
+
+  const correo = textoOpcional(input.correo);
+  if (correo && !EMAIL_VALIDO.test(correo)) {
+    throw new ValidationError("El correo electrónico no es válido");
+  }
+
+  return {
+    tipo: input.tipo,
+    nombre,
+    apellido: input.tipo === "PERSONA" ? textoOpcional(input.apellido) : null,
+    razonSocial: input.tipo === "EMPRESA" ? textoOpcional(input.razonSocial) : null,
+    documento: textoOpcional(input.documento),
+    telefono,
+    correo,
+    aceptaContacto: input.aceptaContacto,
+    notas: textoOpcional(input.notas),
+  };
+}
+
 /** Agregado raíz de cliente con sus sedes y consentimiento Ley 1581. */
 export class Cliente {
   private constructor(
-    private readonly props: Omit<ClienteSnapshot, "sedes">,
+    private props: Omit<ClienteSnapshot, "sedes">,
     private readonly _sedes: Sede[],
+    private _deletedAt: string | null = null,
   ) {}
 
   static crear(input: CrearClienteProps): Cliente {
-    const nombre = input.nombre.trim();
-    if (nombre.length < 2) {
-      throw new ValidationError("El nombre debe tener al menos 2 caracteres");
-    }
-
-    const telefono = soloDigitos(input.telefono);
-    if (telefono.length < 7) {
-      throw new ValidationError("El teléfono debe tener al menos 7 dígitos");
-    }
-
-    const correo = textoOpcional(input.correo);
-    if (correo && !EMAIL_VALIDO.test(correo)) {
-      throw new ValidationError("El correo electrónico no es válido");
-    }
-
+    const datos = normalizarDatosCliente(input);
     const sedeInicial = Sede.crear(input.sedeInicial);
     const ahoraIso = input.ahora.toISOString();
 
     return new Cliente(
       {
         id: input.id,
-        tipo: input.tipo,
-        nombre,
-        apellido: input.tipo === "PERSONA" ? textoOpcional(input.apellido) : null,
-        razonSocial: input.tipo === "EMPRESA" ? textoOpcional(input.razonSocial) : null,
-        documento: textoOpcional(input.documento),
-        telefono,
-        correo,
+        ...datos,
         codigoReferido: input.codigoReferido,
-        aceptaContacto: input.aceptaContacto,
-        consentimientoEn: input.aceptaContacto ? ahoraIso : null,
-        notas: textoOpcional(input.notas),
+        consentimientoEn: datos.aceptaContacto ? ahoraIso : null,
         createdAt: ahoraIso,
       },
       [sedeInicial],
+      null,
     );
   }
 
-  static restaurar(snapshot: ClienteSnapshot): Cliente {
+  static restaurar(snapshot: ClienteSnapshot, deletedAt: string | null = null): Cliente {
     const { sedes, ...resto } = snapshot;
     return new Cliente(
       { ...resto },
       sedes.map((s) => Sede.restaurar(s)),
+      deletedAt,
     );
   }
 
@@ -121,6 +154,18 @@ export class Cliente {
     return this.props.aceptaContacto;
   }
 
+  get deletedAt(): string | null {
+    return this._deletedAt;
+  }
+
+  estaArchivado(): boolean {
+    return this._deletedAt !== null;
+  }
+
+  archivar(ahora: Date): void {
+    this._deletedAt = ahora.toISOString();
+  }
+
   nombreParaMostrar(): string {
     if (this.props.tipo === "PERSONA") {
       return `${this.props.nombre} ${this.props.apellido ?? ""}`.trim();
@@ -130,6 +175,39 @@ export class Cliente {
 
   buscarSede(sedeId: string): Sede | null {
     return this._sedes.find((s) => s.id === sedeId) ?? null;
+  }
+
+  /** Actualiza datos propios; `consentimientoEn` solo cambia si cambia `aceptaContacto` (Ley 1581). */
+  actualizarDatos(input: ActualizarDatosClienteProps, ahora: Date): void {
+    const datos = normalizarDatosCliente(input);
+    const cambioConsentimiento = datos.aceptaContacto !== this.props.aceptaContacto;
+    let consentimientoEn = this.props.consentimientoEn;
+    if (cambioConsentimiento) {
+      consentimientoEn = datos.aceptaContacto ? ahora.toISOString() : null;
+    }
+    this.props = { ...this.props, ...datos, consentimientoEn };
+  }
+
+  /** Aplica altas y cambios de sedes; nunca elimina. Exige al menos una sede activa. */
+  sincronizarSedes(cambios: SedeCambio[], generarId: () => string): void {
+    for (const { id, activa, ...datos } of cambios) {
+      if (id) {
+        const sede = this.buscarSede(id);
+        if (!sede) {
+          throw new ValidationError("Una de las sedes no pertenece a este cliente");
+        }
+        sede.actualizar(datos);
+        sede.cambiarEstado(activa);
+      } else {
+        const sede = Sede.crear({ id: generarId(), ...datos });
+        sede.cambiarEstado(activa);
+        this._sedes.push(sede);
+      }
+    }
+
+    if (!this._sedes.some((s) => s.activa)) {
+      throw new ValidationError("El cliente debe tener al menos una sede activa");
+    }
   }
 
   toDto(): ClienteSnapshot {

@@ -37,12 +37,12 @@ enum TipoCliente {
 }
 
 enum EstadoOrden {
-  NUEVO
-  PROGRAMADO
-  EN_PROCESO
-  FINALIZADO
-  CANCELADO
-  REPROGRAMADO
+  POR_CONFIRMAR
+  CONFIRMADA
+  EN_EJECUCION
+  COMPLETADA
+  REPROGRAMADA
+  CANCELADA
 }
 
 enum TipoEvidencia {
@@ -60,6 +60,7 @@ enum MetodoPago {
 
 enum EstadoCobro {
   PENDIENTE
+  PARCIAL
   PAGADO
 }
 
@@ -107,9 +108,11 @@ model SesionAuth {
   publicId         String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
   usuarioId        Int
   refreshTokenHash String
-  expiraEn         DateTime
-  revocada         Boolean  @default(false)
-  createdAt        DateTime @default(now())
+  expiraEn          DateTime
+  revocada          Boolean  @default(false)
+  ultimaActividadEn DateTime @default(now())
+  ultimaRuta        String?
+  createdAt         DateTime @default(now())
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
@@ -165,6 +168,7 @@ model Sede {
   municipio        String
   linkMaps         String?
   tipoLugar        String? // casa, apartamento, local, bodega, restaurante...
+  areaM2           Int?
   contactoNombre   String?
   contactoTelefono String?
   notas            String? // restricciones de acceso, horarios, mascotas
@@ -189,7 +193,8 @@ model Servicio {
   publicId               String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
   nombre                 String   @unique
   descripcion            String?
-  precioBase             Decimal? @db.Decimal(12, 2)
+  precioMinM2            Decimal? @db.Decimal(12, 2)
+  precioMaxM2            Decimal? @db.Decimal(12, 2)
   frecuenciaRefuerzoDias Int? // sugerencia para calcular la próxima visita
   requiereCertificado    Boolean  @default(true)
   activo                 Boolean  @default(true)
@@ -214,14 +219,19 @@ model OrdenServicio {
   servicioId       Int
   asesorId         Int?
   tecnicoId        Int?
-  estado           EstadoOrden @default(NUEVO)
-  fechaProgramada  DateTime?
-  inicioReal       DateTime?
-  finReal          DateTime?
-  observaciones    String? // lo que pide el cliente o ve el asesor
-  observacionFinal String? // lo que reporta el técnico al terminar
-  valorCotizado    Decimal?    @db.Decimal(12, 2)
-  proximaVisita    DateTime? // fecha de refuerzo; alimenta retención
+  estado             EstadoOrden @default(POR_CONFIRMAR)
+  fechaProgramada    DateTime?
+  inicioReal         DateTime?
+  finReal            DateTime?
+  observaciones      String? // lo que pide el cliente o ve el asesor
+  observacionFinal   String? // lo que reporta el técnico al terminar
+  valorCotizado      Decimal?    @db.Decimal(12, 2)
+  descuentoValor     Decimal     @default(0) @db.Decimal(12, 2)
+  cuponCodigo        String?
+  metodoPagoAcordado MetodoPago?
+  estadoPago         EstadoCobro @default(PENDIENTE)
+  valorPagado        Decimal     @default(0) @db.Decimal(12, 2)
+  proximaVisita      DateTime? // fecha de refuerzo; alimenta retención
   ordenOrigenId    Int? // si es un refuerzo, apunta a la orden original
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
@@ -272,6 +282,7 @@ model Cobro {
   publicId      String      @unique @default(uuid(4)) @map("public_id") @db.Uuid
   ordenId       Int         @unique
   valor         Decimal     @db.Decimal(12, 2)
+  valorPagado   Decimal     @default(0) @db.Decimal(12, 2)
   metodo        MetodoPago?
   estado        EstadoCobro @default(PENDIENTE)
   referencia    String? // referencia de la transferencia
