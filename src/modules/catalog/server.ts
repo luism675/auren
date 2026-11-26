@@ -1,8 +1,21 @@
 import { z } from "zod";
+import { makeAuditoriaRecorder } from "@/modules/audit";
 import { requireRole } from "@/modules/identity";
-import { handle, json, readJson } from "@/shared/presentation/http";
-import { makeCatalog } from "./composition";
-import { actualizarServicioSchema, crearServicioSchema } from "./contracts";
+import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
+import { makeCatalog, makeServiciosQuery } from "./composition";
+import { actualizarServicioSchema, crearServicioSchema, type ServicioDto } from "./contracts";
+
+function snapshotServicio(s: ServicioDto) {
+  return {
+    nombre: s.nombre,
+    descripcion: s.descripcion,
+    precioMinM2: s.precioMinM2,
+    precioMaxM2: s.precioMaxM2,
+    frecuenciaRefuerzoDias: s.frecuenciaRefuerzoDias,
+    requiereCertificado: s.requiereCertificado,
+    activo: s.activo,
+  };
+}
 
 const filtrosQuerySchema = z.object({
   q: z.string().optional(),
@@ -45,7 +58,21 @@ export const servicios = {
         ? { ...raw, descripcion: null }
         : raw;
     const dto = crearServicioSchema.parse(normalizado);
-    return json(await makeCatalog().crearServicio.ejecutar(dto, actor), 201);
+    const creado = await makeCatalog().crearServicio.ejecutar(dto, actor);
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: "CREAR",
+      modulo: "servicios",
+      entidadTipo: "Servicio",
+      entidadId: creado.id,
+      entidadEtiqueta: creado.nombre,
+      resumen: `Creó el servicio ${creado.nombre}`,
+      antes: null,
+      despues: snapshotServicio(creado),
+      ip: extractClientIp(req),
+    });
+    return json(creado, 201);
   }),
 };
 
@@ -54,6 +81,24 @@ export const servicioPorId = {
     const actor = await requireRole(req, ["ADMIN"]);
     const { id } = idParamSchema.parse(await ctx.params);
     const dto = actualizarServicioSchema.parse(await readJson(req));
-    return json(await makeCatalog().actualizarServicio.ejecutar(id, dto, actor));
+    const antes = await makeServiciosQuery().obtener(id).catch(() => null);
+    const actualizado = await makeCatalog().actualizarServicio.ejecutar(id, dto, actor);
+    const cambioEstado = antes !== null && antes.activo !== actualizado.activo;
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: cambioEstado ? "ESTADO" : "ACTUALIZAR",
+      modulo: "servicios",
+      entidadTipo: "Servicio",
+      entidadId: actualizado.id,
+      entidadEtiqueta: actualizado.nombre,
+      resumen: cambioEstado
+        ? `${actualizado.activo ? "Activó" : "Desactivó"} el servicio ${actualizado.nombre}`
+        : `Actualizó el servicio ${actualizado.nombre}`,
+      antes: antes ? snapshotServicio(antes) : null,
+      despues: snapshotServicio(actualizado),
+      ip: extractClientIp(req),
+    });
+    return json(actualizado);
   }),
 };

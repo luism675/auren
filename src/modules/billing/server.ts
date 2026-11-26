@@ -1,13 +1,40 @@
 import { z } from "zod";
+import { makeAuditoriaRecorder } from "@/modules/audit";
 import { requireRole } from "@/modules/identity";
-import { handle, json, readJson } from "@/shared/presentation/http";
+import type { Actor } from "@/shared/application/actor";
+import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
 import { makeBilling } from "./composition";
 import {
   actualizarFacturaSchema,
   ESTADOS_CAJA,
   METODOS_PAGO,
+  type MovimientoCajaDto,
   registrarPagoSchema,
 } from "./contracts";
+
+function snapshotCobro(m: MovimientoCajaDto) {
+  return {
+    estadoCaja: m.estadoCaja,
+    valor: m.valor,
+    valorPagado: m.valorPagado,
+    saldoPendiente: m.saldoPendiente,
+    metodo: m.metodo,
+    referencia: m.referencia,
+    numeroFactura: m.numeroFactura,
+    pagadoEn: m.pagadoEn,
+  };
+}
+
+async function buscarCobroParaAuditoria(
+  app: ReturnType<typeof makeBilling>,
+  id: string,
+  actor: Actor,
+): Promise<MovimientoCajaDto | null> {
+  return app.listarMovimientosCaja
+    .ejecutar({ estadoCaja: "TODOS", metodo: "TODOS" }, actor)
+    .then((r) => r.items.find((i) => i.id === id || i.cobroId === id || i.ordenId === id) ?? null)
+    .catch(() => null);
+}
 
 const filtrosQuerySchema = z.object({
   q: z.string().optional(),
@@ -47,7 +74,24 @@ export const cobroPorId = {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const { id } = idParamSchema.parse(await ctx.params);
     const dto = actualizarFacturaSchema.parse(await readJson(req));
-    return json(await makeBilling().actualizarNumeroFactura.ejecutar(id, dto, actor));
+    const app = makeBilling();
+    const antes = await buscarCobroParaAuditoria(app, id, actor);
+    const actualizado = await app.actualizarNumeroFactura.ejecutar(id, dto, actor);
+    const etiqueta = `OS-${actualizado.ordenNumero} · ${actualizado.clienteNombre}`;
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: "ACTUALIZAR",
+      modulo: "cobros",
+      entidadTipo: "Cobro",
+      entidadId: actualizado.cobroId ?? actualizado.id,
+      entidadEtiqueta: etiqueta,
+      resumen: `Actualizó factura de ${etiqueta}`,
+      antes: antes ? snapshotCobro(antes) : null,
+      despues: snapshotCobro(actualizado),
+      ip: extractClientIp(req),
+    });
+    return json(actualizado);
   }),
 };
 
@@ -56,6 +100,23 @@ export const cobroPago = {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const { id } = idParamSchema.parse(await ctx.params);
     const dto = registrarPagoSchema.parse(await readJson(req));
-    return json(await makeBilling().registrarPago.ejecutar(id, dto, actor));
+    const app = makeBilling();
+    const antes = await buscarCobroParaAuditoria(app, id, actor);
+    const actualizado = await app.registrarPago.ejecutar(id, dto, actor);
+    const etiqueta = `OS-${actualizado.ordenNumero} · ${actualizado.clienteNombre}`;
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: "ESTADO",
+      modulo: "cobros",
+      entidadTipo: "Cobro",
+      entidadId: actualizado.cobroId ?? actualizado.id,
+      entidadEtiqueta: etiqueta,
+      resumen: `Registró pago (${dto.metodo}) para ${etiqueta}`,
+      antes: antes ? snapshotCobro(antes) : null,
+      despues: snapshotCobro(actualizado),
+      ip: extractClientIp(req),
+    });
+    return json(actualizado);
   }),
 };

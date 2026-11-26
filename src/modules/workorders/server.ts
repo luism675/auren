@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { makeAuditoriaRecorder } from "@/modules/audit";
 import { requireRole } from "@/modules/identity";
-import { handle, json, readJson } from "@/shared/presentation/http";
+import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
 import { makeWorkorders } from "./composition";
 import { crearOrdenSchema, ESTADOS_ORDEN } from "./contracts";
 
@@ -38,6 +39,39 @@ export const ordenes = {
   POST: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const dto = crearOrdenSchema.parse(await readJson(req));
-    return json(await makeWorkorders().crearOrden.ejecutar(dto, actor), 201);
+    const creada = await makeWorkorders().crearOrden.ejecutar(dto, actor);
+    const etiqueta = `OS-${creada.numero}`;
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: "CREAR",
+      modulo: "ordenes",
+      entidadTipo: "OrdenServicio",
+      entidadId: creada.id,
+      entidadEtiqueta: etiqueta,
+      resumen: `Creó la cita ${etiqueta} para ${creada.cliente.nombre}`,
+      antes: null,
+      despues: {
+        numero: creada.numero,
+        estado: creada.estado,
+        cliente: creada.cliente.nombre,
+        servicio: creada.servicio.nombre,
+        sede: creada.sede.nombre ?? creada.sede.direccion,
+        municipio: creada.sede.municipio,
+        tecnico: creada.tecnico ? creada.tecnico.nombre : null,
+        fechaProgramada: creada.fechaProgramada,
+        valorCotizado: creada.valorCotizado,
+        descuentoValor: creada.descuentoValor,
+        totalFinal: creada.totalFinal,
+        cuponCodigo: creada.cuponCodigo,
+        metodoPagoAcordado: creada.metodoPagoAcordado,
+        estadoPago: creada.estadoPago,
+        valorPagado: creada.valorPagado,
+        saldoPendiente: creada.saldoPendiente,
+        observaciones: creada.observaciones,
+      },
+      ip: extractClientIp(req),
+    });
+    return json(creada, 201);
   }),
 };

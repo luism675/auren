@@ -71,6 +71,15 @@ enum EstadoReferido {
   DESCARTADO
 }
 
+enum AccionAuditoria {
+  CREAR
+  ACTUALIZAR
+  ELIMINAR
+  ESTADO
+  LOGIN
+  LOGOUT
+}
+
 // ----------------------------------------------------------------------------
 // identity
 // ----------------------------------------------------------------------------
@@ -95,8 +104,9 @@ model Usuario {
   clientesCreados   Cliente[]       @relation("ClienteCreadoPor")
   ordenesAsesor     OrdenServicio[] @relation("OrdenAsesor")
   ordenesTecnico    OrdenServicio[] @relation("OrdenTecnico")
-  evidenciasSubidas Evidencia[]
-  portalTokens      PortalToken[]
+  evidenciasSubidas  Evidencia[]
+  portalTokens       PortalToken[]
+  registrosAuditoria RegistroAuditoria[]
 
   @@index([rol, activo])
   @@index([deletedAt])
@@ -396,4 +406,33 @@ model ConfiguracionEmpresa {
   updatedAt          DateTime @updatedAt
 
   @@map("configuracion_empresa")
+}
+
+// ----------------------------------------------------------------------------
+// audit
+// ----------------------------------------------------------------------------
+
+model RegistroAuditoria {
+  id              Int             @id @default(autoincrement())
+  publicId        String          @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  usuarioId       Int
+  usuarioNombre   String
+  usuarioRol      Rol
+  accion          AccionAuditoria
+  modulo          String
+  entidadTipo     String
+  entidadId       String
+  entidadEtiqueta String
+  resumen         String
+  antes           Json?
+  despues         Json?
+  ip              String
+  fechaEn         DateTime        @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([fechaEn])
+  @@index([modulo, accion])
+  @@index([usuarioId, fechaEn])
+  @@map("registros_auditoria")
 }

@@ -14,6 +14,18 @@ const STATUS: Record<string, number> = {
 
 export const json = (data: unknown, status = 200) => Response.json(data, { status });
 
+/** Extrae la IP del cliente desde cabeceras estándar o usa 127.0.0.1 en local. */
+export function extractClientIp(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  return "127.0.0.1";
+}
+
 export async function readJson(req: Request): Promise<unknown> {
   try {
     return await req.json();

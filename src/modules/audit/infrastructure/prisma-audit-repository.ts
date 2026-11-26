@@ -1,31 +1,48 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
-import { SesionActividad, type SesionActividadSnapshot } from "../domain/activity-session";
+import { SesionActividad } from "../domain/activity-session";
 import type {
   CriteriosBusquedaSesiones,
   SesionActividadRepository,
 } from "../domain/activity-session-repository";
-import type { LogAuditoria } from "../domain/audit-log";
+import { LogAuditoria, type LogAuditoriaSnapshot } from "../domain/audit-log";
 import type {
   CriteriosBusquedaLogs,
   LogAuditoriaRepository,
 } from "../domain/audit-log-repository";
-import { filtrarSesiones } from "./audit-filters";
+import type { ValorAuditoriaDominio } from "../domain/audit-types";
+import { filtrarLogs, filtrarSesiones } from "./audit-filters";
 
-const INACTIVIDAD_MAX_MS = 60 * 60 * 1000;
-const DURACION_MAX_SESION_MS = 8 * 60 * 60 * 1000;
+type JsonInput = Record<string, ValorAuditoriaDominio>;
 
-/** Adaptador de lectura de sesiones de actividad desde PostgreSQL vía Prisma. */
+function aRegistroAuditoriaMap(raw: unknown): JsonInput | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const resultado: JsonInput = {};
+  for (const [clave, valor] of Object.entries(raw)) {
+    if (
+      typeof valor === "string" ||
+      typeof valor === "number" ||
+      typeof valor === "boolean" ||
+      valor === null
+    ) {
+      resultado[clave] = valor;
+    }
+  }
+  return Object.keys(resultado).length > 0 ? resultado : null;
+}
+
+/** Adaptador Prisma de sesiones reales consultando `sesiones_auth` y conteo de eventos. */
 export class PrismaSesionActividadRepository implements SesionActividadRepository {
   async guardar(): Promise<void> {
-    // Las sesiones se gestionan desde el módulo identity (SesionAuth).
+    // Las sesiones se crean y actualizan en el slice identity.
   }
 
   async listar(filtros: CriteriosBusquedaSesiones = {}): Promise<SesionActividad[]> {
-    const ahora = Date.now();
+    const ahora = new Date();
     const filas = await prisma.sesionAuth.findMany({
       include: {
         usuario: {
           select: {
+            id: true,
             publicId: true,
             nombre: true,
             apellido: true,
@@ -38,26 +55,50 @@ export class PrismaSesionActividadRepository implements SesionActividadRepositor
       take: 200,
     });
 
-    const snapshots: SesionActividadSnapshot[] = filas.map((fila) => {
-      const limitePorDuracionMs = Math.min(
-        fila.expiraEn.getTime(),
-        fila.createdAt.getTime() + DURACION_MAX_SESION_MS,
-      );
-      const expiroPorInactividad =
-        ahora - fila.ultimaActividadEn.getTime() > INACTIVIDAD_MAX_MS;
-      const activa =
-        !fila.revocada &&
-        limitePorDuracionMs > ahora &&
-        !expiroPorInactividad;
-      const salidaMs = activa
-        ? ahora
-        : expiroPorInactividad && !fila.revocada
-          ? Math.min(limitePorDuracionMs, fila.ultimaActividadEn.getTime() + INACTIVIDAD_MAX_MS)
-          : Math.min(ahora, limitePorDuracionMs);
+    const usuarioIds = [...new Set(filas.map((f) => f.usuario.id))];
+    const logsUsuario =
+      usuarioIds.length > 0
+        ? await prisma.registroAuditoria.findMany({
+            where: { usuarioId: { in: usuarioIds } },
+            select: { usuarioId: true, fechaEn: true },
+          })
+        : [];
+
+    // Orden cronológico por usuario para delimitar la ventana de cada sesión.
+    const sesionesPorUsuario = new Map<number, Date[]>();
+    for (const fila of filas) {
+      const lista = sesionesPorUsuario.get(fila.usuario.id) ?? [];
+      lista.push(fila.createdAt);
+      sesionesPorUsuario.set(fila.usuario.id, lista);
+    }
+    for (const lista of sesionesPorUsuario.values()) {
+      lista.sort((a, b) => a.getTime() - b.getTime());
+    }
+
+    const items = filas.map((fila) => {
+      const activa = !fila.revocada && fila.expiraEn > ahora;
+      const salidaBase = fila.revocada
+        ? fila.ultimaActividadEn ?? fila.createdAt
+        : fila.expiraEn <= ahora
+          ? fila.expiraEn
+          : null;
+      const finReal = activa ? ahora : salidaBase ?? fila.createdAt;
       const duracionMinutos = Math.max(
-        0,
-        Math.round((salidaMs - fila.createdAt.getTime()) / 60_000),
+        1,
+        Math.round((finReal.getTime() - fila.createdAt.getTime()) / 60_000),
       );
+
+      const inicios = sesionesPorUsuario.get(fila.usuario.id) ?? [];
+      const idx = inicios.findIndex((d) => d.getTime() === fila.createdAt.getTime());
+      const siguienteInicio = idx >= 0 ? inicios[idx + 1] : undefined;
+      const finVentana = activa ? ahora : siguienteInicio ?? fila.expiraEn;
+
+      const accionesCount = logsUsuario.filter(
+        (l) =>
+          l.usuarioId === fila.usuario.id &&
+          l.fechaEn >= fila.createdAt &&
+          l.fechaEn <= finVentana,
+      ).length;
 
       return {
         id: fila.publicId,
@@ -66,26 +107,87 @@ export class PrismaSesionActividadRepository implements SesionActividadRepositor
         usuarioEmail: fila.usuario.email,
         usuarioRol: fila.usuario.rol,
         inicioEn: fila.createdAt.toISOString(),
-        salidaEn: activa ? null : new Date(salidaMs).toISOString(),
+        salidaEn: salidaBase ? salidaBase.toISOString() : null,
         duracionMinutos,
         activa,
-        ip: "—",
-        dispositivo: fila.ultimaRuta ? `Web · ${fila.ultimaRuta}` : "Sesión web",
-        accionesCount: 0,
+        ip: "Sesión web",
+        dispositivo: fila.ultimaRuta ? `Última ruta: ${fila.ultimaRuta}` : "Navegador web",
+        accionesCount,
       };
     });
 
-    return filtrarSesiones(snapshots, filtros).map((item) => SesionActividad.restaurar(item));
+    return filtrarSesiones(items, filtros).map((item) => SesionActividad.restaurar(item));
   }
 }
 
-/** Adaptador de lectura de logs de auditoría (pendiente de tabla dedicada en Prisma). */
+/** Adaptador Prisma para consultar y guardar registros de auditoría en PostgreSQL. */
 export class PrismaLogAuditoriaRepository implements LogAuditoriaRepository {
-  async guardar(): Promise<void> {
-    // Pendiente de tabla dedicada de auditoría.
+  async guardar(log: LogAuditoria): Promise<void> {
+    const dto = log.toDto();
+    const usuario = await prisma.usuario.findUnique({
+      where: { publicId: dto.usuarioId },
+      select: { id: true, nombre: true, apellido: true },
+    });
+    if (!usuario) return;
+
+    const nombreResuelto =
+      dto.usuarioNombre && dto.usuarioNombre !== "Usuario"
+        ? dto.usuarioNombre
+        : `${usuario.nombre} ${usuario.apellido}`.trim();
+
+    await prisma.registroAuditoria.upsert({
+      where: { publicId: dto.id },
+      create: {
+        publicId: dto.id,
+        usuarioId: usuario.id,
+        usuarioNombre: nombreResuelto,
+        usuarioRol: dto.usuarioRol,
+        accion: dto.accion,
+        modulo: dto.modulo,
+        entidadTipo: dto.entidadTipo,
+        entidadId: dto.entidadId,
+        entidadEtiqueta: dto.entidadEtiqueta,
+        resumen: dto.resumen,
+        ...(dto.antes ? { antes: dto.antes } : {}),
+        ...(dto.despues ? { despues: dto.despues } : {}),
+        ip: dto.ip,
+        fechaEn: new Date(dto.fechaEn),
+      },
+      update: {},
+    });
   }
 
-  async listar(_filtros: CriteriosBusquedaLogs = {}): Promise<LogAuditoria[]> {
-    return [];
+  async listar(filtros: CriteriosBusquedaLogs = {}): Promise<LogAuditoria[]> {
+    const filas = await prisma.registroAuditoria.findMany({
+      where: {
+        ...(filtros.rol && filtros.rol !== "TODOS" ? { usuarioRol: filtros.rol } : {}),
+        ...(filtros.accion && filtros.accion !== "TODOS" ? { accion: filtros.accion } : {}),
+        ...(filtros.modulo && filtros.modulo !== "TODOS" ? { modulo: filtros.modulo } : {}),
+      },
+      include: {
+        usuario: { select: { publicId: true } },
+      },
+      orderBy: { fechaEn: "desc" },
+      take: 500,
+    });
+
+    const items: LogAuditoriaSnapshot[] = filas.map((fila) => ({
+      id: fila.publicId,
+      fechaEn: fila.fechaEn.toISOString(),
+      usuarioId: fila.usuario.publicId,
+      usuarioNombre: fila.usuarioNombre,
+      usuarioRol: fila.usuarioRol,
+      accion: fila.accion,
+      modulo: fila.modulo as LogAuditoriaSnapshot["modulo"],
+      entidadTipo: fila.entidadTipo,
+      entidadId: fila.entidadId,
+      entidadEtiqueta: fila.entidadEtiqueta,
+      resumen: fila.resumen,
+      antes: aRegistroAuditoriaMap(fila.antes),
+      despues: aRegistroAuditoriaMap(fila.despues),
+      ip: fila.ip,
+    }));
+
+    return filtrarLogs(items, filtros).map((item) => LogAuditoria.restaurar(item));
   }
 }
