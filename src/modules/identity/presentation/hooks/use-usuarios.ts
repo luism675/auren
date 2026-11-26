@@ -37,9 +37,7 @@ export function useCrearUsuario() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CrearUsuarioInput) => postCrearUsuario(input),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["usuarios"] });
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["usuarios"] }),
   });
 }
 
@@ -48,9 +46,7 @@ export function useActualizarUsuario() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: Partial<ActualizarUsuarioInput> }) =>
       patchActualizarUsuario(id, input),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["usuarios"] });
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["usuarios"] }),
   });
 }
 
@@ -59,9 +55,7 @@ export function useEliminarUsuario() {
   return useMutation({
     mutationFn: ({ id, permanente }: { id: string; permanente?: boolean }) =>
       deleteEliminarUsuario(id, { permanente }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["usuarios"] });
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["usuarios"] }),
   });
 }
 
