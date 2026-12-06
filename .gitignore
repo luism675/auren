@@ -38,3 +38,6 @@ next-env.d.ts
 /.agents/
 /.claude/
 
+# generated knowledge graph output
+/graphify-out/
+
