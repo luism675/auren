@@ -1,11 +1,17 @@
+import type { MovimientoCajaDto } from "@/modules/billing/contracts";
 import type { ServicioDto } from "@/modules/catalog/contracts";
+import type { ClienteResumenDto } from "@/modules/customers/contracts";
 import type { TecnicoResumenDto } from "@/modules/identity/contracts";
 import { apiFetch } from "@/shared/presentation/api-client";
 import type {
+  ActualizarOrdenInput,
   CrearOrdenInput,
   FiltrosOrdenes,
+  FinalizarOrdenInput,
   OrdenListaDto,
   OrdenesListResponse,
+  ProgramarOrdenInput,
+  ReprogramarOrdenInput,
 } from "../contracts";
 
 export function fetchOrdenes(filtros: FiltrosOrdenes = {}): Promise<OrdenesListResponse> {
@@ -19,11 +25,75 @@ export function fetchOrdenes(filtros: FiltrosOrdenes = {}): Promise<OrdenesListR
   return apiFetch<OrdenesListResponse>(qs ? `/api/ordenes?${qs}` : "/api/ordenes");
 }
 
+export function fetchOrden(id: string): Promise<OrdenListaDto> {
+  return apiFetch<OrdenListaDto>(`/api/ordenes/${encodeURIComponent(id)}`);
+}
+
+export function fetchClienteDetalle(id: string): Promise<ClienteResumenDto> {
+  return apiFetch<ClienteResumenDto>(`/api/clientes/${encodeURIComponent(id)}`);
+}
+
 export function postCrearOrden(input: CrearOrdenInput): Promise<OrdenListaDto> {
   return apiFetch<OrdenListaDto>("/api/ordenes", {
     method: "POST",
     body: input,
   });
+}
+
+export function patchActualizarOrden(
+  id: string,
+  input: ActualizarOrdenInput,
+): Promise<OrdenListaDto> {
+  return apiFetch<OrdenListaDto>(`/api/ordenes/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function postProgramarOrden(
+  id: string,
+  input: ProgramarOrdenInput,
+): Promise<OrdenListaDto> {
+  return apiFetch<OrdenListaDto>(`/api/ordenes/${encodeURIComponent(id)}/programar`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function postReprogramarOrden(
+  id: string,
+  input: ReprogramarOrdenInput,
+): Promise<OrdenListaDto> {
+  return apiFetch<OrdenListaDto>(`/api/ordenes/${encodeURIComponent(id)}/reprogramar`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function postIniciarOrden(id: string): Promise<OrdenListaDto> {
+  return apiFetch<OrdenListaDto>(`/api/ordenes/${encodeURIComponent(id)}/iniciar`, {
+    method: "POST",
+  });
+}
+
+export function postFinalizarOrden(
+  id: string,
+  input: FinalizarOrdenInput = {},
+): Promise<OrdenListaDto> {
+  return apiFetch<OrdenListaDto>(`/api/ordenes/${encodeURIComponent(id)}/finalizar`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function postCancelarOrden(id: string): Promise<OrdenListaDto> {
+  return apiFetch<OrdenListaDto>(`/api/ordenes/${encodeURIComponent(id)}/cancelar`, {
+    method: "POST",
+  });
+}
+
+export function fetchCobroOrden(id: string): Promise<MovimientoCajaDto | null> {
+  return apiFetch<MovimientoCajaDto | null>(`/api/ordenes/${encodeURIComponent(id)}/cobro`);
 }
 
 export function fetchServiciosActivos(): Promise<ServicioDto[]> {

@@ -9,8 +9,19 @@ import {
   ESTADOS_CAJA,
   METODOS_PAGO,
   type MovimientoCajaDto,
+  type RegistrarPagoDto,
   registrarPagoSchema,
+  subirFacturaSchema,
 } from "./contracts";
+
+function etiquetaMetodoAuditoria(dto: RegistrarPagoDto): string {
+  if (dto.abonos && dto.abonos.length > 0) {
+    const metodos = [...new Set(dto.abonos.map((a) => a.metodo))];
+    if (metodos.length > 1) return "pago mixto";
+    return metodos[0]!.toLowerCase();
+  }
+  return dto.metodo ? dto.metodo.toLowerCase() : "pago";
+}
 
 function snapshotCobro(m: MovimientoCajaDto) {
   return {
@@ -21,6 +32,7 @@ function snapshotCobro(m: MovimientoCajaDto) {
     metodo: m.metodo,
     referencia: m.referencia,
     numeroFactura: m.numeroFactura,
+    facturaRuta: m.facturaRuta,
     pagadoEn: m.pagadoEn,
   };
 }
@@ -95,6 +107,14 @@ export const cobroPorId = {
   }),
 };
 
+export const ordenCobro = {
+  GET: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
+    return json(await makeBilling().obtenerCobroPorOrden.ejecutar(id, actor));
+  }),
+};
+
 export const cobroPago = {
   POST: handle(async (req, ctx) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
@@ -112,7 +132,59 @@ export const cobroPago = {
       entidadTipo: "Cobro",
       entidadId: actualizado.cobroId ?? actualizado.id,
       entidadEtiqueta: etiqueta,
-      resumen: `Registró pago (${dto.metodo}) para ${etiqueta}`,
+      resumen: `Registró pago (${etiquetaMetodoAuditoria(dto)}) para ${etiqueta}`,
+      antes: antes ? snapshotCobro(antes) : null,
+      despues: snapshotCobro(actualizado),
+      ip: extractClientIp(req),
+    });
+    return json(actualizado);
+  }),
+};
+
+export const cobroFacturaFoto = {
+  POST: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
+    const dto = subirFacturaSchema.parse(await readJson(req));
+
+    const app = makeBilling();
+    const antes = await buscarCobroParaAuditoria(app, id, actor);
+    const actualizado = await app.subirFacturaFoto.ejecutar(id, dto, actor);
+    const etiqueta = `OS-${actualizado.ordenNumero} · ${actualizado.clienteNombre}`;
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: "ACTUALIZAR",
+      modulo: "cobros",
+      entidadTipo: "Cobro",
+      entidadId: actualizado.cobroId ?? actualizado.id,
+      entidadEtiqueta: etiqueta,
+      resumen: `Subió foto de factura para ${etiqueta}`,
+      antes: antes ? snapshotCobro(antes) : null,
+      despues: snapshotCobro(actualizado),
+      ip: extractClientIp(req),
+    });
+    return json(actualizado);
+  }),
+  DELETE: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
+    const comprobanteId = new URL(req.url).searchParams.get("comprobanteId")?.trim() ?? "";
+    const { id: validComprobanteId } = idParamSchema.parse({ id: comprobanteId });
+
+    const app = makeBilling();
+    const antes = await buscarCobroParaAuditoria(app, id, actor);
+    const actualizado = await app.eliminarFacturaFoto.ejecutar(id, validComprobanteId, actor);
+    const etiqueta = `OS-${actualizado.ordenNumero} · ${actualizado.clienteNombre}`;
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: "ELIMINAR",
+      modulo: "cobros",
+      entidadTipo: "Cobro",
+      entidadId: actualizado.cobroId ?? actualizado.id,
+      entidadEtiqueta: etiqueta,
+      resumen: `Eliminó comprobante de ${etiqueta}`,
       antes: antes ? snapshotCobro(antes) : null,
       despues: snapshotCobro(actualizado),
       ip: extractClientIp(req),

@@ -1,22 +1,20 @@
 "use client";
 
-import type { ReactNode } from "react";
 import Link from "next/link";
-import { CalendarClock, MapPin, MessageCircle, ShieldOff, Wrench } from "lucide-react";
-import type { ClientePorVencerDto } from "../../contracts";
-import { formatFecha, whatsappUrl } from "@/shared/presentation/format";
-import { Badge, type BadgeProps } from "@/shared/presentation/ui/badge";
+import { CalendarClock, ChevronRight, MapPin, Wrench } from "lucide-react";
+import { formatFecha } from "@/shared/presentation/format";
 import { buttonVariants } from "@/shared/presentation/ui/button";
 import { Card } from "@/shared/presentation/ui/card";
-import { Skeleton } from "@/shared/presentation/ui/skeleton";
 import { cn } from "@/shared/presentation/ui/utils";
+import {
+  BadgeUrgenciaPorVencer,
+  ContactoWhatsAppRetencion,
+  MetaFilaMovil,
+} from "./celdas-retencion";
+import { PaginacionRetencion } from "./paginacion-retencion";
+import { useRetencion } from "./retencion-provider";
 
-export interface TablaPorVencerProps {
-  items: ClientePorVencerDto[];
-}
-
-const MENSAJE_REFUERZO_WA =
-  "Hola, te recordamos que está próximo el refuerzo de tu servicio de control de plagas.";
+export { TablaPorVencerSkeleton } from "./tablas-retencion-skeleton";
 
 const COLUMNAS_POR_VENCER = [
   { label: "Cliente", align: "text-left" },
@@ -27,52 +25,19 @@ const COLUMNAS_POR_VENCER = [
   { label: "Acción", align: "text-right" },
 ] as const;
 
-function buildWhatsappRefuerzoUrl(telefono: string): string {
-  const base = whatsappUrl(telefono);
-  return base === "#" ? "#" : `${base}?text=${encodeURIComponent(MENSAJE_REFUERZO_WA)}`;
-}
-
-function urgenciaBadge(diasRestantes: number): { label: string; variant: NonNullable<BadgeProps["variant"]> } {
-  if (diasRestantes < 0) return { label: `Vencido hace ${Math.abs(diasRestantes)} d`, variant: "destructive" };
-  if (diasRestantes === 0) return { label: "Vence hoy", variant: "warning" };
-  if (diasRestantes <= 7) return { label: `En ${diasRestantes} d`, variant: "warning" };
-  return { label: `En ${diasRestantes} d`, variant: "info" };
-}
-
-function ContactoPorVencer({ nombre, telefono, aceptaContacto }: { nombre: string; telefono: string; aceptaContacto: boolean }) {
-  if (!aceptaContacto) {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <ShieldOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>Sin consentimiento Ley 1581</span>
-      </span>
-    );
-  }
-  const href = buildWhatsappRefuerzoUrl(telefono);
-  if (href === "#") {
-    return <span className="text-xs tabular-nums text-muted-foreground">{telefono || "Sin teléfono"}</span>;
-  }
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Enviar recordatorio de refuerzo por WhatsApp a ${nombre}`}
-      className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-success focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <MessageCircle className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
-      <span className="tabular-nums">{telefono}</span>
-      <span className="sr-only">(WhatsApp)</span>
-    </a>
-  );
-}
-
 function TablaPorVencerHead() {
   return (
     <thead className="sticky top-0 z-10 border-b border-border bg-[color-mix(in_oklab,var(--surface-subtle)_60%,var(--card))]">
       <tr>
         {COLUMNAS_POR_VENCER.map((col) => (
-          <th key={col.label} scope="col" className={cn("px-4 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5", col.align)}>
+          <th
+            key={col.label}
+            scope="col"
+            className={cn(
+              "px-4 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5",
+              col.align,
+            )}
+          >
             {col.label}
           </th>
         ))}
@@ -81,52 +46,106 @@ function TablaPorVencerHead() {
   );
 }
 
-function MetaFila({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground">{label}</span>
-      <span className="min-w-0 text-right text-foreground">{children}</span>
-    </div>
-  );
-}
+export function TablaPorVencer() {
+  const {
+    state: { porVencerPagina, porVencerTotal, paginaActual, selectedPorVencer },
+    actions: { setPagina, abrirPorVencer },
+    meta: { porPagina },
+  } = useRetencion();
 
-export function TablaPorVencer({ items }: TablaPorVencerProps) {
   return (
     <>
       <Card className="hidden overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col">
         <div className="table-scroll min-h-0 flex-1 overflow-auto">
           <table className="w-full border-collapse text-left text-sm">
-            <caption className="sr-only">Clientes próximos a vencer su refuerzo de servicio</caption>
+            <caption className="sr-only">
+              Clientes próximos a vencer su refuerzo de servicio
+            </caption>
             <TablaPorVencerHead />
             <tbody className="divide-y divide-border">
-              {items.map((item) => {
-                const urg = urgenciaBadge(item.diasRestantes);
+              {porVencerPagina.map((item) => {
+                const seleccionado = item.id === selectedPorVencer?.id;
                 return (
-                  <tr key={item.id} className="transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-surface-subtle/35">
+                  <tr
+                    key={item.id}
+                    onClick={() => abrirPorVencer(item.id)}
+                    className={cn(
+                      "cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+                      seleccionado
+                        ? "bg-primary/8 hover:bg-primary/12"
+                        : "[@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle/35",
+                    )}
+                  >
                     <td className="max-w-[240px] py-3.5 pr-4 pl-5 align-top">
-                      <div className="min-w-0 space-y-1">
-                        <p className="truncate font-medium text-foreground">{item.clienteNombre}</p>
-                        <ContactoPorVencer nombre={item.clienteNombre} telefono={item.clienteTelefono} aceptaContacto={item.aceptaContacto} />
+                      <div className="flex min-w-0 flex-col items-start gap-1">
+                        <button
+                          type="button"
+                          dir="auto"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            abrirPorVencer(item.id);
+                          }}
+                          aria-expanded={seleccionado}
+                          aria-haspopup="dialog"
+                          title={item.clienteNombre}
+                          className="max-w-full cursor-pointer truncate rounded text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {item.clienteNombre}
+                        </button>
+                        <ContactoWhatsAppRetencion
+                          nombre={item.clienteNombre}
+                          telefono={item.clienteTelefono}
+                          aceptaContacto={item.aceptaContacto}
+                          conMensajeRefuerzo
+                        />
                       </div>
                     </td>
+
                     <td className="max-w-[230px] px-4 py-3.5 align-top">
-                      <p className="truncate text-sm text-foreground">{item.sedeDireccion}</p>
-                      <p className="truncate text-xs text-muted-foreground">{item.municipio}</p>
-                    </td>
-                    <td className="max-w-[250px] px-4 py-3.5 align-top">
-                      <p className="truncate text-sm text-foreground">{item.servicioNombre}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        <span className="font-mono">#{item.ordenNumero}</span> · {formatFecha(item.ultimaVisita)}
+                      <p dir="auto" className="truncate text-sm text-foreground">
+                        {item.sedeDireccion}
+                      </p>
+                      <p dir="auto" className="truncate text-xs text-muted-foreground">
+                        {item.municipio}
                       </p>
                     </td>
-                    <td className="px-4 py-3.5 align-top whitespace-nowrap tabular-nums text-foreground">
-                      {formatFecha(item.proximaVisita)}
+
+                    <td className="max-w-[250px] px-4 py-3.5 align-top">
+                      <p dir="auto" className="truncate text-sm text-foreground">
+                        {item.servicioNombre}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                        <span className="font-mono">#{item.ordenNumero}</span>
+                        <time dateTime={item.ultimaVisita}>
+                          {formatFecha(item.ultimaVisita)}
+                        </time>
+                      </p>
                     </td>
+
+                    <td className="px-4 py-3.5 align-top whitespace-nowrap text-foreground tabular-nums">
+                      <time dateTime={item.proximaVisita}>
+                        {formatFecha(item.proximaVisita)}
+                      </time>
+                    </td>
+
                     <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                      <Badge variant={urg.variant} dot className="tabular-nums">{urg.label}</Badge>
+                      <BadgeUrgenciaPorVencer diasRestantes={item.diasRestantes} />
                     </td>
+
                     <td className="py-3.5 pr-5 pl-4 text-right align-top whitespace-nowrap">
-                      <Link href="/citas/nueva" className={buttonVariants({ variant: "outline", size: "sm" })}>Agendar refuerzo</Link>
+                      <div className="inline-flex items-center gap-2">
+                        <Link
+                          href={`/citas/nueva?refuerzoDe=${encodeURIComponent(item.ordenId)}`}
+                          onClick={(event) => event.stopPropagation()}
+                          className={buttonVariants({ variant: "outline", size: "sm" })}
+                        >
+                          Agendar refuerzo
+                        </Link>
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground/70"
+                          aria-hidden="true"
+                        />
+                      </div>
                     </td>
                   </tr>
                 );
@@ -134,80 +153,100 @@ export function TablaPorVencer({ items }: TablaPorVencerProps) {
             </tbody>
           </table>
         </div>
+
+        <PaginacionRetencion
+          pagina={paginaActual}
+          porPagina={porPagina}
+          total={porVencerTotal}
+          onPaginaChange={setPagina}
+        />
       </Card>
 
-      <div className="table-scroll grid gap-3 overflow-y-auto md:hidden">
-        {items.map((item) => {
-          const urg = urgenciaBadge(item.diasRestantes);
-          return (
-            <Card key={item.id} className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
-                  <p className="break-words text-sm font-semibold text-foreground">{item.clienteNombre}</p>
-                  <ContactoPorVencer nombre={item.clienteNombre} telefono={item.clienteTelefono} aceptaContacto={item.aceptaContacto} />
-                </div>
-                <Badge variant={urg.variant} dot className="shrink-0 tabular-nums">{urg.label}</Badge>
-              </div>
-              <div className="mt-3 space-y-2 text-xs">
-                <MetaFila label={<><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Sede</span></>}>
-                  <span className="break-words">{item.sedeDireccion} · {item.municipio}</span>
-                </MetaFila>
-                <MetaFila label={<><Wrench className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Último servicio</span></>}>
-                  <span className="break-words">{item.servicioNombre} ({formatFecha(item.ultimaVisita)})</span>
-                </MetaFila>
-                <MetaFila label={<><CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Próxima visita</span></>}>
-                  <span className="font-medium tabular-nums">{formatFecha(item.proximaVisita)}</span>
-                </MetaFila>
-              </div>
-              <div className="mt-3 flex justify-end border-t border-border pt-3">
-                <Link href="/citas/nueva" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full sm:w-auto")}>
-                  Agendar refuerzo
-                </Link>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-export function TablaPorVencerSkeleton() {
-  return (
-    <>
-      <Card className="hidden overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col" aria-hidden="true">
-        <div className="table-scroll min-h-0 flex-1 overflow-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <TablaPorVencerHead />
-            <tbody className="divide-y divide-border">
-              {[0, 1, 2, 3, 4, 5].map((row) => (
-                <tr key={row}>
-                  <td className="py-4 pr-4 pl-5 align-top"><div className="space-y-1.5"><Skeleton className="h-4 w-36" /><Skeleton className="h-3 w-28" /></div></td>
-                  <td className="px-4 py-4 align-top"><div className="space-y-1.5"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-20" /></div></td>
-                  <td className="px-4 py-4 align-top"><div className="space-y-1.5"><Skeleton className="h-4 w-44" /><Skeleton className="h-3 w-28" /></div></td>
-                  <td className="px-4 py-4 align-top"><Skeleton className="h-4 w-24" /></td>
-                  <td className="px-4 py-4 align-top"><Skeleton shape="pill" className="h-6 w-28" /></td>
-                  <td className="py-4 pr-5 pl-4 text-right align-top"><Skeleton className="ml-auto h-9 w-32" /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      <div className="table-scroll grid gap-3 overflow-y-auto md:hidden" aria-hidden="true">
-        {[0, 1, 2].map((idx) => (
-          <Card key={idx} className="space-y-3 p-4">
+      <Card className="divide-y divide-border overflow-hidden md:hidden">
+        {porVencerPagina.map((item) => (
+          <div key={item.id} className="flex flex-col gap-3 px-4 py-3.5">
             <div className="flex items-start justify-between gap-2">
-              <div className="space-y-1.5"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-28" /></div>
-              <Skeleton shape="pill" className="h-5 w-24" />
+              <button
+                type="button"
+                onClick={() => abrirPorVencer(item.id)}
+                aria-haspopup="dialog"
+                className="flex min-w-0 flex-1 cursor-pointer items-start justify-between gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span dir="auto" className="text-sm font-semibold text-foreground wrap-anywhere">
+                  {item.clienteNombre}
+                </span>
+                <ChevronRight
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground/70"
+                  aria-hidden="true"
+                />
+              </button>
+              <BadgeUrgenciaPorVencer diasRestantes={item.diasRestantes} />
             </div>
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-3 w-4/5" />
-            <div className="border-t border-border pt-3"><Skeleton className="h-9 w-full" /></div>
-          </Card>
+
+            <ContactoWhatsAppRetencion
+              nombre={item.clienteNombre}
+              telefono={item.clienteTelefono}
+              aceptaContacto={item.aceptaContacto}
+              conMensajeRefuerzo
+            />
+
+            <div className="flex flex-col gap-2 text-xs">
+              <MetaFilaMovil
+                label={
+                  <>
+                    <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>Sede</span>
+                  </>
+                }
+              >
+                <span dir="auto" className="wrap-anywhere">
+                  {item.sedeDireccion}, {item.municipio}
+                </span>
+              </MetaFilaMovil>
+              <MetaFilaMovil
+                label={
+                  <>
+                    <Wrench className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>Último servicio</span>
+                  </>
+                }
+              >
+                <span dir="auto" className="wrap-anywhere">
+                  {item.servicioNombre} ({formatFecha(item.ultimaVisita)})
+                </span>
+              </MetaFilaMovil>
+              <MetaFilaMovil
+                label={
+                  <>
+                    <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>Próxima visita</span>
+                  </>
+                }
+              >
+                <time dateTime={item.proximaVisita} className="font-medium tabular-nums">
+                  {formatFecha(item.proximaVisita)}
+                </time>
+              </MetaFilaMovil>
+            </div>
+
+            <div className="flex justify-end border-t border-border pt-3">
+              <Link
+                href={`/citas/nueva?refuerzoDe=${encodeURIComponent(item.ordenId)}`}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full sm:w-auto")}
+              >
+                Agendar refuerzo
+              </Link>
+            </div>
+          </div>
         ))}
-      </div>
+
+        <PaginacionRetencion
+          pagina={paginaActual}
+          porPagina={porPagina}
+          total={porVencerTotal}
+          onPaginaChange={setPagina}
+        />
+      </Card>
     </>
   );
 }

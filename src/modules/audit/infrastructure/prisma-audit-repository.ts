@@ -1,5 +1,6 @@
+import { INACTIVIDAD_MAX_MS } from "@/modules/identity";
 import { prisma } from "@/shared/infrastructure/prisma/client";
-import { SesionActividad } from "../domain/activity-session";
+import { LIMITES_SESION, SesionActividad } from "../domain/activity-session";
 import type {
   CriteriosBusquedaSesiones,
   SesionActividadRepository,
@@ -28,6 +29,12 @@ function aRegistroAuditoriaMap(raw: unknown): JsonInput | null {
     }
   }
   return Object.keys(resultado).length > 0 ? resultado : null;
+}
+
+function acotarTexto(valor: string, max: number): string {
+  const limpio = valor.trim();
+  if (limpio.length <= max) return limpio;
+  return `${limpio.slice(0, max - 1)}…`;
 }
 
 /** Adaptador Prisma de sesiones reales consultando `sesiones_auth` y conteo de eventos. */
@@ -76,12 +83,15 @@ export class PrismaSesionActividadRepository implements SesionActividadRepositor
     }
 
     const items = filas.map((fila) => {
-      const activa = !fila.revocada && fila.expiraEn > ahora;
-      const salidaBase = fila.revocada
-        ? fila.ultimaActividadEn ?? fila.createdAt
-        : fila.expiraEn <= ahora
-          ? fila.expiraEn
-          : null;
+      const inactivaPorTiempo =
+        ahora.getTime() - fila.ultimaActividadEn.getTime() > INACTIVIDAD_MAX_MS;
+      const activa = !fila.revocada && fila.expiraEn > ahora && !inactivaPorTiempo;
+      const salidaBase =
+        fila.revocada || inactivaPorTiempo
+          ? fila.cerradaEn ?? fila.ultimaActividadEn ?? fila.createdAt
+          : fila.expiraEn <= ahora
+            ? fila.cerradaEn ?? fila.expiraEn
+            : null;
       const finReal = activa ? ahora : salidaBase ?? fila.createdAt;
       const duracionMinutos = Math.max(
         1,
@@ -100,6 +110,16 @@ export class PrismaSesionActividadRepository implements SesionActividadRepositor
           l.fechaEn <= finVentana,
       ).length;
 
+      const dispositivoBase = fila.dispositivo?.trim();
+      const ultimaRuta = fila.ultimaRuta?.trim();
+      const dispositivo = acotarTexto(
+        dispositivoBase && ultimaRuta
+          ? `${dispositivoBase} · ${ultimaRuta}`
+          : dispositivoBase || (ultimaRuta ? `Última ruta: ${ultimaRuta}` : "Navegador web"),
+        LIMITES_SESION.dispositivo,
+      );
+      const ip = acotarTexto(fila.ip?.trim() || "Sesión web", LIMITES_SESION.ip);
+
       return {
         id: fila.publicId,
         usuarioId: fila.usuario.publicId,
@@ -110,8 +130,8 @@ export class PrismaSesionActividadRepository implements SesionActividadRepositor
         salidaEn: salidaBase ? salidaBase.toISOString() : null,
         duracionMinutos,
         activa,
-        ip: "Sesión web",
-        dispositivo: fila.ultimaRuta ? `Última ruta: ${fila.ultimaRuta}` : "Navegador web",
+        ip,
+        dispositivo,
         accionesCount,
       };
     });

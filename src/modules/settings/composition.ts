@@ -1,10 +1,10 @@
 import { SystemClock } from "@/shared/application/clock";
-import { InlineFileStorage } from "@/shared/infrastructure/storage/inline-file-storage";
+import { makeFileStorage } from "@/shared/infrastructure/storage/file-storage-factory";
 import { ObtenerConfiguracion } from "./application/get-settings";
 import { ActualizarConfiguracion } from "./application/update-settings";
 import { SubirLogo } from "./application/upload-logo";
 import type { ConfiguracionEmpresaDto } from "./contracts";
-import { MockConfiguracionRepository } from "./infrastructure/mock-company-settings-repository";
+import { PrismaConfiguracionRepository } from "./infrastructure/prisma-company-settings-repository";
 
 /** Puerto de solo lectura para consultar los datos y marca de la empresa desde otros slices. */
 export interface ConfiguracionQuery {
@@ -13,9 +13,9 @@ export interface ConfiguracionQuery {
 
 /** Fábrica principal de casos de uso del slice settings. */
 export function makeSettings() {
-  const repo = new MockConfiguracionRepository();
+  const repo = new PrismaConfiguracionRepository();
   const clock = new SystemClock();
-  const storage = new InlineFileStorage();
+  const storage = makeFileStorage();
 
   return {
     obtenerConfiguracion: new ObtenerConfiguracion(repo),
@@ -26,7 +26,7 @@ export function makeSettings() {
 
 /** Fábrica del puerto de consulta de configuración corporativa. */
 export function makeConfiguracionQuery(): ConfiguracionQuery {
-  const repo = new MockConfiguracionRepository();
+  const repo = new PrismaConfiguracionRepository();
 
   return {
     async obtener() {

@@ -26,6 +26,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: "TRANSFERENCIA",
       referencia: "TRF-908412",
       numeroFactura: "FE-4821",
+      facturaRuta: null,
       pagadoEn: bogotaIso(base, -2, 20, 15),
     },
     {
@@ -44,6 +45,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: "EFECTIVO",
       referencia: "REC-0194",
       numeroFactura: "FE-4818",
+      facturaRuta: null,
       pagadoEn: bogotaIso(base, -3, 12, 10),
     },
     {
@@ -62,6 +64,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: "TRANSFERENCIA",
       referencia: "NEQ-552104",
       numeroFactura: "FE-4812",
+      facturaRuta: null,
       pagadoEn: bogotaIso(base, -5, 10, 30),
     },
     {
@@ -80,6 +83,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: "TARJETA",
       referencia: "POS-7741",
       numeroFactura: "FE-4815",
+      facturaRuta: null,
       pagadoEn: bogotaIso(base, -5, 16, 20),
     },
     {
@@ -98,6 +102,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: "EFECTIVO",
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: bogotaIso(base, -4, 15, 5),
     },
     {
@@ -116,6 +121,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: "TRANSFERENCIA",
       referencia: "ABN-3321",
       numeroFactura: "FE-4819",
+      facturaRuta: null,
       pagadoEn: bogotaIso(base, -4, 9, 15),
     },
     {
@@ -134,6 +140,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: null,
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: null,
     },
     {
@@ -152,6 +159,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: "EFECTIVO",
       referencia: "ABN-0912",
       numeroFactura: "FE-4824",
+      facturaRuta: null,
       pagadoEn: bogotaIso(base, -1, 11, 20),
     },
     {
@@ -170,6 +178,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: null,
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: null,
     },
     {
@@ -188,6 +197,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: "TRANSFERENCIA",
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: null,
     },
     {
@@ -206,6 +216,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: null,
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: null,
     },
     {
@@ -224,6 +235,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: null,
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: null,
     },
     {
@@ -242,6 +254,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: null,
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: null,
     },
     {
@@ -260,6 +273,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: null,
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: null,
     },
     {
@@ -278,6 +292,7 @@ export function buildSeedCobros(base: Date = new Date()): CobroSnapshot[] {
       metodo: null,
       referencia: null,
       numeroFactura: null,
+      facturaRuta: null,
       pagadoEn: null,
     },
   ];

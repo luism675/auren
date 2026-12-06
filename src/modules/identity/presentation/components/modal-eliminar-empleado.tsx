@@ -4,28 +4,37 @@ import { useState } from "react";
 import { AlertTriangle, Archive, Trash2 } from "lucide-react";
 import type { UsuarioDto } from "../../contracts";
 import { useEliminarUsuario } from "../hooks/use-usuarios";
+import { getNombreCompletoEmpleado } from "../lib/formato-empleado";
 import { ApiError } from "@/shared/presentation/api-client";
-import { Button } from "@/shared/presentation/ui/button";
-import { Dialog } from "@/shared/presentation/ui/dialog";
 import { toast } from "@/shared/presentation/ui/toast";
 import { cn } from "@/shared/presentation/ui/utils";
+import { useEmpleados } from "./empleados-provider";
+import { FieldLegend, FieldSet } from "./ui-campos-empleados";
+import { AlertDialog } from "./ui-overlays-empleados";
+import {
+  ActionButton,
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Spinner,
+} from "./ui-primitivos-empleados";
 
 type ModoEliminacion = "soft" | "hard";
 
-export function ModalEliminarEmpleado({
+function DialogoEliminarEmpleado({
   empleado,
   onClose,
 }: {
-  empleado: UsuarioDto | null;
+  empleado: UsuarioDto;
   onClose: () => void;
 }) {
   const eliminarUsuario = useEliminarUsuario();
   const [modo, setModo] = useState<ModoEliminacion>("soft");
 
-  const nombreCompleto = empleado ? `${empleado.nombre} ${empleado.apellido}`.trim() : "";
+  const nombreCompleto = getNombreCompletoEmpleado(empleado);
+  const pending = eliminarUsuario.isPending;
 
   async function handleConfirmar() {
-    if (!empleado) return;
     const permanente = modo === "hard";
     try {
       await eliminarUsuario.mutateAsync({ id: empleado.id, permanente });
@@ -34,7 +43,6 @@ export function ModalEliminarEmpleado({
           ? `${nombreCompleto} fue eliminado permanentemente`
           : `${nombreCompleto} fue dado de baja correctamente`,
       );
-      setModo("soft");
       onClose();
     } catch (error) {
       toast.error(
@@ -46,37 +54,36 @@ export function ModalEliminarEmpleado({
   }
 
   return (
-    <Dialog
-      open={empleado !== null}
-      onClose={() => {
-        setModo("soft");
-        onClose();
-      }}
-      size="md"
-      title="Eliminar empleado"
-      description={
-        empleado
-          ? `Selecciona cómo deseas eliminar la cuenta de ${nombreCompleto} (${empleado.email}).`
-          : undefined
-      }
-    >
-      {empleado ? (
-        <div className="space-y-5">
+    <AlertDialog.Root open closeDisabled={pending} onClose={onClose} size="md">
+      <AlertDialog.Header>
+        <AlertDialog.Title>Eliminar empleado</AlertDialog.Title>
+        <AlertDialog.Description>
+          Selecciona cómo deseas eliminar la cuenta de {nombreCompleto} ({empleado.email}).
+        </AlertDialog.Description>
+      </AlertDialog.Header>
+
+      <AlertDialog.Body className="flex flex-col gap-4">
+        <FieldSet>
+          <FieldLegend variant="label" className="sr-only">
+            Tipo de eliminación
+          </FieldLegend>
+
           <div className="grid gap-3" role="radiogroup" aria-label="Tipo de eliminación">
             <button
               type="button"
               role="radio"
               aria-checked={modo === "soft"}
+              disabled={pending}
               onClick={() => setModo("soft")}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors",
+                "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 modo === "soft"
                   ? "border-primary bg-surface-subtle/70"
-                  : "border-border hover:bg-surface-subtle/40",
+                  : "border-border [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle/40",
               )}
             >
-              <Archive className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <div className="space-y-1">
+              <Archive className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className="flex flex-col gap-1">
                 <p className="text-sm font-semibold text-foreground">
                   Dar de baja (Soft delete)
                 </p>
@@ -90,16 +97,17 @@ export function ModalEliminarEmpleado({
               type="button"
               role="radio"
               aria-checked={modo === "hard"}
+              disabled={pending}
               onClick={() => setModo("hard")}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors",
+                "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 modo === "hard"
                   ? "border-destructive bg-destructive-soft/40"
-                  : "border-border hover:bg-surface-subtle/40",
+                  : "border-border [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle/40",
               )}
             >
-              <Trash2 className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
-              <div className="space-y-1">
+              <Trash2 className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+              <div className="flex flex-col gap-1">
                 <p className="text-sm font-semibold text-foreground">
                   Eliminar permanentemente (Hard delete)
                 </p>
@@ -109,43 +117,63 @@ export function ModalEliminarEmpleado({
               </div>
             </button>
           </div>
+        </FieldSet>
 
-          {modo === "hard" ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive-soft/30 p-3 text-xs text-destructive">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                Esta acción eliminará el registro de PostgreSQL de forma definitiva y no se podrá deshacer.
-              </span>
-            </div>
-          ) : null}
+        {modo === "hard" ? (
+          <Alert variant="destructive">
+            <AlertTriangle aria-hidden="true" />
+            <AlertTitle>Acción irreversible</AlertTitle>
+            <AlertDescription>
+              Esta acción eliminará el registro de PostgreSQL de forma definitiva y no se podrá deshacer.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </AlertDialog.Body>
 
-          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setModo("soft");
-                onClose();
-              }}
-              disabled={eliminarUsuario.isPending}
-              className="w-full sm:w-auto"
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleConfirmar}
-              disabled={eliminarUsuario.isPending}
-              className="w-full sm:w-auto"
-            >
-              {eliminarUsuario.isPending
-                ? "Procesando..."
-                : modo === "hard"
-                  ? "Eliminar permanentemente"
-                  : "Dar de baja"}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </Dialog>
+      <AlertDialog.Footer>
+        <ActionButton
+          type="button"
+          variant="outline"
+          onClick={onClose}
+          disabled={pending}
+          className="w-full sm:w-auto"
+        >
+          Cancelar
+        </ActionButton>
+        <ActionButton
+          type="button"
+          variant="destructive"
+          onClick={handleConfirmar}
+          disabled={pending}
+          className="w-full sm:w-auto"
+        >
+          {pending ? <Spinner data-icon="inline-start" /> : null}
+          <span>
+            {pending
+              ? "Procesando..."
+              : modo === "hard"
+                ? "Eliminar permanentemente"
+                : "Dar de baja"}
+          </span>
+        </ActionButton>
+      </AlertDialog.Footer>
+    </AlertDialog.Root>
+  );
+}
+
+export function ModalEliminarEmpleado() {
+  const {
+    state: { empleadoEliminar },
+    actions: { cerrarEliminar },
+  } = useEmpleados();
+
+  if (!empleadoEliminar) return null;
+
+  return (
+    <DialogoEliminarEmpleado
+      key={empleadoEliminar.id}
+      empleado={empleadoEliminar}
+      onClose={cerrarEliminar}
+    />
   );
 }

@@ -2,11 +2,15 @@ import { makeOrdenesQuery, type OrdenFinalizadaEvent } from "@/modules/workorder
 import { SystemClock } from "@/shared/application/clock";
 import { UuidGenerator } from "@/shared/application/id-generator";
 import { getEventBus } from "@/shared/infrastructure/events/in-memory-event-bus";
+import { makeFileStorage } from "@/shared/infrastructure/storage/file-storage-factory";
 import { aMovimientoCajaDto } from "./application/charge-mapper";
 import { CrearCobroAlFinalizarOrden } from "./application/create-charge-on-order-finished";
+import { ObtenerCobroPorOrden } from "./application/get-charge-by-order";
 import { ListarMovimientosCaja } from "./application/list-cashflow";
 import { RegistrarPago } from "./application/record-payment";
+import { EliminarFacturaFoto } from "./application/remove-invoice-photo";
 import { ActualizarNumeroFactura } from "./application/update-invoice";
+import { SubirFacturaFoto } from "./application/upload-invoice-photo";
 import type { MovimientoCajaDto } from "./contracts";
 import type { CobroRepository } from "./domain/charge-repository";
 import { PrismaCobroRepository } from "./infrastructure/prisma-charge-repository";
@@ -15,6 +19,7 @@ import { PrismaCobroRepository } from "./infrastructure/prisma-charge-repository
 export interface CobrosQuery {
   totalPendiente(): Promise<number>;
   obtenerPorOrden(ordenId: string): Promise<MovimientoCajaDto | null>;
+  listarMovimientos(): Promise<MovimientoCajaDto[]>;
 }
 
 function registrarSuscripciones(repo: CobroRepository): void {
@@ -26,6 +31,11 @@ function registrarSuscripciones(repo: CobroRepository): void {
   );
 }
 
+/** Registra explícitamente los suscriptores del slice billing en el EventBus. */
+export function registerBillingSubscribers(): void {
+  registrarSuscripciones(new PrismaCobroRepository());
+}
+
 /** Fábrica principal de casos de uso del slice billing. */
 export function makeBilling() {
   const repo = new PrismaCobroRepository();
@@ -34,8 +44,11 @@ export function makeBilling() {
 
   return {
     listarMovimientosCaja: new ListarMovimientosCaja(repo),
+    obtenerCobroPorOrden: new ObtenerCobroPorOrden(repo),
     registrarPago: new RegistrarPago(repo, clock),
     actualizarNumeroFactura: new ActualizarNumeroFactura(repo),
+    subirFacturaFoto: new SubirFacturaFoto(repo, makeFileStorage()),
+    eliminarFacturaFoto: new EliminarFacturaFoto(repo, makeFileStorage()),
   };
 }
 
@@ -54,6 +67,9 @@ export function makeCobrosQuery(): CobrosQuery {
     async obtenerPorOrden(ordenId: string) {
       const cobro = await repo.buscarPorOrdenId(ordenId);
       return cobro ? aMovimientoCajaDto(cobro.toDto()) : null;
+    },
+    async listarMovimientos() {
+      return (await repo.listarTodos()).map((c) => aMovimientoCajaDto(c.toDto()));
     },
   };
 }

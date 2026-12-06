@@ -24,7 +24,9 @@ import {
   type CrearOrdenInput,
 } from "../../contracts";
 import { useCrearOrden, useServiciosActivos, useTecnicosActivos } from "../hooks/use-ordenes";
+import { usePrecargaRefuerzo } from "../hooks/use-precarga-refuerzo";
 import { etiquetaEstadoOrden } from "./badge-estado-orden";
+import { BannerRefuerzoCita } from "./banner-refuerzo-cita";
 import { ResumenCitaCard } from "./resumen-cita-card";
 import { CampoCita, SeccionClienteSedeCita } from "./seccion-cliente-sede-cita";
 import { SeccionPagoCita } from "./seccion-pago-cita";
@@ -44,17 +46,11 @@ const resumenFecha = (raw: string) => {
 };
 
 function servicioHintTexto(s: ServicioDto | null): string | null {
-  if (!s) return null;
-  const partes = [
-    s.requiereCertificado ? "Requiere certificado sanitario" : null,
-    s.frecuenciaRefuerzoDias ? `refuerzo sugerido cada ${s.frecuenciaRefuerzoDias} días` : null,
-  ].filter(Boolean);
-  if (partes.length === 0) return null;
-  const texto = partes.join(" · ");
-  return `${texto.charAt(0).toUpperCase()}${texto.slice(1)}.`;
+  if (!s?.frecuenciaRefuerzoDias) return null;
+  return `Refuerzo sugerido cada ${s.frecuenciaRefuerzoDias} días.`;
 }
 
-export function FormularioCita() {
+export function FormularioCita({ refuerzoDeId = null }: { refuerzoDeId?: string | null }) {
   const router = useRouter();
   const crearOrden = useCrearOrden();
   const serviciosQuery = useServiciosActivos();
@@ -70,18 +66,28 @@ export function FormularioCita() {
       clienteId: "", sedeId: "", servicioId: "", tecnicoId: "",
       estadoInicial: "POR_CONFIRMAR", fechaProgramada: "", valorCotizado: null,
       descuentoValor: 0, cuponCodigo: "", metodoPagoAcordado: null,
-      estadoPago: "PENDIENTE", valorPagado: 0, observaciones: "",
+      estadoPago: "PENDIENTE", valorPagado: 0, observaciones: "", ordenOrigenId: null,
     },
+  });
+
+  const precarga = usePrecargaRefuerzo({
+    refuerzoDeId,
+    servicios: serviciosQuery.data,
+    tecnicos: tecnicosQuery.data,
+    setValue,
+    setClienteSeleccionado,
   });
 
   const [
     clienteId, sedeId, servicioId, tecnicoId, estadoInicial, fechaProgramada,
     valorCotizado, descuentoValor, cuponCodigo, metodoPagoAcordado, estadoPago, valorPagado,
+    ordenOrigenId,
   ] = useWatch({
     control,
     name: [
       "clienteId", "sedeId", "servicioId", "tecnicoId", "estadoInicial", "fechaProgramada",
       "valorCotizado", "descuentoValor", "cuponCodigo", "metodoPagoAcordado", "estadoPago", "valorPagado",
+      "ordenOrigenId",
     ],
   });
   const sedeCtrl = useController({ name: "sedeId", control });
@@ -96,6 +102,7 @@ export function FormularioCita() {
   const tecnicoSeleccionado = tecnicos.find((t) => t.id === tecnicoId) ?? null;
 
   function handleClienteChange(cliente: ClienteResumenDto | null) {
+    setValue("ordenOrigenId", null);
     setClienteSeleccionado(cliente);
     setValue("clienteId", cliente?.id ?? "", { shouldValidate: true, shouldTouch: true });
     const primeraSede = cliente?.sedes.filter((s) => s.activa)[0];
@@ -130,13 +137,20 @@ export function FormularioCita() {
   const filasResumen = [
     { label: "Cliente", valor: clienteSeleccionado ? nombreCliente(clienteSeleccionado) : "Por seleccionar" },
     { label: "Sede", valor: sedeSeleccionada ? `${sedeSeleccionada.nombre ?? sedeSeleccionada.direccion} · ${sedeSeleccionada.municipio}` : "Por seleccionar" },
-    { label: "Servicio", valor: servicioSeleccionado ? servicioSeleccionado.nombre : "Por seleccionar", extra: servicioSeleccionado?.requiereCertificado ? "Incluye certificado" : undefined },
+    { label: "Servicio", valor: servicioSeleccionado ? servicioSeleccionado.nombre : "Por seleccionar" },
     { label: "Fecha y hora", valor: resumenFecha(fechaProgramada), tabular: true },
     { label: "Técnico", valor: tecnicoSeleccionado ? nombreTecnico(tecnicoSeleccionado) : "Sin asignar" },
   ];
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
+      <BannerRefuerzoCita
+        activo={precarga.activo}
+        cargando={precarga.cargando}
+        error={precarga.error}
+        ordenOrigen={precarga.ordenOrigen}
+        vinculada={Boolean(ordenOrigenId)}
+      />
       <div className="min-w-0 space-y-6">
         <SeccionClienteSedeCita
           clienteId={clienteId}

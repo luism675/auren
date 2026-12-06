@@ -18,6 +18,7 @@ const INCLUDE_RELACIONES = {
   sede: { select: { publicId: true } },
   servicio: { select: { publicId: true } },
   tecnico: { select: { publicId: true } },
+  ordenOrigen: { select: { publicId: true } },
 } as const;
 
 interface FilaOrdenPrisma {
@@ -25,6 +26,8 @@ interface FilaOrdenPrisma {
   numero: number;
   estado: string;
   fechaProgramada: Date | null;
+  inicioReal: Date | null;
+  finReal: Date | null;
   valorCotizado: { toNumber(): number } | null;
   descuentoValor: { toNumber(): number };
   cuponCodigo: string | null;
@@ -39,6 +42,7 @@ interface FilaOrdenPrisma {
   sede: { publicId: string };
   servicio: { publicId: string };
   tecnico: { publicId: string } | null;
+  ordenOrigen: { publicId: string } | null;
 }
 
 function aEntidad(fila: FilaOrdenPrisma): OrdenServicio {
@@ -51,6 +55,8 @@ function aEntidad(fila: FilaOrdenPrisma): OrdenServicio {
     tecnicoId: fila.tecnico?.publicId ?? null,
     estado: fila.estado as EstadoOrdenDominio,
     fechaProgramada: fila.fechaProgramada ? fila.fechaProgramada.toISOString() : null,
+    inicioReal: fila.inicioReal ? fila.inicioReal.toISOString() : null,
+    finReal: fila.finReal ? fila.finReal.toISOString() : null,
     valorCotizado: fila.valorCotizado ? fila.valorCotizado.toNumber() : null,
     descuentoValor: fila.descuentoValor.toNumber(),
     cuponCodigo: fila.cuponCodigo,
@@ -60,6 +66,7 @@ function aEntidad(fila: FilaOrdenPrisma): OrdenServicio {
     observaciones: fila.observaciones,
     observacionFinal: fila.observacionFinal,
     proximaVisita: fila.proximaVisita ? fila.proximaVisita.toISOString() : null,
+    ordenOrigenId: fila.ordenOrigen?.publicId ?? null,
     createdAt: fila.createdAt.toISOString(),
   };
   return OrdenServicio.restaurar(record);
@@ -69,7 +76,7 @@ function aEntidad(fila: FilaOrdenPrisma): OrdenServicio {
 export class PrismaOrdenRepository implements OrdenRepository {
   async guardar(orden: OrdenServicio): Promise<void> {
     const r = orden.toRecord();
-    const [cliente, sede, servicio, tecnico] = await Promise.all([
+    const [cliente, sede, servicio, tecnico, ordenOrigen] = await Promise.all([
       esUuidValido(r.clienteId)
         ? prisma.cliente.findUnique({ where: { publicId: r.clienteId }, select: { id: true } })
         : Promise.resolve(null),
@@ -82,6 +89,12 @@ export class PrismaOrdenRepository implements OrdenRepository {
       r.tecnicoId && esUuidValido(r.tecnicoId)
         ? prisma.usuario.findUnique({ where: { publicId: r.tecnicoId }, select: { id: true } })
         : Promise.resolve(null),
+      r.ordenOrigenId && esUuidValido(r.ordenOrigenId)
+        ? prisma.ordenServicio.findUnique({
+            where: { publicId: r.ordenOrigenId },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
     ]);
 
     if (!cliente || !sede || !servicio) {
@@ -93,8 +106,11 @@ export class PrismaOrdenRepository implements OrdenRepository {
       sedeId: sede.id,
       servicioId: servicio.id,
       tecnicoId: tecnico?.id ?? null,
+      ordenOrigenId: ordenOrigen?.id ?? null,
       estado: r.estado,
       fechaProgramada: r.fechaProgramada ? new Date(r.fechaProgramada) : null,
+      inicioReal: r.inicioReal ? new Date(r.inicioReal) : null,
+      finReal: r.finReal ? new Date(r.finReal) : null,
       valorCotizado: r.valorCotizado,
       descuentoValor: r.descuentoValor,
       cuponCodigo: r.cuponCodigo,

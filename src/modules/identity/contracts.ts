@@ -30,12 +30,21 @@ export interface UsuarioDto extends TecnicoResumenDto {
 }
 
 export const crearUsuarioSchema = z.object({
-  nombre: z.string().trim().min(2, "Ingresa el nombre (mínimo 2 caracteres)"),
-  apellido: z.string().trim().min(2, "Ingresa el apellido (mínimo 2 caracteres)"),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, "Ingresa el nombre (mínimo 2 caracteres)")
+    .max(80, "Máximo 80 caracteres"),
+  apellido: z
+    .string()
+    .trim()
+    .min(2, "Ingresa el apellido (mínimo 2 caracteres)")
+    .max(80, "Máximo 80 caracteres"),
   email: z
     .string()
     .trim()
     .toLowerCase()
+    .max(254, "El correo es demasiado largo (máximo 254 caracteres)")
     .refine(
       (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido",
@@ -43,21 +52,34 @@ export const crearUsuarioSchema = z.object({
   telefono: z
     .string()
     .trim()
+    .max(20, "Máximo 20 caracteres")
     .refine(
       (val) => val === "" || val.replace(/\D/g, "").length >= 7,
       "Ingresa un teléfono válido de al menos 7 dígitos",
     ),
   rol: z.enum(ROLES),
-  password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
+  password: z
+    .string()
+    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .max(128, "Máximo 128 caracteres"),
 });
 
 export const actualizarUsuarioSchema = z.object({
-  nombre: z.string().trim().min(2, "Ingresa el nombre (mínimo 2 caracteres)"),
-  apellido: z.string().trim().min(2, "Ingresa el apellido (mínimo 2 caracteres)"),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, "Ingresa el nombre (mínimo 2 caracteres)")
+    .max(80, "Máximo 80 caracteres"),
+  apellido: z
+    .string()
+    .trim()
+    .min(2, "Ingresa el apellido (mínimo 2 caracteres)")
+    .max(80, "Máximo 80 caracteres"),
   email: z
     .string()
     .trim()
     .toLowerCase()
+    .max(254, "El correo es demasiado largo (máximo 254 caracteres)")
     .refine(
       (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido",
@@ -65,6 +87,7 @@ export const actualizarUsuarioSchema = z.object({
   telefono: z
     .string()
     .trim()
+    .max(20, "Máximo 20 caracteres")
     .refine(
       (val) => val === "" || val.replace(/\D/g, "").length >= 7,
       "Ingresa un teléfono válido de al menos 7 dígitos",
@@ -73,6 +96,7 @@ export const actualizarUsuarioSchema = z.object({
   activo: z.boolean(),
   password: z
     .string()
+    .max(128, "Máximo 128 caracteres")
     .refine(
       (val) => val === "" || val.length >= 8,
       "Si cambias la contraseña, debe tener al menos 8 caracteres",
@@ -85,12 +109,21 @@ export type ActualizarUsuarioInput = z.input<typeof actualizarUsuarioSchema>;
 export type ActualizarUsuarioDto = z.output<typeof actualizarUsuarioSchema>;
 
 export const actualizarMiPerfilSchema = z.object({
-  nombre: z.string().trim().min(2, "Ingresa el nombre (mínimo 2 caracteres)"),
-  apellido: z.string().trim().min(2, "Ingresa el apellido (mínimo 2 caracteres)"),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, "Ingresa el nombre (mínimo 2 caracteres)")
+    .max(80, "Máximo 80 caracteres"),
+  apellido: z
+    .string()
+    .trim()
+    .min(2, "Ingresa el apellido (mínimo 2 caracteres)")
+    .max(80, "Máximo 80 caracteres"),
   email: z
     .string()
     .trim()
     .toLowerCase()
+    .max(254, "El correo es demasiado largo (máximo 254 caracteres)")
     .refine(
       (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido",
@@ -98,6 +131,7 @@ export const actualizarMiPerfilSchema = z.object({
   telefono: z
     .string()
     .trim()
+    .max(20, "Máximo 20 caracteres")
     .refine(
       (val) => val === "" || val.replace(/\D/g, "").length >= 7,
       "Ingresa un teléfono válido de al menos 7 dígitos",
@@ -124,11 +158,16 @@ export const cambiarMiPasswordSchema = z
   .object({
     passwordActual: z
       .string()
-      .min(8, "Ingresa tu contraseña actual (mínimo 8 caracteres)"),
+      .min(8, "Ingresa tu contraseña actual (mínimo 8 caracteres)")
+      .max(128, "Máximo 128 caracteres"),
     passwordNueva: z
       .string()
-      .min(8, "La nueva contraseña debe tener al menos 8 caracteres"),
-    confirmarPassword: z.string().min(8, "Confirma tu nueva contraseña"),
+      .min(8, "La nueva contraseña debe tener al menos 8 caracteres")
+      .max(128, "Máximo 128 caracteres"),
+    confirmarPassword: z
+      .string()
+      .min(8, "Confirma tu nueva contraseña")
+      .max(128, "Máximo 128 caracteres"),
   })
   .superRefine((data, ctx) => {
     if (data.passwordNueva !== data.confirmarPassword) {
@@ -154,21 +193,34 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
+    .max(254, "El correo es demasiado largo (máximo 254 caracteres)")
     .refine(
       (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido",
     ),
-  password: z.string().min(8, "Ingresa tu contraseña (mínimo 8 caracteres)"),
+  password: z
+    .string()
+    .min(8, "Ingresa tu contraseña (mínimo 8 caracteres)")
+    .max(128, "Máximo 128 caracteres"),
 });
 
 export const registroSchema = z
   .object({
-    nombre: z.string().trim().min(2, "Ingresa tu nombre (mínimo 2 caracteres)"),
-    apellido: z.string().trim().min(2, "Ingresa tu apellido (mínimo 2 caracteres)"),
+    nombre: z
+      .string()
+      .trim()
+      .min(2, "Ingresa tu nombre (mínimo 2 caracteres)")
+      .max(80, "Máximo 80 caracteres"),
+    apellido: z
+      .string()
+      .trim()
+      .min(2, "Ingresa tu apellido (mínimo 2 caracteres)")
+      .max(80, "Máximo 80 caracteres"),
     email: z
       .string()
       .trim()
       .toLowerCase()
+      .max(254, "El correo es demasiado largo (máximo 254 caracteres)")
       .refine(
         (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
         "Ingresa un correo electrónico válido",
@@ -176,12 +228,19 @@ export const registroSchema = z
     telefono: z
       .string()
       .trim()
+      .max(20, "Máximo 20 caracteres")
       .refine(
         (val) => val === "" || val.replace(/\D/g, "").length >= 7,
         "Ingresa un teléfono válido de al menos 7 dígitos",
       ),
-    password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
-    confirmarPassword: z.string().min(8, "Confirma tu contraseña"),
+    password: z
+      .string()
+      .min(8, "La contraseña debe tener al menos 8 caracteres")
+      .max(128, "Máximo 128 caracteres"),
+    confirmarPassword: z
+      .string()
+      .min(8, "Confirma tu contraseña")
+      .max(128, "Máximo 128 caracteres"),
   })
   .superRefine((data, ctx) => {
     if (data.password !== data.confirmarPassword) {
@@ -197,6 +256,12 @@ export type LoginInput = z.input<typeof loginSchema>;
 export type LoginDto = z.output<typeof loginSchema>;
 export type RegistroInput = z.input<typeof registroSchema>;
 export type RegistroDto = z.output<typeof registroSchema>;
+
+export const actividadSesionSchema = z.object({
+  ruta: z.string().trim().max(200).optional(),
+});
+
+export type ActividadSesionDto = z.output<typeof actividadSesionSchema>;
 
 export interface AuthSessionResponse {
   usuario: UsuarioDto;

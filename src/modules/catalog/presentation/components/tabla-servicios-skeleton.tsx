@@ -3,7 +3,7 @@
 import { Card } from "@/shared/presentation/ui/card";
 import { Skeleton } from "@/shared/presentation/ui/skeleton";
 
-const COLUMNAS = ["Servicio", "Tarifa por m²", "Refuerzo", "Certificado", "Estado"] as const;
+const COLUMNAS = ["Servicio", "Tarifa por m²", "Refuerzo", "Estado"] as const;
 
 export function TablaServiciosSkeleton() {
   return (
@@ -42,9 +42,6 @@ export function TablaServiciosSkeleton() {
                   <td className="px-4 py-4 align-middle">
                     <Skeleton className="h-4 w-24" />
                   </td>
-                  <td className="px-4 py-4 align-middle">
-                    <Skeleton shape="pill" className="h-5 w-20" />
-                  </td>
                   <td className="py-4 pr-5 pl-4 align-middle">
                     <Skeleton shape="pill" className="h-5 w-18" />
                   </td>
@@ -55,9 +52,9 @@ export function TablaServiciosSkeleton() {
         </div>
       </Card>
 
-      <div className="grid gap-3 md:hidden" aria-hidden="true">
+      <Card className="divide-y divide-border overflow-hidden md:hidden" aria-hidden="true">
         {[0, 1, 2].map((index) => (
-          <Card key={index} className="flex flex-col gap-3 p-4">
+          <div key={index} className="flex flex-col gap-3 px-4 py-4">
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Skeleton className="h-5 w-44" />
@@ -65,18 +62,13 @@ export function TablaServiciosSkeleton() {
               </div>
               <Skeleton shape="pill" className="h-5 w-16 shrink-0" />
             </div>
-            <div className="flex flex-col gap-2 pt-1">
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="h-3.5 w-4/5" />
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton shape="pill" className="h-5 w-20" />
             </div>
-            <div className="flex justify-end gap-2 border-t border-border pt-3">
-              <Skeleton className="h-9 w-16 rounded-xl" />
-              <Skeleton className="h-9 w-18 rounded-xl" />
-              <Skeleton className="h-9 w-24 rounded-xl" />
-            </div>
-          </Card>
+          </div>
         ))}
-      </div>
+      </Card>
     </>
   );
 }

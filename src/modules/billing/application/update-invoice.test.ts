@@ -36,6 +36,7 @@ describe("ActualizarNumeroFactura", () => {
         metodo: null,
         referencia: null,
         numeroFactura: null,
+        facturaRuta: null,
         pagadoEn: null,
       }),
     );

@@ -48,7 +48,9 @@ export async function hidratarOrden(
     valorPagado: record.valorPagado,
     saldoPendiente,
     observaciones: record.observaciones,
+    observacionFinal: record.observacionFinal,
     proximaVisita: record.proximaVisita,
+    ordenOrigenId: record.ordenOrigenId ?? null,
     createdAt: record.createdAt,
     cliente: {
       id: record.clienteId,
@@ -65,7 +67,6 @@ export async function hidratarOrden(
     servicio: {
       id: record.servicioId,
       nombre: servicio?.nombre ?? "Servicio",
-      requiereCertificado: servicio?.requiereCertificado ?? true,
     },
     tecnico: record.tecnicoId
       ? { id: record.tecnicoId, nombre: tecnicoNombre ?? "Técnico" }

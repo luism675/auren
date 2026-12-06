@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { solicitarServicioPortalSchema } from "../contracts";
 import type { PortalSnapshot } from "../domain/portal";
-import type { PortalServiciosQuery } from "../domain/portal-ports";
+import type {
+  PortalOrdenCommand,
+  PortalServiciosQuery,
+} from "../domain/portal-ports";
 import { InMemoryPortalRepository } from "../infrastructure/in-memory-portal-repository";
 import { CrearSolicitudPortal } from "./create-portal-request";
 
 const samplePortal: PortalSnapshot = {
   token: "token-valido",
+  clienteId: "cli-1",
   nombreCompleto: "Camila Salazar",
   codigoReferido: "CAMILA02",
   aceptaContacto: true,
@@ -34,6 +38,17 @@ const serviciosQuery: PortalServiciosQuery = {
   },
 };
 
+function makeFakeOrdenCommand(ordenNumero = 1020) {
+  const llamadas: Parameters<PortalOrdenCommand["crearOrden"]>[0][] = [];
+  const command: PortalOrdenCommand = {
+    async crearOrden(input) {
+      llamadas.push(input);
+      return { ordenId: "ord-nueva", ordenNumero };
+    },
+  };
+  return { command, llamadas };
+}
+
 const dtoValido = solicitarServicioPortalSchema.parse({
   sedeId: "sede-1",
   servicioId: "srv-1",
@@ -42,24 +57,39 @@ const dtoValido = solicitarServicioPortalSchema.parse({
 });
 
 describe("CrearSolicitudPortal", () => {
-  it("registra la solicitud y actualiza la próxima visita del portal", async () => {
-    const repo = new InMemoryPortalRepository([samplePortal], 1020);
-    const uc = new CrearSolicitudPortal(repo, serviciosQuery);
+  it("crea la orden desde el portal y retorna el número asignado", async () => {
+    const repo = new InMemoryPortalRepository([samplePortal]);
+    const { command, llamadas } = makeFakeOrdenCommand(1020);
+    const uc = new CrearSolicitudPortal(repo, serviciosQuery, command);
 
     const resultado = await uc.ejecutar("token-valido", dtoValido);
 
     expect(resultado.ordenNumero).toBe(1020);
-    const guardado = await repo.buscarPorToken("token-valido");
-    expect(guardado?.proximaVisita).toMatchObject({
-      ordenNumero: 1020,
-      servicioNombre: "Fumigación general",
-      estadoLabel: "Solicitud recibida",
-    });
+    expect(llamadas).toEqual([
+      {
+        clienteId: "cli-1",
+        sedeId: "sede-1",
+        servicioId: "srv-1",
+        fechaPreferida: "2026-12-01",
+        notas: "En la mañana",
+      },
+    ]);
+  });
+
+  it("envía fechaPreferida en null cuando viene vacía", async () => {
+    const repo = new InMemoryPortalRepository([samplePortal]);
+    const { command, llamadas } = makeFakeOrdenCommand(1021);
+    const uc = new CrearSolicitudPortal(repo, serviciosQuery, command);
+
+    await uc.ejecutar("token-valido", { ...dtoValido, fechaPreferida: "   " });
+
+    expect(llamadas[0]?.fechaPreferida).toBeNull();
   });
 
   it("rechaza con UNAUTHORIZED si el token no existe", async () => {
     const repo = new InMemoryPortalRepository([samplePortal]);
-    const uc = new CrearSolicitudPortal(repo, serviciosQuery);
+    const { command } = makeFakeOrdenCommand();
+    const uc = new CrearSolicitudPortal(repo, serviciosQuery, command);
 
     await expect(
       uc.ejecutar("token-invalido", dtoValido),
@@ -68,7 +98,8 @@ describe("CrearSolicitudPortal", () => {
 
   it("rechaza con NOT_FOUND si la sede no pertenece al cliente", async () => {
     const repo = new InMemoryPortalRepository([samplePortal]);
-    const uc = new CrearSolicitudPortal(repo, serviciosQuery);
+    const { command } = makeFakeOrdenCommand();
+    const uc = new CrearSolicitudPortal(repo, serviciosQuery, command);
 
     await expect(
       uc.ejecutar("token-valido", { ...dtoValido, sedeId: "sede-ajena" }),
@@ -77,7 +108,8 @@ describe("CrearSolicitudPortal", () => {
 
   it("rechaza con NOT_FOUND si el servicio no existe", async () => {
     const repo = new InMemoryPortalRepository([samplePortal]);
-    const uc = new CrearSolicitudPortal(repo, serviciosQuery);
+    const { command } = makeFakeOrdenCommand();
+    const uc = new CrearSolicitudPortal(repo, serviciosQuery, command);
 
     await expect(
       uc.ejecutar("token-valido", {

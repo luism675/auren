@@ -5,6 +5,7 @@ import type {
   FiltrosCaja,
   MovimientoCajaDto,
   RegistrarPagoInput,
+  SubirFacturaInput,
 } from "../contracts";
 
 export function fetchCobros(filtros: FiltrosCaja = {}): Promise<CajaListResponse> {
@@ -39,4 +40,24 @@ export function patchActualizarFactura(
     method: "PATCH",
     body: input,
   });
+}
+
+export function postSubirFacturaFoto(
+  id: string,
+  input: SubirFacturaInput,
+): Promise<MovimientoCajaDto> {
+  return apiFetch<MovimientoCajaDto>(`/api/cobros/${id}/factura-foto`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function deleteFacturaFoto(
+  id: string,
+  comprobanteId: string,
+): Promise<MovimientoCajaDto> {
+  return apiFetch<MovimientoCajaDto>(
+    `/api/cobros/${id}/factura-foto?comprobanteId=${encodeURIComponent(comprobanteId)}`,
+    { method: "DELETE" },
+  );
 }

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Clock } from "@/shared/application/clock";
 import type { IdGenerator } from "@/shared/application/id-generator";
 import type { TokenHasher } from "@/shared/application/token-hasher";
-import { ForbiddenError, UnauthorizedError } from "@/shared/domain/errors";
+import { ForbiddenError, TooManyRequestsError, UnauthorizedError } from "@/shared/domain/errors";
 import { Usuario } from "../domain/user";
+import { InMemoryLoginRateLimiter } from "../infrastructure/in-memory-login-rate-limiter";
 import { InMemoryPasswordHasher } from "../infrastructure/in-memory-password-hasher";
 import { InMemorySesionRepository } from "../infrastructure/in-memory-session-repository";
 import { InMemoryTokenGenerator } from "../infrastructure/in-memory-token-generator";
@@ -159,5 +160,115 @@ describe("IniciarSesion", () => {
     await expect(
       uc.ejecutar({ email: "laura@auren.co", password: "DemoAuren123" }),
     ).rejects.toThrow(new UnauthorizedError("Correo o contraseña incorrectos"));
+  });
+
+  it("bloquea tras 5 intentos fallidos para la misma clave email::ip y limpia al acertar", async () => {
+    const usuarios = new InMemoryUsuarioRepository();
+    const sesiones = new InMemorySesionRepository();
+    const hasher = new InMemoryPasswordHasher();
+    let ahoraMs = fixedNow.getTime();
+    const mutableClock: Clock = { ahora: () => new Date(ahoraMs) };
+    const rateLimiter = new InMemoryLoginRateLimiter(new Map());
+
+    await usuarios.guardar(
+      Usuario.crear({
+        id: "u-1",
+        nombre: "Carolina",
+        apellido: "Mejía",
+        email: "carolina@auren.co",
+        telefono: null,
+        rol: "ADMIN",
+        passwordHash: await hasher.hashear("DemoAuren123"),
+        createdAt: fixedNow,
+      }),
+    );
+
+    const uc = new IniciarSesion(
+      usuarios,
+      sesiones,
+      hasher,
+      makeIds(),
+      new InMemoryTokenGenerator(),
+      tokenHasher,
+      mutableClock,
+      rateLimiter,
+    );
+
+    for (let i = 0; i < 4; i++) {
+      await expect(
+        uc.ejecutar({ email: "carolina@auren.co", password: "incorrecta" }, "10.0.0.1"),
+      ).rejects.toThrow(UnauthorizedError);
+    }
+
+    // Al acertar antes del 5to fallo, se limpia el contador de fallos
+    const sesionOk = await uc.ejecutar(
+      { email: "carolina@auren.co", password: "DemoAuren123" },
+      "10.0.0.1",
+    );
+    expect(sesionOk.usuario.id).toBe("u-1");
+
+    // Ahora necesita 5 nuevos fallos para quedar bloqueado
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        uc.ejecutar({ email: "carolina@auren.co", password: "incorrecta" }, "10.0.0.1"),
+      ).rejects.toThrow(UnauthorizedError);
+    }
+
+    await expect(
+      uc.ejecutar({ email: "carolina@auren.co", password: "DemoAuren123" }, "10.0.0.1"),
+    ).rejects.toThrow(TooManyRequestsError);
+
+    // Otra IP no está bloqueada
+    const desdeOtraIp = await uc.ejecutar(
+      { email: "carolina@auren.co", password: "DemoAuren123" },
+      "10.0.0.2",
+    );
+    expect(desdeOtraIp.usuario.id).toBe("u-1");
+
+    // Pasados 15 minutos la ventana se libera
+    ahoraMs += 15 * 60 * 1000;
+    const trasVentana = await uc.ejecutar(
+      { email: "carolina@auren.co", password: "DemoAuren123" },
+      "10.0.0.1",
+    );
+    expect(trasVentana.usuario.id).toBe("u-1");
+  });
+
+  it("registra ip y dispositivo desde MetadataSesion y deja cerradaEn en null", async () => {
+    const usuarios = new InMemoryUsuarioRepository();
+    const sesiones = new InMemorySesionRepository();
+    const hasher = new InMemoryPasswordHasher();
+    await usuarios.guardar(
+      Usuario.crear({
+        id: "u-1",
+        nombre: "Carolina",
+        apellido: "Mejía",
+        email: "carolina@auren.co",
+        telefono: null,
+        rol: "ADMIN",
+        passwordHash: await hasher.hashear("DemoAuren123"),
+        createdAt: fixedNow,
+      }),
+    );
+
+    const uc = new IniciarSesion(
+      usuarios,
+      sesiones,
+      hasher,
+      makeIds(),
+      new InMemoryTokenGenerator(),
+      tokenHasher,
+      clock,
+    );
+
+    await uc.ejecutar(
+      { email: "carolina@auren.co", password: "DemoAuren123" },
+      { ip: "190.24.10.5", dispositivo: "Chrome en Linux" },
+    );
+
+    const sesionGuardada = await sesiones.buscarPorTokenHash("sha:token-test-1");
+    expect(sesionGuardada?.ip).toBe("190.24.10.5");
+    expect(sesionGuardada?.dispositivo).toBe("Chrome en Linux");
+    expect(sesionGuardada?.cerradaEn).toBeNull();
   });
 });

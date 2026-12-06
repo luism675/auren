@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { makeAuditoriaRecorder } from "@/modules/audit";
 import { UnauthorizedError } from "@/shared/domain/errors";
 import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
 import { makeIdentity } from "./composition";
 import {
+  actividadSesionSchema,
   actualizarMiPerfilSchema,
   actualizarUsuarioSchema,
   cambiarMiPasswordSchema,
@@ -11,24 +11,15 @@ import {
   loginSchema,
   registroSchema,
   ROLES,
-  type UsuarioDto,
 } from "./contracts";
-
-function snapshotUsuario(u: UsuarioDto) {
-  return {
-    nombre: u.nombre,
-    apellido: u.apellido,
-    email: u.email,
-    telefono: u.telefono,
-    rol: u.rol,
-    activo: u.activo,
-  };
-}
-
-function nombreUsuario(u: UsuarioDto): string {
-  return `${u.nombre} ${u.apellido}`.trim();
-}
 import { requireRole } from "./index";
+import {
+  auditarEventoSesion,
+  auditarMiCuenta,
+  auditarUsuarioActualizado,
+  auditarUsuarioCreado,
+  auditarUsuarioEliminado,
+} from "./server-audit";
 import {
   crearClearCookieSesion,
   crearSetCookieSesion,
@@ -44,6 +35,46 @@ const filtrosUsuariosQuerySchema = z.object({
 const idParamSchema = z.object({
   id: z.string().trim().min(1, "Identificador de usuario requerido"),
 });
+
+const NAVEGADORES: ReadonlyArray<[RegExp, string]> = [
+  [/Edg(?:e)?\//, "Edge"],
+  [/OPR\/|Opera/, "Opera"],
+  [/SamsungBrowser\//, "Samsung Internet"],
+  [/Firefox\/|FxiOS\//, "Firefox"],
+  [/Chrome\/|CriOS\//, "Chrome"],
+  [/Safari\//, "Safari"],
+  [/curl\//, "curl"],
+  [/PostmanRuntime\//, "Postman"],
+];
+
+const SISTEMAS: ReadonlyArray<[RegExp, string]> = [
+  [/iPhone/, "iPhone"],
+  [/iPad/, "iPad"],
+  [/Android/, "Android"],
+  [/Windows/, "Windows"],
+  [/Mac OS X|Macintosh/, "macOS"],
+  [/Linux/, "Linux"],
+];
+
+function resumirDispositivo(userAgent: string | null): string | null {
+  if (!userAgent) return null;
+  const limpio = userAgent.trim();
+  if (!limpio) return null;
+
+  const navegador = NAVEGADORES.find(([re]) => re.test(limpio))?.[1];
+  const sistema = SISTEMAS.find(([re]) => re.test(limpio))?.[1];
+
+  if (navegador && sistema) return `${navegador} en ${sistema}`.slice(0, 200);
+  if (navegador) return navegador.slice(0, 200);
+  return limpio.slice(0, 200);
+}
+
+function extraerMetadataSesion(req: Request) {
+  return {
+    ip: extractClientIp(req),
+    dispositivo: resumirDispositivo(req.headers.get("user-agent")),
+  };
+}
 
 export const usuarios = {
   GET: handle(async (req) => {
@@ -74,20 +105,7 @@ export const usuarios = {
     const actor = await requireRole(req, ["ADMIN"]);
     const dto = crearUsuarioSchema.parse(await readJson(req));
     const creado = await makeIdentity().crearUsuario.ejecutar(dto, actor);
-    const nombre = nombreUsuario(creado);
-    await makeAuditoriaRecorder().registrar({
-      usuarioId: actor.id,
-      usuarioRol: actor.rol,
-      accion: "CREAR",
-      modulo: "usuarios",
-      entidadTipo: "Usuario",
-      entidadId: creado.id,
-      entidadEtiqueta: nombre,
-      resumen: `Creó el usuario ${nombre} (${creado.rol})`,
-      antes: null,
-      despues: snapshotUsuario(creado),
-      ip: extractClientIp(req),
-    });
+    await auditarUsuarioCreado(actor, creado, extractClientIp(req));
     return json(creado, 201);
   }),
 };
@@ -106,23 +124,7 @@ export const usuarioPorId = {
     const app = makeIdentity();
     const antes = await app.obtenerUsuario.ejecutar(id, actor).catch(() => null);
     const actualizado = await app.actualizarUsuario.ejecutar(id, dto, actor);
-    const nombre = nombreUsuario(actualizado);
-    const cambioEstado = antes !== null && antes.activo !== actualizado.activo;
-    await makeAuditoriaRecorder().registrar({
-      usuarioId: actor.id,
-      usuarioRol: actor.rol,
-      accion: cambioEstado ? "ESTADO" : "ACTUALIZAR",
-      modulo: "usuarios",
-      entidadTipo: "Usuario",
-      entidadId: actualizado.id,
-      entidadEtiqueta: nombre,
-      resumen: cambioEstado
-        ? `${actualizado.activo ? "Activó" : "Desactivó"} al usuario ${nombre}`
-        : `Actualizó al usuario ${nombre}`,
-      antes: antes ? snapshotUsuario(antes) : null,
-      despues: snapshotUsuario(actualizado),
-      ip: extractClientIp(req),
-    });
+    await auditarUsuarioActualizado(actor, antes, actualizado, extractClientIp(req));
     return json(actualizado);
   }),
 
@@ -133,22 +135,7 @@ export const usuarioPorId = {
     const app = makeIdentity();
     const antes = await app.obtenerUsuario.ejecutar(id, actor).catch(() => null);
     await app.eliminarUsuario.ejecutar(id, { permanente }, actor);
-    const etiqueta = antes ? nombreUsuario(antes) : id;
-    await makeAuditoriaRecorder().registrar({
-      usuarioId: actor.id,
-      usuarioRol: actor.rol,
-      accion: "ELIMINAR",
-      modulo: "usuarios",
-      entidadTipo: "Usuario",
-      entidadId: id,
-      entidadEtiqueta: etiqueta,
-      resumen: permanente
-        ? `Eliminó permanentemente al usuario ${etiqueta}`
-        : `Desactivó al usuario ${etiqueta}`,
-      antes: antes ? snapshotUsuario(antes) : null,
-      despues: { activo: false },
-      ip: extractClientIp(req),
-    });
+    await auditarUsuarioEliminado(actor, id, antes, permanente, extractClientIp(req));
     return json({ ok: true });
   }),
 };
@@ -156,21 +143,9 @@ export const usuarioPorId = {
 export const authLogin = {
   POST: handle(async (req) => {
     const dto = loginSchema.parse(await readJson(req));
-    const sesion = await makeIdentity().iniciarSesion.ejecutar(dto);
-    await makeAuditoriaRecorder().registrar({
-      usuarioId: sesion.usuario.id,
-      usuarioNombre: nombreUsuario(sesion.usuario),
-      usuarioRol: sesion.usuario.rol,
-      accion: "LOGIN",
-      modulo: "sesiones",
-      entidadTipo: "Sesion",
-      entidadId: sesion.usuario.id,
-      entidadEtiqueta: sesion.usuario.email,
-      resumen: `Inició sesión (${sesion.usuario.rol})`,
-      antes: null,
-      despues: { rol: sesion.usuario.rol, activa: true },
-      ip: extractClientIp(req),
-    });
+    const meta = extraerMetadataSesion(req);
+    const sesion = await makeIdentity().iniciarSesion.ejecutar(dto, meta);
+    await auditarEventoSesion("LOGIN", sesion.usuario, meta.ip);
     const res = json({ usuario: sesion.usuario, mensaje: "Sesión iniciada" });
     res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
     return res;
@@ -180,21 +155,9 @@ export const authLogin = {
 export const authReactivate = {
   POST: handle(async (req) => {
     const dto = loginSchema.parse(await readJson(req));
-    const sesion = await makeIdentity().reactivarCuenta.ejecutar(dto);
-    await makeAuditoriaRecorder().registrar({
-      usuarioId: sesion.usuario.id,
-      usuarioNombre: nombreUsuario(sesion.usuario),
-      usuarioRol: sesion.usuario.rol,
-      accion: "LOGIN",
-      modulo: "sesiones",
-      entidadTipo: "Sesion",
-      entidadId: sesion.usuario.id,
-      entidadEtiqueta: sesion.usuario.email,
-      resumen: `Reactivó cuenta e inició sesión (${sesion.usuario.rol})`,
-      antes: { activo: false },
-      despues: { activo: true, activa: true },
-      ip: extractClientIp(req),
-    });
+    const meta = extraerMetadataSesion(req);
+    const sesion = await makeIdentity().reactivarCuenta.ejecutar(dto, meta);
+    await auditarEventoSesion("REACTIVAR", sesion.usuario, meta.ip);
     const res = json({ usuario: sesion.usuario, mensaje: "Cuenta reactivada" });
     res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
     return res;
@@ -204,21 +167,9 @@ export const authReactivate = {
 export const authRegister = {
   POST: handle(async (req) => {
     const dto = registroSchema.parse(await readJson(req));
-    const sesion = await makeIdentity().registrarUsuario.ejecutar(dto);
-    await makeAuditoriaRecorder().registrar({
-      usuarioId: sesion.usuario.id,
-      usuarioNombre: nombreUsuario(sesion.usuario),
-      usuarioRol: sesion.usuario.rol,
-      accion: "CREAR",
-      modulo: "usuarios",
-      entidadTipo: "Usuario",
-      entidadId: sesion.usuario.id,
-      entidadEtiqueta: nombreUsuario(sesion.usuario),
-      resumen: `Registró cuenta (${sesion.usuario.email})`,
-      antes: null,
-      despues: snapshotUsuario(sesion.usuario),
-      ip: extractClientIp(req),
-    });
+    const meta = extraerMetadataSesion(req);
+    const sesion = await makeIdentity().registrarUsuario.ejecutar(dto, meta);
+    await auditarEventoSesion("REGISTRO", sesion.usuario, meta.ip);
     const res = json({ usuario: sesion.usuario, mensaje: "Cuenta creada" }, 201);
     res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
     return res;
@@ -233,25 +184,33 @@ export const authLogout = {
       const actual = await app.obtenerUsuarioActual.ejecutar(token).catch(() => null);
       await app.cerrarSesion.ejecutar(token);
       if (actual) {
-        await makeAuditoriaRecorder().registrar({
-          usuarioId: actual.usuario.id,
-          usuarioNombre: nombreUsuario(actual.usuario),
-          usuarioRol: actual.usuario.rol,
-          accion: "LOGOUT",
-          modulo: "sesiones",
-          entidadTipo: "Sesion",
-          entidadId: actual.usuario.id,
-          entidadEtiqueta: actual.usuario.email,
-          resumen: "Cerró sesión",
-          antes: { activa: true },
-          despues: { activa: false },
-          ip: extractClientIp(req),
-        });
+        await auditarEventoSesion("LOGOUT", actual.usuario, extractClientIp(req));
       }
     }
     const res = json({ ok: true });
     res.headers.set("Set-Cookie", crearClearCookieSesion());
     return res;
+  }),
+};
+
+export const authRefresh = {
+  POST: handle(async (req) => {
+    const token = leerTokenSesion(req);
+    const sesion = await makeIdentity().refrescarSesion.ejecutar(
+      token,
+      extraerMetadataSesion(req),
+    );
+    const res = json({ usuario: sesion.usuario, mensaje: "Sesión renovada" });
+    res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
+    return res;
+  }),
+};
+
+export const authActivity = {
+  POST: handle(async (req) => {
+    const dto = actividadSesionSchema.parse(await readJson(req));
+    const token = leerTokenSesion(req);
+    return json(await makeIdentity().registrarActividadSesion.ejecutar(token, dto.ruta));
   }),
 };
 
@@ -268,22 +227,32 @@ export const authMe = {
   PATCH: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
     const body = await readJson(req);
+    const app = makeIdentity();
+    const token = leerTokenSesion(req);
+    const antes = (await app.obtenerUsuarioActual.ejecutar(token).catch(() => null))?.usuario ?? null;
+    const ip = extractClientIp(req);
 
     if (typeof body === "object" && body !== null && "passwordActual" in body) {
       const dto = cambiarMiPasswordSchema.parse(body);
-      await makeIdentity().cambiarMiPassword.ejecutar(dto, actor);
+      await app.cambiarMiPassword.ejecutar(dto, actor);
+      await auditarMiCuenta("PASSWORD", actor, ip, { antes });
       return json({ ok: true });
     }
 
     const dto = actualizarMiPerfilSchema.partial().parse(body);
-    const usuario = await makeIdentity().actualizarMiPerfil.ejecutar(dto, actor);
+    const usuario = await app.actualizarMiPerfil.ejecutar(dto, actor);
+    await auditarMiCuenta("PERFIL", actor, ip, { antes, despues: usuario });
     return json({ usuario });
   }),
 
   DELETE: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
     const permanente = new URL(req.url).searchParams.get("permanente") === "true";
-    await makeIdentity().eliminarMiCuenta.ejecutar({ permanente }, actor);
+    const app = makeIdentity();
+    const token = leerTokenSesion(req);
+    const antes = (await app.obtenerUsuarioActual.ejecutar(token).catch(() => null))?.usuario ?? null;
+    await app.eliminarMiCuenta.ejecutar({ permanente }, actor);
+    await auditarMiCuenta("ELIMINAR", actor, extractClientIp(req), { antes, permanente });
     const res = json({ ok: true });
     res.headers.set("Set-Cookie", crearClearCookieSesion());
     return res;

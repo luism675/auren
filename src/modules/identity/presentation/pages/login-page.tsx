@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
@@ -15,16 +14,6 @@ import { Input } from "@/shared/presentation/ui/input";
 import { Label } from "@/shared/presentation/ui/label";
 import { toast } from "@/shared/presentation/ui/toast";
 import { cn } from "@/shared/presentation/ui/utils";
-
-const CUENTAS_DEMO: ReadonlyArray<{
-  rol: string;
-  email: string;
-  password: string;
-}> = [
-  { rol: "Admin", email: "carolina.mejia@auren.co", password: "DemoAuren123" },
-  { rol: "Asesor", email: "laura.arango@auren.co", password: "DemoAuren123" },
-  { rol: "Operario", email: "carlos.ramirez@auren.co", password: "DemoAuren123" },
-];
 
 export function LoginPage() {
   const router = useRouter();
@@ -40,21 +29,12 @@ export function LoginPage() {
     register,
     handleSubmit,
     setError,
-    setValue,
-    clearErrors,
     formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     mode: "onTouched",
     defaultValues: { email: "", password: "" },
   });
-
-  function aplicarCuentaDemo(email: string, password: string) {
-    setFormError(null);
-    clearErrors();
-    setValue("email", email, { shouldValidate: true });
-    setValue("password", password, { shouldValidate: true });
-  }
 
   async function onSubmit(values: LoginInput) {
     setFormError(null);
@@ -85,15 +65,7 @@ export function LoginPage() {
       title="Ingresa a tu cuenta"
       subtitle="Usa tu correo corporativo y contraseña para entrar al panel."
       footer={
-        <p>
-          ¿No tienes cuenta?{" "}
-          <Link
-            href="/registro"
-            className="rounded-sm font-medium text-primary underline-offset-4 transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Crear una cuenta
-          </Link>
-        </p>
+        <p>¿Necesitas acceso? Solicita tu cuenta al administrador de tu empresa.</p>
       }
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
@@ -192,25 +164,6 @@ export function LoginPage() {
           ¿Deshabilitaste tu cuenta temporalmente? Reactivarla con estas credenciales
         </Button>
       </form>
-
-      <div className="mt-5 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
-        <p className="text-xs font-medium text-muted-foreground">Acceso rápido de demostración</p>
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          {CUENTAS_DEMO.map((cuenta) => (
-            <Button
-              key={cuenta.rol}
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loginMutation.isPending}
-              onClick={() => aplicarCuentaDemo(cuenta.email, cuenta.password)}
-              className="w-full"
-            >
-              {cuenta.rol}
-            </Button>
-          ))}
-        </div>
-      </div>
     </AuthShell>
   );
 }

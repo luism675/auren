@@ -66,7 +66,6 @@ describe("CrearOrdenDesdePortalUseCase", () => {
           precioMinM2: 1500,
           precioMaxM2: 2500,
           frecuenciaRefuerzoDias: 90,
-          requiereCertificado: true,
           activo: true,
         };
       },

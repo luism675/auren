@@ -2,41 +2,68 @@ import { makeServiciosQuery } from "@/modules/catalog";
 import { makeClientesQuery } from "@/modules/customers";
 import { makeUsuariosQuery } from "@/modules/identity";
 import { SystemClock } from "@/shared/application/clock";
-import type { DomainEvent } from "@/shared/application/event-bus";
 import { UuidGenerator } from "@/shared/application/id-generator";
+import { getEventBus } from "@/shared/infrastructure/events/in-memory-event-bus";
+import { CancelarOrden } from "./application/cancel-order";
 import { CrearOrden } from "./application/create-order";
 import {
   CrearOrdenDesdePortalUseCase,
   type CrearOrdenDesdePortal,
 } from "./application/create-portal-order";
-import { hidratarOrden } from "./application/hydrate-order";
+import { FinalizarOrden, type OrdenFinalizadaEvent } from "./application/finish-order";
+import { ObtenerOrden } from "./application/get-order";
+import { hidratarOrden, type HidratacionOrdenDeps } from "./application/hydrate-order";
 import { ListarOrdenes } from "./application/list-orders";
+import { ReprogramarOrden } from "./application/reschedule-order";
+import { ProgramarOrden } from "./application/schedule-order";
+import { IniciarOrden } from "./application/start-order";
+import { ActualizarOrden } from "./application/update-order";
 import type { OrdenListaDto } from "./contracts";
 import { PrismaOrdenRepository } from "./infrastructure/prisma-work-order-repository";
 
-export type OrdenFinalizadaEvent = DomainEvent<
-  "OrdenFinalizada",
-  {
-    ordenId: string;
-    ordenNumero: number;
-    clienteId: string;
-    valorCotizado: number | null;
-    requiereCertificado: boolean;
-  }
->;
+export type { OrdenFinalizadaEvent };
 
 /** Puerto de solo lectura para consultar órdenes desde otros slices. */
 export interface OrdenesQuery {
   obtenerDetalle(id: string): Promise<OrdenListaDto | null>;
+  listarTodas(): Promise<OrdenListaDto[]>;
   listarPorCliente(clienteId: string): Promise<OrdenListaDto[]>;
   listarProximasVisitas(opts: { hasta: Date }): Promise<OrdenListaDto[]>;
 }
 
-function buildDeps() {
+function buildDeps(): HidratacionOrdenDeps {
   return {
     clientes: makeClientesQuery(),
     servicios: makeServiciosQuery(),
     usuarios: makeUsuariosQuery(),
+  };
+}
+
+function memoizeById<T>(fn: (id: string) => Promise<T>): (id: string) => Promise<T> {
+  const cache = new Map<string, Promise<T>>();
+  return (id: string) => {
+    const cached = cache.get(id);
+    if (cached) return cached;
+    const pending = fn(id);
+    cache.set(id, pending);
+    return pending;
+  };
+}
+
+function buildCachedDeps(base: HidratacionOrdenDeps): HidratacionOrdenDeps {
+  return {
+    clientes: {
+      ...base.clientes,
+      obtenerSede: memoizeById((sedeId) => base.clientes.obtenerSede(sedeId)),
+    },
+    servicios: {
+      ...base.servicios,
+      obtener: memoizeById((servicioId) => base.servicios.obtener(servicioId)),
+    },
+    usuarios: {
+      ...base.usuarios,
+      obtenerNombre: memoizeById((tecnicoId) => base.usuarios.obtenerNombre(tecnicoId)),
+    },
   };
 }
 
@@ -46,26 +73,40 @@ export function makeWorkorders() {
   const deps = buildDeps();
   const ids = new UuidGenerator();
   const clock = new SystemClock();
+  const eventBus = getEventBus();
 
   return {
     listarOrdenes: new ListarOrdenes(repo, deps, clock),
+    obtenerOrden: new ObtenerOrden(repo, deps),
     crearOrden: new CrearOrden(repo, deps, ids, clock),
+    actualizarOrden: new ActualizarOrden(repo, deps),
+    programarOrden: new ProgramarOrden(repo, deps),
+    reprogramarOrden: new ReprogramarOrden(repo, deps),
+    iniciarOrden: new IniciarOrden(repo, deps, clock),
+    finalizarOrden: new FinalizarOrden(repo, deps, clock, eventBus),
+    cancelarOrden: new CancelarOrden(repo, deps),
   };
 }
 
 /** Fábrica del puerto de consulta de órdenes para otros slices. */
 export function makeOrdenesQuery(): OrdenesQuery {
   const repo = new PrismaOrdenRepository();
-  const deps = buildDeps();
+  const baseDeps = buildDeps();
 
   return {
     async obtenerDetalle(id: string) {
       const orden = await repo.buscarPorId(id);
-      return orden ? hidratarOrden(orden.toRecord(), deps) : null;
+      return orden ? hidratarOrden(orden.toRecord(), baseDeps) : null;
+    },
+    async listarTodas() {
+      const todas = await repo.listarTodas();
+      const deps = buildCachedDeps(baseDeps);
+      return Promise.all(todas.map((o) => hidratarOrden(o.toRecord(), deps)));
     },
     async listarPorCliente(clienteId: string) {
       const todas = await repo.listarTodas();
       const delCliente = todas.filter((o) => o.clienteId === clienteId);
+      const deps = buildCachedDeps(baseDeps);
       return Promise.all(delCliente.map((o) => hidratarOrden(o.toRecord(), deps)));
     },
     async listarProximasVisitas({ hasta }: { hasta: Date }) {
@@ -75,6 +116,7 @@ export function makeOrdenesQuery(): OrdenesQuery {
         if (!o.proximaVisita || o.estado === "CANCELADA") return false;
         return new Date(o.proximaVisita).getTime() <= limite;
       });
+      const deps = buildCachedDeps(baseDeps);
       return Promise.all(proximas.map((o) => hidratarOrden(o.toRecord(), deps)));
     },
   };

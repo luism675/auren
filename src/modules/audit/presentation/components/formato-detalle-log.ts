@@ -121,6 +121,12 @@ const CLAVES_MONEDA = new Set([
 
 const ISO_TIMESTAMP_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const numberFormatter = new Intl.NumberFormat("es-CO");
+const pluralRules = new Intl.PluralRules("es-CO");
+
+export function formatEntero(valor: number): string {
+  if (!Number.isFinite(valor)) return "0";
+  return numberFormatter.format(valor);
+}
 
 export function etiquetaTipoEntidad(entidadTipo: string): string {
   const conocido = ETIQUETAS_ENTIDAD[entidadTipo];
@@ -290,5 +296,7 @@ export function analizarDetalleCambios(log: LogAuditoriaDto): VistaDetalleCambio
 }
 
 export function pluralizar(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`;
+  const safeCount = Number.isFinite(count) ? count : 0;
+  const label = pluralRules.select(safeCount) === "one" ? singular : plural;
+  return `${formatEntero(safeCount)} ${label}`;
 }

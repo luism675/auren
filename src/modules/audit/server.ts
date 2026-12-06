@@ -6,7 +6,7 @@ import { makeAudit } from "./composition";
 import { ACCIONES_AUDITORIA, MODULOS_AUDITORIA } from "./contracts";
 
 const filtrosQuerySchema = z.object({
-  q: z.string().optional(),
+  q: z.string().trim().max(120).optional(),
   rol: z.enum([...ROLES, "TODOS"]).optional().catch("TODOS"),
   accion: z.enum([...ACCIONES_AUDITORIA, "TODOS"]).optional().catch("TODOS"),
   modulo: z.enum([...MODULOS_AUDITORIA, "TODOS"]).optional().catch("TODOS"),

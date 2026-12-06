@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, ChevronDown, ExternalLink, LogOut, Plus, UserPlus } from "lucide-react";
+import { Calendar, ChevronDown, LogOut, Plus, UserPlus } from "lucide-react";
 import type { Rol } from "@/shared/application/actor";
 import { apiFetch } from "@/shared/presentation/api-client";
 import { buttonVariants } from "@/shared/presentation/ui/button";
@@ -14,11 +14,6 @@ const ACCIONES_RAPIDAS = [
   { href: "/citas/nueva", label: "Nueva cita", icon: Calendar },
   { href: "/clientes/nuevo", label: "Nuevo cliente", icon: UserPlus },
 ] as const;
-
-const BASE_SECUNDARIA = cn(
-  buttonVariants({ variant: "outline", size: "md" }),
-  "w-10 px-0 sm:w-auto sm:px-3.5",
-);
 
 const BASE_TERCIARIA = cn(
   buttonVariants({ variant: "ghost", size: "md" }),
@@ -68,18 +63,6 @@ export function AccionesHeader({ rol = "ADMIN" }: { rol?: Rol }) {
 
   return (
     <div className="flex items-center gap-1.5">
-      {puedeGestionarComercial ? (
-        <Link
-          href="/portal/demo-cliente"
-          aria-label="Portal del cliente"
-          title="Portal del cliente"
-          className={BASE_SECUNDARIA}
-        >
-          <ExternalLink className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          <span className="hidden sm:inline">Portal</span>
-        </Link>
-      ) : null}
-
       <button
         type="button"
         onClick={() => void handleLogout()}

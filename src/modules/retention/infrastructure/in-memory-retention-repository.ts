@@ -51,6 +51,11 @@ export class InMemoryValoracionRepository implements ValoracionRepository {
     return match ? Valoracion.restaurar(match) : null;
   }
 
+  async buscarPorOrdenId(ordenId: string): Promise<Valoracion | null> {
+    const match = [...this.items.values()].find((item) => item.ordenId === ordenId);
+    return match ? Valoracion.restaurar(match) : null;
+  }
+
   async listar(filtros: CriteriosBusquedaValoraciones = {}): Promise<Valoracion[]> {
     const filtrados = filterRatings(
       [...this.items.values()].map((item) => ({ ...item })),

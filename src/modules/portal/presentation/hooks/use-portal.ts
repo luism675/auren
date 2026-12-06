@@ -7,7 +7,10 @@ import type {
   ValorarServicioPortalInput,
 } from "../../contracts";
 import {
+  deleteRevocarEnlacePortal,
+  fetchEnlacesPortalCliente,
   fetchPortalVista,
+  postGenerarEnlacePortal,
   postRecomendarPersonaPortal,
   postSolicitarServicioPortal,
   postValorarServicioPortal,
@@ -50,6 +53,34 @@ export function useRecomendarPersonaPortal(token: string) {
       postRecomendarPersonaPortal(token, input),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["portal", token] });
+    },
+  });
+}
+
+export function useEnlacesPortalCliente(clienteId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["portal-links", clienteId],
+    queryFn: () => fetchEnlacesPortalCliente(clienteId),
+    enabled: enabled && Boolean(clienteId),
+  });
+}
+
+export function useGenerarEnlacePortal(clienteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => postGenerarEnlacePortal(clienteId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["portal-links", clienteId] });
+    },
+  });
+}
+
+export function useRevocarEnlacePortal(clienteId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (tokenId: string) => deleteRevocarEnlacePortal(tokenId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["portal-links", clienteId] });
     },
   });
 }

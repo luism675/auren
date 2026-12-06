@@ -20,9 +20,10 @@ export class InMemorySesionRepository implements SesionRepository {
   }
 
   async revocarPorUsuarioId(usuarioId: string): Promise<void> {
+    const ahora = new Date();
     for (const [id, item] of this.items.entries()) {
       if (item.usuarioId === usuarioId && !item.revocada) {
-        this.items.set(id, { ...item, revocada: true });
+        this.items.set(id, { ...item, revocada: true, cerradaEn: ahora });
       }
     }
   }

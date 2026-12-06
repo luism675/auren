@@ -83,7 +83,7 @@ export function FiltroUbicacionClientes({
 
   const etiquetaBoton = valor.barrio
     ? valor.municipio
-      ? `${valor.barrio} · ${valor.municipio}`
+      ? `${valor.barrio}, ${valor.municipio}`
       : valor.barrio
     : valor.municipio || "Municipio o barrio";
 
@@ -110,7 +110,7 @@ export function FiltroUbicacionClientes({
         >
           <MapPin
             className={cn(
-              "h-3.5 w-3.5 shrink-0",
+              "size-3.5 shrink-0",
               activo ? "text-primary" : "text-muted-foreground",
             )}
             aria-hidden="true"
@@ -128,13 +128,13 @@ export function FiltroUbicacionClientes({
             }}
             className="absolute top-1/2 right-7 -translate-y-1/2 cursor-pointer rounded-md p-1 text-muted-foreground transition-[opacity,transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-95 starting:opacity-0 motion-reduce:starting:scale-100 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="size-3.5" aria-hidden="true" />
           </button>
         ) : null}
 
         <ChevronDown
           className={cn(
-            "pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+            "pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted-foreground transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
             abierto && "rotate-180",
           )}
           aria-hidden="true"
@@ -151,7 +151,7 @@ export function FiltroUbicacionClientes({
         >
           <div className="relative mb-2">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
@@ -170,7 +170,7 @@ export function FiltroUbicacionClientes({
           <div
             role="listbox"
             aria-label="Ubicaciones registradas"
-            className="table-scroll max-h-72 space-y-1 overflow-y-auto pr-0.5"
+            className="table-scroll flex max-h-72 flex-col gap-1 overflow-y-auto pr-0.5"
           >
             {todas.length === 0 ? (
               <p className="px-3 py-2 text-xs text-muted-foreground">

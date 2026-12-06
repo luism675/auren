@@ -3,7 +3,7 @@ import type { IdGenerator } from "@/shared/application/id-generator";
 import { Cobro } from "../domain/charge";
 import type { CobroRepository } from "../domain/charge-repository";
 
-/** Reacciona a OrdenFinalizada creando un cobro pendiente de forma idempotente. */
+/** Reacciona a OrdenFinalizada creando un cobro pendiente o sincronizado con pagos previos de forma idempotente. */
 export class CrearCobroAlFinalizarOrden {
   constructor(
     private readonly repo: CobroRepository,
@@ -13,12 +13,14 @@ export class CrearCobroAlFinalizarOrden {
 
   async ejecutar(event: OrdenFinalizadaEvent): Promise<void> {
     const { ordenId, ordenNumero, valorCotizado } = event.payload;
-    if (valorCotizado === null || valorCotizado <= 0) return;
 
     const existente = await this.repo.buscarPorOrdenId(ordenId);
     if (existente) return;
 
     const detalle = await this.ordenes.obtenerDetalle(ordenId);
+    const valor = detalle?.totalFinal ?? valorCotizado;
+    if (valor === null || valor <= 0) return;
+
     const cobro = Cobro.crearPendiente({
       id: this.ids.nuevo(),
       ordenId,
@@ -27,8 +29,27 @@ export class CrearCobroAlFinalizarOrden {
       clienteTelefono: detalle?.cliente.telefono ?? "",
       servicioNombre: detalle?.servicio.nombre ?? "Servicio",
       fechaServicio: detalle?.fechaProgramada ?? event.occurredAt.toISOString(),
-      valor: valorCotizado,
+      valor,
     });
+
+    if (
+      detalle &&
+      (detalle.estadoPago === "PARCIAL" || detalle.estadoPago === "PAGADO") &&
+      detalle.valorPagado > 0 &&
+      detalle.metodoPagoAcordado
+    ) {
+      cobro.registrarPagos(
+        [
+          {
+            id: this.ids.nuevo(),
+            monto: Math.min(valor, detalle.valorPagado),
+            metodo: detalle.metodoPagoAcordado,
+            referencia: null,
+          },
+        ],
+        { pagadoEn: event.occurredAt },
+      );
+    }
 
     await this.repo.guardar(cobro);
   }

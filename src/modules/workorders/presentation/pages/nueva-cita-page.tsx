@@ -1,10 +1,32 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { buttonVariants } from "@/shared/presentation/ui/button";
+import { Skeleton } from "@/shared/presentation/ui/skeleton";
 import { cn } from "@/shared/presentation/ui/utils";
 import { FormularioCita } from "../components/formulario-cita";
+
+function ContenidoNuevaCita() {
+  const searchParams = useSearchParams();
+  const refuerzoDeId = searchParams.get("refuerzoDe");
+
+  return <FormularioCita refuerzoDeId={refuerzoDeId} />;
+}
+
+function NuevaCitaFallback() {
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="space-y-6">
+        <Skeleton className="h-56 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-2xl" />
+      </div>
+      <Skeleton className="h-80 w-full rounded-2xl" />
+    </div>
+  );
+}
 
 export function NuevaCitaPage() {
   return (
@@ -30,7 +52,9 @@ export function NuevaCitaPage() {
         </div>
       </div>
 
-      <FormularioCita />
+      <Suspense fallback={<NuevaCitaFallback />}>
+        <ContenidoNuevaCita />
+      </Suspense>
     </div>
   );
 }

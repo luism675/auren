@@ -4,13 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, SearchX } from "lucide-react";
 import type { AccionAuditoria, FiltrosAuditoria, ModuloAuditoria } from "../../contracts";
 import { useAuditoria } from "../hooks/use-auditoria";
-import { BarraFiltrosAuditoria } from "../components/barra-filtros-auditoria";
+import {
+  BarraFiltrosLogs,
+  BarraFiltrosSesiones,
+} from "../components/barra-filtros-auditoria";
+import { pluralizar } from "../components/formato-detalle-log";
 import {
   KpiCardsAuditoriaSkeleton,
   ResumenKpisAuditoria,
 } from "../components/resumen-kpis-auditoria";
 import { TablaLogs, TablaLogsSkeleton } from "../components/tabla-logs";
 import { TablaSesiones, TablaSesionesSkeleton } from "../components/tabla-sesiones";
+import { Tabs } from "../components/tabs-auditoria";
 import type { Rol } from "@/shared/application/actor";
 import { ApiError } from "@/shared/presentation/api-client";
 import { Button } from "@/shared/presentation/ui/button";
@@ -19,11 +24,6 @@ import { EstadoVacio } from "@/shared/presentation/ui/estado-vacio";
 import { cn } from "@/shared/presentation/ui/utils";
 
 type TabAuditoria = "logs" | "sesiones";
-
-const TABS_AUDITORIA: ReadonlyArray<{ value: TabAuditoria; label: string }> = [
-  { value: "logs", label: "Registro de cambios" },
-  { value: "sesiones", label: "Sesiones y tiempo" },
-];
 
 export function AuditoriaPage() {
   const [tab, setTab] = useState<TabAuditoria>("logs");
@@ -77,116 +77,70 @@ export function AuditoriaPage() {
   }
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4 md:h-full md:overflow-hidden">
-      <header className="flex shrink-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[28px]">
-            Monitoreo y auditoría
-          </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {isLoading ? (
-              "Consultando actividad reciente y sesiones"
-            ) : !isError && data ? (
-              tab === "logs" ? (
-                <>
-                  <span className="font-medium text-foreground tabular-nums">{logs.length}</span>{" "}
-                  {logs.length === 1 ? "evento registrado" : "eventos registrados"}
-                </>
-              ) : (
-                <>
-                  <span className="font-medium text-foreground tabular-nums">
-                    {sesiones.length}
-                  </span>{" "}
-                  {sesiones.length === 1 ? "sesión registrada" : "sesiones registradas"}
-                </>
-              )
-            ) : (
-              "Trazabilidad de cambios y tiempo en el sistema"
-            )}
-          </p>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Vistas de auditoría"
-          className="relative grid w-full grid-cols-2 items-center rounded-xl border border-border bg-surface-subtle/70 p-1 sm:inline-grid sm:w-auto"
-        >
-          {TABS_AUDITORIA.map((opcion) => {
-            const activo = tab === opcion.value;
-            return (
-              <button
-                key={opcion.value}
-                type="button"
-                role="tab"
-                aria-selected={activo}
-                onClick={() => setTab(opcion.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                    setTab(opcion.value === "logs" ? "sesiones" : "logs");
-                  }
-                }}
-                className={cn(
-                  "inline-flex h-8 cursor-pointer items-center justify-center rounded-lg px-3.5 text-xs font-medium whitespace-nowrap text-muted-foreground transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  activo && "text-foreground",
-                )}
-              >
-                {opcion.label}
-              </button>
-            );
-          })}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-1 grid grid-cols-2 items-center transition-[clip-path] duration-250 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none"
-            style={{
-              clipPath:
-                tab === "logs"
-                  ? "inset(0 50% 0 0 round 0.5rem)"
-                  : "inset(0 0 0 50% round 0.5rem)",
-            }}
-          >
-            {TABS_AUDITORIA.map((opcion) => (
-              <span
-                key={opcion.value}
-                className="inline-flex h-8 items-center justify-center rounded-lg bg-card px-3.5 text-xs font-medium whitespace-nowrap text-foreground shadow-card"
-              >
-                {opcion.label}
-              </span>
-            ))}
+    <Tabs.Root value={tab} onValueChange={setTab}>
+      <section className="flex min-h-0 flex-1 flex-col gap-4 md:h-full md:overflow-hidden">
+        <header className="flex shrink-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[28px]">
+              Monitoreo y auditoría
+            </h1>
+            <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
+              {isLoading
+                ? "Consultando actividad reciente y sesiones"
+                : !isError && data
+                  ? tab === "logs"
+                    ? pluralizar(logs.length, "evento registrado", "eventos registrados")
+                    : pluralizar(sesiones.length, "sesión registrada", "sesiones registradas")
+                  : "Trazabilidad de cambios y tiempo en el sistema"}
+            </p>
           </div>
-        </div>
-      </header>
 
-      {isLoading ? (
-        <KpiCardsAuditoriaSkeleton />
-      ) : !isError && data ? (
-        <ResumenKpisAuditoria resumen={data.resumen} />
-      ) : null}
+          <Tabs.List label="Vistas de auditoría">
+            <Tabs.Trigger value="logs">Registro de cambios</Tabs.Trigger>
+            <Tabs.Trigger value="sesiones">Sesiones y tiempo</Tabs.Trigger>
+          </Tabs.List>
+        </header>
 
-      <BarraFiltrosAuditoria
-        tab={tab}
-        busqueda={busqueda}
-        onBusquedaChange={setBusqueda}
-        onLimpiarBusqueda={() => {
-          setBusqueda("");
-          setBusquedaDebounced("");
-        }}
-        rol={rol}
-        onRolChange={setRol}
-        modulo={modulo}
-        onModuloChange={setModulo}
-        accion={accion}
-        onAccionChange={setAccion}
-        soloActivas={soloActivas}
-        onToggleSoloActivas={() => setSoloActivas((prev) => !prev)}
-      />
+        {isLoading ? (
+          <KpiCardsAuditoriaSkeleton />
+        ) : !isError && data ? (
+          <ResumenKpisAuditoria resumen={data.resumen} />
+        ) : null}
 
-      <div
-        key={tab}
-        className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-hidden transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0",
-          isPlaceholderData && "opacity-65",
+        {tab === "logs" ? (
+          <BarraFiltrosLogs
+            busqueda={busqueda}
+            onBusquedaChange={setBusqueda}
+            onLimpiarBusqueda={() => {
+              setBusqueda("");
+              setBusquedaDebounced("");
+            }}
+            rol={rol}
+            onRolChange={setRol}
+            modulo={modulo}
+            onModuloChange={setModulo}
+            accion={accion}
+            onAccionChange={setAccion}
+            hayFiltros={hayFiltrosLogs}
+            onLimpiarTodo={limpiarFiltros}
+          />
+        ) : (
+          <BarraFiltrosSesiones
+            busqueda={busqueda}
+            onBusquedaChange={setBusqueda}
+            onLimpiarBusqueda={() => {
+              setBusqueda("");
+              setBusquedaDebounced("");
+            }}
+            rol={rol}
+            onRolChange={setRol}
+            soloActivas={soloActivas}
+            onToggleSoloActivas={() => setSoloActivas((prev) => !prev)}
+            hayFiltros={hayFiltrosSesiones}
+            onLimpiarTodo={limpiarFiltros}
+          />
         )}
-      >
+
         {isLoading ? (
           tab === "logs" ? (
             <TablaLogsSkeleton />
@@ -221,12 +175,30 @@ export function AuditoriaPage() {
                 : "Cuando el equipo inicie sesión en el panel o en campo, verás aquí su actividad."
             }
           />
-        ) : tab === "logs" ? (
-          <TablaLogs items={logs} />
         ) : (
-          <TablaSesiones items={sesiones} />
+          <>
+            <Tabs.Content
+              value="logs"
+              className={cn(
+                "flex min-h-0 flex-1 flex-col transition-opacity duration-150 md:overflow-hidden",
+                isPlaceholderData && "opacity-65",
+              )}
+            >
+              <TablaLogs items={logs} />
+            </Tabs.Content>
+
+            <Tabs.Content
+              value="sesiones"
+              className={cn(
+                "flex min-h-0 flex-1 flex-col transition-opacity duration-150 md:overflow-hidden",
+                isPlaceholderData && "opacity-65",
+              )}
+            >
+              <TablaSesiones items={sesiones} />
+            </Tabs.Content>
+          </>
         )}
-      </div>
-    </section>
+      </section>
+    </Tabs.Root>
   );
 }

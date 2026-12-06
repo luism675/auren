@@ -9,7 +9,6 @@ export interface ConfiguracionEmpresaDto {
   direccion: string | null;
   logoRuta: string | null;
   colorPrimario: string;
-  textoCertificado: string | null;
   diasVigenciaPortal: number;
   politicaDatosUrl: string | null;
   correoHabeasData: string | null;
@@ -26,11 +25,16 @@ export const COLORES_PRESET: ReadonlyArray<{ hex: string; nombre: string }> = [
 ];
 
 export const actualizarConfiguracionSchema = z.object({
-  nombre: z.string().trim().min(2, "Ingresa el nombre de la empresa (mínimo 2 caracteres)"),
-  nit: z.string().trim(),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, "Ingresa el nombre de la empresa (mínimo 2 caracteres)")
+    .max(160, "Máximo 160 caracteres"),
+  nit: z.string().trim().max(30, "Máximo 30 caracteres"),
   telefono: z
     .string()
     .trim()
+    .max(20, "Máximo 20 caracteres")
     .refine(
       (val) => val === "" || val.replace(/\D/g, "").length >= 7,
       "Ingresa un teléfono válido de al menos 7 dígitos",
@@ -38,16 +42,16 @@ export const actualizarConfiguracionSchema = z.object({
   correo: z
     .string()
     .trim()
+    .max(254, "El correo no puede superar 254 caracteres")
     .refine(
       (val) => val === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido",
     ),
-  direccion: z.string().trim(),
+  direccion: z.string().trim().max(220, "Máximo 220 caracteres"),
   colorPrimario: z
     .string()
     .trim()
     .regex(/^#[0-9A-Fa-f]{6}$/, "Usa un color hexadecimal válido, ej. #0F3D2E"),
-  textoCertificado: z.string().trim(),
   diasVigenciaPortal: z
     .number()
     .int("Ingresa un número entero de días")
@@ -56,6 +60,7 @@ export const actualizarConfiguracionSchema = z.object({
   politicaDatosUrl: z
     .string()
     .trim()
+    .max(500, "Máximo 500 caracteres")
     .refine(
       (val) => val === "" || /^https?:\/\/.+/i.test(val),
       "Ingresa una URL válida que empiece por http:// o https://",
@@ -63,11 +68,12 @@ export const actualizarConfiguracionSchema = z.object({
   correoHabeasData: z
     .string()
     .trim()
+    .max(254, "El correo no puede superar 254 caracteres")
     .refine(
       (val) => val === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido",
     ),
-  avisoTratamientoDatos: z.string().trim(),
+  avisoTratamientoDatos: z.string().trim().max(2500, "Máximo 2500 caracteres"),
 });
 
 export const subirLogoSchema = z.object({

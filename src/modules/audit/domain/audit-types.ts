@@ -14,7 +14,10 @@ export type ModuloAuditoriaDominio =
   | "servicios"
   | "usuarios"
   | "cobros"
-  | "sesiones";
+  | "sesiones"
+  | "configuracion"
+  | "retencion"
+  | "portal";
 
 export type ValorAuditoriaDominio = string | number | boolean | null;
 

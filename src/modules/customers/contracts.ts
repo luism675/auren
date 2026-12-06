@@ -14,18 +14,27 @@ export const TIPOS_LUGAR = [
 ] as const;
 
 export const crearSedeSchema = z.object({
-  nombre: z.string().trim(),
-  direccion: z.string().trim().min(5, "Ingresa la dirección completa (mínimo 5 caracteres)"),
-  barrio: z.string().trim(),
-  municipio: z.string().trim().min(2, "Selecciona un municipio o ciudad"),
+  nombre: z.string().trim().max(100, "Máximo 100 caracteres"),
+  direccion: z
+    .string()
+    .trim()
+    .min(5, "Ingresa la dirección completa (mínimo 5 caracteres)")
+    .max(220, "Máximo 220 caracteres"),
+  barrio: z.string().trim().max(100, "Máximo 100 caracteres"),
+  municipio: z
+    .string()
+    .trim()
+    .min(2, "Selecciona un municipio o ciudad")
+    .max(100, "Máximo 100 caracteres"),
   linkMaps: z
     .string()
     .trim()
+    .max(500, "Máximo 500 caracteres")
     .refine(
       (val) => val === "" || /^https?:\/\/.+/i.test(val),
       "Ingresa una URL válida que empiece por http:// o https://",
     ),
-  tipoLugar: z.string().trim(),
+  tipoLugar: z.string().trim().max(100, "Máximo 100 caracteres"),
   areaM2: z
     .number()
     .int("Ingresa un número entero de m²")
@@ -33,26 +42,32 @@ export const crearSedeSchema = z.object({
     .nullable()
     .optional()
     .default(null),
-  contactoNombre: z.string().trim(),
+  contactoNombre: z.string().trim().max(100, "Máximo 100 caracteres"),
   contactoTelefono: z
     .string()
     .trim()
+    .max(20, "Máximo 20 caracteres")
     .refine(
       (val) => val === "" || val.replace(/\D/g, "").length >= 7,
       "El teléfono de contacto debe tener al menos 7 dígitos",
     ),
-  notas: z.string().trim(),
+  notas: z.string().trim().max(2000, "Máximo 2000 caracteres"),
 });
 
 export const crearClienteSchema = z.object({
   tipo: z.enum(TIPOS_CLIENTE),
-  nombre: z.string().trim().min(2, "Ingresa el nombre (mínimo 2 caracteres)"),
-  apellido: z.string().trim(),
-  razonSocial: z.string().trim(),
-  documento: z.string().trim(),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, "Ingresa el nombre (mínimo 2 caracteres)")
+    .max(120, "Máximo 120 caracteres"),
+  apellido: z.string().trim().max(100, "Máximo 100 caracteres"),
+  razonSocial: z.string().trim().max(160, "Máximo 160 caracteres"),
+  documento: z.string().trim().max(30, "Máximo 30 caracteres"),
   telefono: z
     .string()
     .trim()
+    .max(20, "Máximo 20 caracteres")
     .refine(
       (val) => val.replace(/\D/g, "").length >= 7,
       "Ingresa un teléfono válido de al menos 7 dígitos",
@@ -60,12 +75,13 @@ export const crearClienteSchema = z.object({
   correo: z
     .string()
     .trim()
+    .max(254, "El correo no puede superar 254 caracteres")
     .refine(
       (val) => val === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido",
     ),
   aceptaContacto: z.boolean(),
-  notas: z.string().trim(),
+  notas: z.string().trim().max(2000, "Máximo 2000 caracteres"),
   sedeInicial: crearSedeSchema,
 });
 

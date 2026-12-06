@@ -3,85 +3,79 @@
 import { Card } from "@/shared/presentation/ui/card";
 import { Skeleton } from "@/shared/presentation/ui/skeleton";
 
-const COLUMNAS = [
-  "Cliente",
-  "Documento",
-  "Teléfono",
-  "Sede principal",
-  "Ley 1581",
-  "Código referido",
-] as const;
-
 export function TablaClientesSkeleton() {
   return (
-    <>
-      <Card
-        className="hidden overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col"
-        aria-hidden="true"
-      >
-        <div className="table-scroll min-h-0 flex-1 overflow-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="sticky top-0 z-10 border-b border-border bg-[color-mix(in_oklab,var(--surface-subtle)_60%,var(--card))]">
-              <tr>
-                {COLUMNAS.map((col) => (
-                  <th
-                    key={col}
-                    scope="col"
-                    className="px-4 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5"
-                  >
-                    {col}
-                  </th>
-                ))}
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <Card className="hidden overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col">
+        <table className="w-full text-left">
+          <thead className="border-b border-border bg-surface-subtle/60">
+            <tr>
+              <th className="px-4 py-3 text-xs font-medium text-muted-foreground">
+                Cliente
+              </th>
+              <th className="px-4 py-3 text-xs font-medium text-muted-foreground">
+                Tipo
+              </th>
+              <th className="px-4 py-3 text-xs font-medium text-muted-foreground">
+                Teléfono
+              </th>
+              <th className="px-4 py-3 text-xs font-medium text-muted-foreground">
+                Sede principal
+              </th>
+              <th className="px-4 py-3 text-xs font-medium text-muted-foreground">
+                Ley 1581
+              </th>
+              <th className="w-12 px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <tr key={idx}>
+                <td className="px-4 py-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <Skeleton className="h-4 w-44" />
+                    <Skeleton className="h-3 w-28" />
+                  </div>
+                </td>
+                <td className="px-4 py-3.5">
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                </td>
+                <td className="px-4 py-3.5">
+                  <Skeleton className="h-4 w-28" />
+                </td>
+                <td className="px-4 py-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-48" />
+                  </div>
+                </td>
+                <td className="px-4 py-3.5">
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                </td>
+                <td className="px-4 py-3.5">
+                  <Skeleton className="ml-auto size-4" />
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {[0, 1, 2, 3, 4, 5].map((index) => (
-                <tr key={index}>
-                  <td className="py-4 pr-4 pl-5 align-middle">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <Skeleton className="h-4 w-36" />
-                        <Skeleton shape="pill" className="h-5 w-16" />
-                      </div>
-                      <Skeleton className="h-3 w-28" />
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 align-middle">
-                    <Skeleton className="h-4 w-24" />
-                  </td>
-                  <td className="px-4 py-4 align-middle">
-                    <Skeleton className="h-4 w-28" />
-                  </td>
-                  <td className="px-4 py-4 align-middle">
-                    <div className="space-y-1.5">
-                      <Skeleton className="h-4 w-44" />
-                      <Skeleton className="h-3 w-28" />
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 align-middle">
-                    <Skeleton shape="pill" className="h-5 w-22" />
-                  </td>
-                  <td className="py-4 pr-5 pl-4 align-middle">
-                    <Skeleton className="h-6 w-20 rounded-lg" />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </Card>
-      <div className="grid gap-3 md:hidden" aria-hidden="true">
-        {[0, 1, 2].map((index) => (
-          <Card key={index} className="space-y-3 p-4">
-            <div className="flex items-start justify-between gap-2">
-              <Skeleton className="h-5 w-40" />
-              <Skeleton shape="pill" className="h-5 w-16" />
+
+      <Card className="divide-y divide-border overflow-hidden md:hidden">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div key={idx} className="flex flex-col gap-2.5 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-3 w-28" />
+              </div>
+              <Skeleton className="h-5 w-20 rounded-full" />
             </div>
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-2/3" />
-          </Card>
+            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="h-3.5 w-52" />
+          </div>
         ))}
-      </div>
-    </>
+      </Card>
+    </div>
   );
 }

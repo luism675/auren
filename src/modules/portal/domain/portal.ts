@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError } from "@/shared/domain/errors";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/domain/errors";
 
 export interface PortalSedeSnapshot {
   id: string;
@@ -25,8 +25,6 @@ export interface PortalHistorialItemSnapshot {
   sedeDireccion: string;
   municipio: string;
   tecnicoNombre: string | null;
-  certificadoCodigo: string | null;
-  certificadoEmitidoEn: string | null;
   valorado: boolean;
 }
 
@@ -39,6 +37,7 @@ export interface PortalPendienteValoracionSnapshot {
 
 export interface PortalSnapshot {
   token: string;
+  clienteId: string;
   nombreCompleto: string;
   codigoReferido: string;
   aceptaContacto: boolean;
@@ -58,6 +57,7 @@ export interface RegistrarSolicitudInput {
 function clonarSnapshot(props: PortalSnapshot): PortalSnapshot {
   return {
     token: props.token,
+    clienteId: props.clienteId,
     nombreCompleto: props.nombreCompleto,
     codigoReferido: props.codigoReferido,
     aceptaContacto: props.aceptaContacto,
@@ -80,6 +80,10 @@ export class Portal {
 
   get token(): string {
     return this.props.token;
+  }
+
+  get clienteId(): string {
+    return this.props.clienteId;
   }
 
   get nombreCompleto(): string {
@@ -120,6 +124,16 @@ export class Portal {
     return { ...sede };
   }
 
+  validarOrdenParaValorar(ordenId: string): void {
+    const item = this.props.historial.find((h) => h.ordenId === ordenId);
+    if (!item) {
+      throw new NotFoundError("No encontramos el servicio indicado para valorar");
+    }
+    if (item.valorado) {
+      throw new ConflictError("Este servicio ya fue valorado");
+    }
+  }
+
   registrarSolicitud(input: RegistrarSolicitudInput): void {
     const sede = this.buscarSede(input.sedeId);
     const fechaLimpia = input.fechaPreferida.trim();
@@ -139,10 +153,9 @@ export class Portal {
   }
 
   valorarServicio(ordenId: string): void {
+    this.validarOrdenParaValorar(ordenId);
     const item = this.props.historial.find((h) => h.ordenId === ordenId);
-    if (!item) {
-      throw new NotFoundError("No encontramos el servicio indicado para valorar");
-    }
+    if (!item) return;
 
     item.valorado = true;
     if (this.props.pendienteValoracion?.ordenId === ordenId) {

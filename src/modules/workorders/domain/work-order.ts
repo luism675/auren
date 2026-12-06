@@ -5,103 +5,33 @@ import {
   type EstadoInicialOrdenDominio,
   type EstadoOrdenDominio,
   type EstadoPagoOrdenDominio,
-  type MetodoPagoOrdenDominio,
 } from "./order-status";
+import {
+  normalizarPagoInicial,
+  validarMontosOrden,
+  type ActualizarOrdenProps,
+  type CrearOrdenProps,
+  type OrdenRecord,
+} from "./work-order-types";
 
-export interface OrdenRecord {
-  id: string;
-  numero: number;
-  clienteId: string;
-  sedeId: string;
-  servicioId: string;
-  tecnicoId: string | null;
-  estado: EstadoOrdenDominio;
-  fechaProgramada: string | null;
-  valorCotizado: number | null;
-  descuentoValor: number;
-  cuponCodigo: string | null;
-  metodoPagoAcordado: MetodoPagoOrdenDominio | null;
-  estadoPago: EstadoPagoOrdenDominio;
-  valorPagado: number;
-  observaciones: string | null;
-  observacionFinal: string | null;
-  proximaVisita: string | null;
-  createdAt: string;
-}
-
-export interface CrearOrdenProps {
-  id: string;
-  numero: number;
-  clienteId: string;
-  sedeId: string;
-  servicioId: string;
-  tecnicoId: string | null;
-  estadoInicial?: EstadoInicialOrdenDominio;
-  fechaProgramada: Date | null;
-  valorCotizado: number | null;
-  descuentoValor?: number;
-  cuponCodigo?: string | null;
-  metodoPagoAcordado?: MetodoPagoOrdenDominio | null;
-  estadoPago?: EstadoPagoOrdenDominio;
-  valorPagado?: number | null;
-  observaciones: string | null;
-  frecuenciaRefuerzoDias: number | null;
-  ahora: Date;
-}
-
-function normalizarPagoInicial(params: {
-  totalFinal: number | null;
-  estadoPago: EstadoPagoOrdenDominio;
-  metodoPagoAcordado: MetodoPagoOrdenDominio | null;
-  valorPagadoEntrada: number;
-}): number {
-  const { totalFinal, estadoPago, metodoPagoAcordado, valorPagadoEntrada } = params;
-  if (estadoPago === "PENDIENTE") {
-    return 0;
-  }
-  if (totalFinal === null || totalFinal <= 0) {
-    throw new ValidationError(
-      estadoPago === "PAGADO"
-        ? "Ingresa un valor cotizado mayor a 0 para marcar la cita como pagada"
-        : "Ingresa un valor cotizado mayor a 0 para registrar un abono",
-    );
-  }
-  if (!metodoPagoAcordado) {
-    throw new ValidationError(
-      estadoPago === "PAGADO"
-        ? "Selecciona el método de pago para marcar la cita como pagada"
-        : "Selecciona el método de pago para registrar un abono",
-    );
-  }
-  if (estadoPago === "PAGADO") {
-    return totalFinal;
-  }
-  if (valorPagadoEntrada <= 0 || valorPagadoEntrada >= totalFinal) {
-    throw new ValidationError("El abono debe ser mayor a 0 y menor al total final");
-  }
-  return valorPagadoEntrada;
-}
+export {
+  normalizarPagoInicial,
+  validarMontosOrden,
+  type ActualizarOrdenProps,
+  type CrearOrdenProps,
+  type OrdenRecord,
+} from "./work-order-types";
 
 /** Agregado de orden de servicio y su máquina de estados. */
 export class OrdenServicio {
   private constructor(private readonly props: OrdenRecord) {}
 
   static crear(input: CrearOrdenProps): OrdenServicio {
-    if (input.valorCotizado !== null && input.valorCotizado < 0) {
-      throw new ValidationError("El valor cotizado no puede ser negativo");
-    }
-
-    const valorCotizado = input.valorCotizado !== null ? Math.round(input.valorCotizado) : null;
-    const descuentoValor = Math.round(input.descuentoValor ?? 0);
-    if (descuentoValor < 0) {
-      throw new ValidationError("El descuento no puede ser negativo");
-    }
-    if (descuentoValor > 0 && valorCotizado === null) {
-      throw new ValidationError("Ingresa un valor cotizado para aplicar un descuento");
-    }
-    if (valorCotizado !== null && descuentoValor > valorCotizado) {
-      throw new ValidationError("El descuento no puede superar el valor cotizado");
-    }
+    const { valorCotizado, descuentoValor, totalFinal, valorPagadoEntrada } = validarMontosOrden({
+      valorCotizado: input.valorCotizado,
+      descuentoValor: input.descuentoValor,
+      valorPagado: input.valorPagado,
+    });
 
     const fechaIso = input.fechaProgramada ? input.fechaProgramada.toISOString() : null;
     const estado: EstadoInicialOrdenDominio =
@@ -110,14 +40,8 @@ export class OrdenServicio {
       throw new ValidationError("Para confirmar la cita debes indicar fecha y hora programada");
     }
 
-    const totalFinal = valorCotizado !== null ? valorCotizado - descuentoValor : null;
     const metodoPagoAcordado = input.metodoPagoAcordado ?? null;
     const estadoPago: EstadoPagoOrdenDominio = input.estadoPago ?? "PENDIENTE";
-    const valorPagadoEntrada = Math.round(input.valorPagado ?? 0);
-    if (valorPagadoEntrada < 0) {
-      throw new ValidationError("El valor pagado no puede ser negativo");
-    }
-
     const valorPagado = normalizarPagoInicial({
       totalFinal,
       estadoPago,
@@ -140,6 +64,8 @@ export class OrdenServicio {
       tecnicoId: input.tecnicoId,
       estado,
       fechaProgramada: fechaIso,
+      inicioReal: null,
+      finReal: null,
       valorCotizado,
       descuentoValor,
       cuponCodigo: cuponLimpio,
@@ -149,6 +75,7 @@ export class OrdenServicio {
       observaciones: input.observaciones?.trim() || null,
       observacionFinal: null,
       proximaVisita,
+      ordenOrigenId: input.ordenOrigenId ?? null,
       createdAt: input.ahora.toISOString(),
     });
   }
@@ -178,6 +105,8 @@ export class OrdenServicio {
       tecnicoId: null,
       estado: "POR_CONFIRMAR",
       fechaProgramada: input.fechaPreferida ? input.fechaPreferida.toISOString() : null,
+      inicioReal: null,
+      finReal: null,
       valorCotizado: input.valorCotizado,
       descuentoValor: 0,
       cuponCodigo: null,
@@ -187,6 +116,7 @@ export class OrdenServicio {
       observaciones,
       observacionFinal: null,
       proximaVisita: null,
+      ordenOrigenId: null,
       createdAt: input.ahora.toISOString(),
     });
   }
@@ -215,8 +145,24 @@ export class OrdenServicio {
     return this.props.clienteId;
   }
 
+  get servicioId(): string {
+    return this.props.servicioId;
+  }
+
+  get observacionFinal(): string | null {
+    return this.props.observacionFinal;
+  }
+
+  get valorCotizado(): number | null {
+    return this.props.valorCotizado;
+  }
+
   get proximaVisita(): string | null {
     return this.props.proximaVisita;
+  }
+
+  get ordenOrigenId(): string | null {
+    return this.props.ordenOrigenId ?? null;
   }
 
   get totalFinal(): number | null {
@@ -234,36 +180,118 @@ export class OrdenServicio {
     return this.props.tecnicoId === tecnicoId;
   }
 
-  asignarTecnico(tecnicoId: string): void {
+  private assertAbierta(mensaje: string): void {
     if (this.props.estado === "COMPLETADA" || this.props.estado === "CANCELADA") {
-      throw new ValidationError("No puedes asignar técnico a una orden cerrada");
+      throw new ValidationError(mensaje);
+    }
+  }
+
+  asignarTecnico(tecnicoId: string | null): void {
+    this.assertAbierta("No puedes asignar técnico a una orden cerrada");
+    if (this.props.estado === "EN_EJECUCION" && !tecnicoId) {
+      throw new ValidationError("Una orden en ejecución debe tener un técnico asignado");
     }
     this.props.tecnicoId = tecnicoId;
   }
 
-  programar(fecha: Date): void {
+  actualizarDatos(input: ActualizarOrdenProps): void {
+    this.assertAbierta("No puedes editar una orden cerrada");
+
+    const tecnicoId = input.tecnicoId !== undefined ? input.tecnicoId : this.props.tecnicoId;
+    if (this.props.estado === "EN_EJECUCION" && !tecnicoId) {
+      throw new ValidationError("Una orden en ejecución debe tener un técnico asignado");
+    }
+
+    const fechaProgramada =
+      input.fechaProgramada !== undefined
+        ? input.fechaProgramada
+        : this.props.fechaProgramada
+          ? new Date(this.props.fechaProgramada)
+          : null;
+
+    if (
+      (this.props.estado === "CONFIRMADA" || this.props.estado === "REPROGRAMADA") &&
+      !fechaProgramada
+    ) {
+      throw new ValidationError("Para mantener la cita confirmada o reprogramada debes indicar fecha y hora");
+    }
+
+    const { valorCotizado, descuentoValor, totalFinal, valorPagadoEntrada } = validarMontosOrden({
+      valorCotizado:
+        input.valorCotizado !== undefined ? input.valorCotizado : this.props.valorCotizado,
+      descuentoValor:
+        input.descuentoValor !== undefined ? input.descuentoValor : this.props.descuentoValor,
+      valorPagado: input.valorPagado !== undefined ? input.valorPagado : this.props.valorPagado,
+    });
+
+    const estadoPago = input.estadoPago !== undefined ? input.estadoPago : this.props.estadoPago;
+    const metodoPagoAcordado =
+      input.metodoPagoAcordado !== undefined
+        ? input.metodoPagoAcordado
+        : this.props.metodoPagoAcordado;
+
+    const valorPagado = normalizarPagoInicial({
+      totalFinal,
+      estadoPago,
+      metodoPagoAcordado,
+      valorPagadoEntrada,
+    });
+
+    this.props.tecnicoId = tecnicoId;
+    this.props.fechaProgramada = fechaProgramada ? fechaProgramada.toISOString() : null;
+    this.props.valorCotizado = valorCotizado;
+    this.props.descuentoValor = descuentoValor;
+    if (input.cuponCodigo !== undefined) {
+      this.props.cuponCodigo = input.cuponCodigo?.trim().toUpperCase() || null;
+    }
+    this.props.metodoPagoAcordado = metodoPagoAcordado;
+    this.props.estadoPago = estadoPago;
+    this.props.valorPagado = valorPagado;
+    if (input.observaciones !== undefined) {
+      this.props.observaciones = input.observaciones?.trim() || null;
+    }
+
+    if (input.fechaProgramada !== undefined || input.frecuenciaRefuerzoDias !== undefined) {
+      this.props.proximaVisita =
+        fechaProgramada && input.frecuenciaRefuerzoDias
+          ? sumarDias(fechaProgramada, input.frecuenciaRefuerzoDias).toISOString()
+          : !fechaProgramada || input.frecuenciaRefuerzoDias === null
+            ? null
+            : this.props.proximaVisita;
+    }
+  }
+
+  programar(fecha: Date, frecuenciaRefuerzoDias?: number | null): void {
     assertTransicionValida(this.props.estado, "CONFIRMADA");
     this.props.estado = "CONFIRMADA";
     this.props.fechaProgramada = fecha.toISOString();
+    if (frecuenciaRefuerzoDias) {
+      this.props.proximaVisita = sumarDias(fecha, frecuenciaRefuerzoDias).toISOString();
+    }
   }
 
-  reprogramar(fecha: Date): void {
+  reprogramar(fecha: Date, frecuenciaRefuerzoDias?: number | null): void {
     assertTransicionValida(this.props.estado, "REPROGRAMADA");
     this.props.estado = "REPROGRAMADA";
     this.props.fechaProgramada = fecha.toISOString();
+    if (frecuenciaRefuerzoDias) {
+      this.props.proximaVisita = sumarDias(fecha, frecuenciaRefuerzoDias).toISOString();
+    }
   }
 
-  iniciar(): void {
+  iniciar(ahora?: Date): void {
     assertTransicionValida(this.props.estado, "EN_EJECUCION");
     if (!this.props.tecnicoId) {
       throw new ValidationError("Debes asignar un técnico antes de iniciar la orden");
     }
     this.props.estado = "EN_EJECUCION";
+    this.props.inicioReal = (ahora ?? new Date()).toISOString();
   }
 
   finalizar(observacionFinal: string | null, frecuenciaRefuerzoDias: number | null, ahora: Date): void {
     assertTransicionValida(this.props.estado, "COMPLETADA");
     this.props.estado = "COMPLETADA";
+    this.props.finReal = ahora.toISOString();
     this.props.observacionFinal = observacionFinal?.trim() || null;
     if (frecuenciaRefuerzoDias) {
       this.props.proximaVisita = sumarDias(ahora, frecuenciaRefuerzoDias).toISOString();

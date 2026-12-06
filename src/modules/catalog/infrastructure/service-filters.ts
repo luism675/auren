@@ -12,7 +12,6 @@ export function filtrarServicios(
     .filter((servicio) => {
       if (filtros.estado === "ACTIVOS" && !servicio.activo) return false;
       if (filtros.estado === "INACTIVOS" && servicio.activo) return false;
-      if (filtros.soloCertificado && !servicio.requiereCertificado) return false;
       if (!q) return true;
 
       return (

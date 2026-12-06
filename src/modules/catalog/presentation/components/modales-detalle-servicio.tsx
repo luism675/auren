@@ -1,33 +1,36 @@
 "use client";
 
-import type { ServicioDto } from "../../contracts";
 import { useActualizarServicio } from "../hooks/use-servicios";
 import { ApiError } from "@/shared/presentation/api-client";
-import { Button } from "@/shared/presentation/ui/button";
-import { Dialog } from "@/shared/presentation/ui/dialog";
 import { toast } from "@/shared/presentation/ui/toast";
+import { AlertDialog } from "./alert-dialog-servicio";
+import { useCatalogo } from "./catalogo-provider";
+import { ActionButton, Spinner } from "./ui-primitivos-servicios";
 
-export function ModalConfirmarEstadoServicio({
-  servicio,
-  onClose,
-}: {
-  servicio: ServicioDto | null;
-  onClose: () => void;
-}) {
+export function ModalConfirmarEstadoServicio() {
+  const {
+    state: { servicioEstado },
+    actions: { cerrarCambioEstado },
+  } = useCatalogo();
+
   const actualizarServicio = useActualizarServicio();
-  const desactivando = servicio?.activo ?? false;
+  const desactivando = servicioEstado?.activo ?? false;
+  const pending = actualizarServicio.isPending;
 
   async function handleConfirmar() {
-    if (!servicio) return;
-    const siguienteEstado = !servicio.activo;
+    if (!servicioEstado) return;
+    const siguienteEstado = !servicioEstado.activo;
     try {
-      await actualizarServicio.mutateAsync({ id: servicio.id, input: { activo: siguienteEstado } });
+      await actualizarServicio.mutateAsync({
+        id: servicioEstado.id,
+        input: { activo: siguienteEstado },
+      });
       toast.success(
         siguienteEstado
-          ? `Servicio "${servicio.nombre}" activado`
-          : `Servicio "${servicio.nombre}" desactivado`,
+          ? `Servicio "${servicioEstado.nombre}" activado`
+          : `Servicio "${servicioEstado.nombre}" desactivado`,
       );
-      onClose();
+      cerrarCambioEstado();
     } catch (error) {
       toast.error(
         error instanceof ApiError
@@ -38,54 +41,64 @@ export function ModalConfirmarEstadoServicio({
   }
 
   return (
-    <Dialog
+    <AlertDialog.Root
       size="sm"
-      open={servicio !== null}
-      onClose={onClose}
-      title={desactivando ? "Desactivar servicio" : "Activar servicio"}
+      open={servicioEstado !== null}
+      onClose={cerrarCambioEstado}
+      closeDisabled={pending}
     >
-      {servicio ? (
-        <div className="flex flex-col gap-5">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {desactivando ? (
-              <>
-                El servicio{" "}
-                <span className="font-medium text-foreground">&ldquo;{servicio.nombre}&rdquo;</span>{" "}
-                dejará de aparecer disponible al programar nuevas citas, pero se conservará en el
-                historial.
-              </>
-            ) : (
-              <>
-                El servicio{" "}
-                <span className="font-medium text-foreground">&ldquo;{servicio.nombre}&rdquo;</span>{" "}
-                volverá a estar disponible para programar nuevas citas.
-              </>
-            )}
-          </p>
-          <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:justify-end">
-            <Button
+      {servicioEstado ? (
+        <>
+          <AlertDialog.Header>
+            <AlertDialog.Title>
+              {desactivando ? "Desactivar servicio" : "Activar servicio"}
+            </AlertDialog.Title>
+            <AlertDialog.Description>
+              {desactivando
+                ? `¿Seguro que deseas desactivar "${servicioEstado.nombre}"?`
+                : `¿Deseas activar nuevamente "${servicioEstado.nombre}"?`}
+            </AlertDialog.Description>
+          </AlertDialog.Header>
+
+          <AlertDialog.Body>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {desactivando
+                ? "Dejará de aparecer disponible al programar nuevas citas, pero se conservará en el historial."
+                : "Volverá a estar disponible para programar nuevas citas."}
+            </p>
+          </AlertDialog.Body>
+
+          <AlertDialog.Footer>
+            <ActionButton
               type="button"
               variant="outline"
-              onClick={onClose}
-              disabled={actualizarServicio.isPending}
+              onClick={cerrarCambioEstado}
+              disabled={pending}
+              className="w-full sm:w-auto"
             >
               Cancelar
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               type="button"
               variant={desactivando ? "destructive" : "primary"}
-              onClick={() => void handleConfirmar()}
-              disabled={actualizarServicio.isPending}
+              onClick={() => {
+                void handleConfirmar();
+              }}
+              disabled={pending}
+              className="w-full sm:w-auto"
             >
-              {actualizarServicio.isPending
-                ? "Guardando..."
-                : desactivando
-                  ? "Desactivar servicio"
-                  : "Activar servicio"}
-            </Button>
-          </div>
-        </div>
+              {pending ? <Spinner data-icon="inline-start" /> : null}
+              <span>
+                {pending
+                  ? "Guardando..."
+                  : desactivando
+                    ? "Desactivar servicio"
+                    : "Activar servicio"}
+              </span>
+            </ActionButton>
+          </AlertDialog.Footer>
+        </>
       ) : null}
-    </Dialog>
+    </AlertDialog.Root>
   );
 }

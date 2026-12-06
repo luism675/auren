@@ -1,27 +1,33 @@
 "use client";
 
+import { useId } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, type FieldPath } from "react-hook-form";
-import { crearUsuarioSchema, ROLES, type CrearUsuarioInput, type Rol, type UsuarioDto } from "../../contracts";
+import { useForm, useWatch, type FieldPath } from "react-hook-form";
+import { crearUsuarioSchema, ROLES, type CrearUsuarioInput } from "../../contracts";
 import { useActualizarUsuario, useCrearUsuario } from "../hooks/use-usuarios";
+import {
+  getNombreCompletoEmpleado,
+  mapearErrorApiEmpleado,
+  RESUMEN_ROL_CORTO,
+  ROL_LABELS,
+} from "../lib/formato-empleado";
 import { ApiError } from "@/shared/presentation/api-client";
-import { Button } from "@/shared/presentation/ui/button";
 import { Dialog } from "@/shared/presentation/ui/dialog";
 import { Select } from "@/shared/presentation/ui/select";
 import { toast } from "@/shared/presentation/ui/toast";
+import { useEmpleados } from "./empleados-provider";
 import {
-  Campo,
-  CampoInput,
-  CampoPassword,
-  describedBy,
-  manejarErrorApiPerfil,
-} from "./campo-perfil";
-
-const ROL_LABELS: Record<Rol, string> = {
-  ADMIN: "Administrador",
-  ASESOR: "Asesor",
-  TECNICO: "Operario / Técnico",
-};
+  buildFieldDescribedBy,
+  CampoPasswordEmpleado,
+  CampoTextoEmpleado,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "./ui-campos-empleados";
+import { AlertDialog } from "./ui-overlays-empleados";
+import { ActionButton, Spinner } from "./ui-primitivos-empleados";
 
 const CAMPOS_CREAR: Record<string, FieldPath<CrearUsuarioInput>> = {
   nombre: "nombre",
@@ -33,8 +39,10 @@ const CAMPOS_CREAR: Record<string, FieldPath<CrearUsuarioInput>> = {
 };
 
 function FormCrearEmpleado({ onClose }: { onClose: () => void }) {
+  const formId = useId();
   const crearUsuario = useCrearUsuario();
   const {
+    control,
     register,
     handleSubmit,
     setError,
@@ -42,8 +50,18 @@ function FormCrearEmpleado({ onClose }: { onClose: () => void }) {
   } = useForm<CrearUsuarioInput>({
     resolver: zodResolver(crearUsuarioSchema),
     mode: "onTouched",
-    defaultValues: { nombre: "", apellido: "", email: "", telefono: "", rol: "TECNICO", password: "" },
+    defaultValues: {
+      nombre: "",
+      apellido: "",
+      email: "",
+      telefono: "",
+      rol: "TECNICO",
+      password: "",
+    },
   });
+
+  const rolActual = useWatch({ control, name: "rol" }) ?? "TECNICO";
+  const pending = crearUsuario.isPending;
 
   async function onSubmit(values: CrearUsuarioInput) {
     try {
@@ -51,7 +69,7 @@ function FormCrearEmpleado({ onClose }: { onClose: () => void }) {
       toast.success("Empleado creado correctamente");
       onClose();
     } catch (error) {
-      manejarErrorApiPerfil(
+      mapearErrorApiEmpleado(
         error,
         CAMPOS_CREAR,
         setError,
@@ -62,49 +80,55 @@ function FormCrearEmpleado({ onClose }: { onClose: () => void }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <CampoInput
-          id="emp-create-nombre"
+      <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <CampoTextoEmpleado
+          id={`${formId}-nombre`}
           label="Nombre"
           placeholder="Ej. Carolina"
           autoComplete="given-name"
+          disabled={pending}
           error={errors.nombre?.message}
           {...register("nombre")}
         />
-        <CampoInput
-          id="emp-create-apellido"
+        <CampoTextoEmpleado
+          id={`${formId}-apellido`}
           label="Apellido"
           placeholder="Ej. Mejía Ospina"
           autoComplete="family-name"
+          disabled={pending}
           error={errors.apellido?.message}
           {...register("apellido")}
         />
-        <CampoInput
-          id="emp-create-email"
+        <CampoTextoEmpleado
+          id={`${formId}-email`}
           type="email"
           inputMode="email"
           autoComplete="email"
           label="Correo electrónico"
           placeholder="Ej. carolina@auren.co"
+          disabled={pending}
           error={errors.email?.message}
           {...register("email")}
         />
-        <CampoInput
-          id="emp-create-telefono"
+        <CampoTextoEmpleado
+          id={`${formId}-telefono`}
           type="tel"
           inputMode="tel"
           autoComplete="tel"
           label="Teléfono (opcional)"
           placeholder="Ej. 310 667 8912"
           hint="Se guardan solo los dígitos."
+          disabled={pending}
           error={errors.telefono?.message}
           {...register("telefono")}
         />
-        <Campo id="emp-create-rol" label="Rol" error={errors.rol?.message}>
+        <Field id={`${formId}-rol`} invalid={Boolean(errors.rol)} disabled={pending}>
+          <FieldLabel>Rol</FieldLabel>
           <Select
-            id="emp-create-rol"
+            id={`${formId}-rol`}
+            disabled={pending}
             aria-invalid={Boolean(errors.rol)}
-            aria-describedby={describedBy("emp-create-rol", Boolean(errors.rol))}
+            aria-describedby={buildFieldDescribedBy(`${formId}-rol`, Boolean(errors.rol), true)}
             {...register("rol")}
           >
             {ROLES.map((rol) => (
@@ -113,68 +137,82 @@ function FormCrearEmpleado({ onClose }: { onClose: () => void }) {
               </option>
             ))}
           </Select>
-        </Campo>
-        <CampoPassword
-          id="emp-create-password"
+          <FieldDescription>{RESUMEN_ROL_CORTO[rolActual]}</FieldDescription>
+          <FieldError>{errors.rol?.message}</FieldError>
+        </Field>
+        <CampoPasswordEmpleado
+          id={`${formId}-password`}
           autoComplete="new-password"
           label="Contraseña"
           placeholder="Mínimo 8 caracteres"
-          labelMostrar="Mostrar contraseña"
-          labelOcultar="Ocultar contraseña"
+          disabled={pending}
           error={errors.password?.message}
           {...register("password")}
         />
-      </div>
+      </FieldGroup>
+
       <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:justify-end">
-        <Button
+        <ActionButton
+          type="button"
           variant="outline"
           onClick={onClose}
-          disabled={crearUsuario.isPending}
+          disabled={pending}
           className="w-full sm:w-auto"
         >
           Cancelar
-        </Button>
-        <Button type="submit" disabled={crearUsuario.isPending} className="w-full sm:w-auto">
-          {crearUsuario.isPending ? "Guardando..." : "Crear empleado"}
-        </Button>
+        </ActionButton>
+        <ActionButton type="submit" disabled={pending} className="w-full sm:w-auto">
+          {pending ? <Spinner data-icon="inline-start" /> : null}
+          <span>{pending ? "Guardando..." : "Crear empleado"}</span>
+        </ActionButton>
       </div>
     </form>
   );
 }
 
-export function ModalCrearEmpleado({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ModalCrearEmpleado() {
+  const {
+    state: { crearAbierto },
+    actions: { cerrarCrear },
+  } = useEmpleados();
+
   return (
     <Dialog
-      open={open}
-      onClose={onClose}
+      open={crearAbierto}
+      onClose={cerrarCrear}
       title="Crear empleado"
       description="Registra un administrador, asesor u operario para tu equipo."
       size="md"
     >
-      {open ? <FormCrearEmpleado onClose={onClose} /> : null}
+      {crearAbierto ? <FormCrearEmpleado onClose={cerrarCrear} /> : null}
     </Dialog>
   );
 }
 
-export function ModalConfirmarEstadoEmpleado({
-  empleado,
-  onClose,
-}: {
-  empleado: UsuarioDto | null;
-  onClose: () => void;
-}) {
+export function ModalConfirmarEstadoEmpleado() {
+  const {
+    state: { empleadoEstado },
+    actions: { cerrarCambioEstado },
+  } = useEmpleados();
+
   const actualizarUsuario = useActualizarUsuario();
-  const nombreCompleto = empleado ? `${empleado.nombre} ${empleado.apellido}`.trim() : "";
-  const desactivar = empleado?.activo ?? false;
+  const nombreCompleto = empleadoEstado ? getNombreCompletoEmpleado(empleadoEstado) : "";
+  const desactivar = empleadoEstado?.activo ?? false;
+  const pending = actualizarUsuario.isPending;
 
   async function handleConfirmar() {
-    if (!empleado) return;
+    if (!empleadoEstado) return;
     try {
-      await actualizarUsuario.mutateAsync({ id: empleado.id, input: { activo: !empleado.activo } });
+      await actualizarUsuario.mutateAsync({
+        id: empleadoEstado.id,
+        input: { activo: !empleadoEstado.activo },
+      });
       toast.success(
-        empleado.activo ? `${nombreCompleto} quedó inactivo` : `${nombreCompleto} quedó activo`,
+        empleadoEstado.activo
+          ? `${nombreCompleto} quedó inactivo`
+          : `${nombreCompleto} quedó activo`,
       );
-      onClose();
+      cerrarCambioEstado();
     } catch (error) {
       toast.error(
         error instanceof ApiError
@@ -185,50 +223,62 @@ export function ModalConfirmarEstadoEmpleado({
   }
 
   return (
-    <Dialog
-      open={empleado !== null}
-      onClose={onClose}
+    <AlertDialog.Root
+      open={empleadoEstado !== null}
+      onClose={cerrarCambioEstado}
+      closeDisabled={pending}
       size="sm"
-      title={desactivar ? "Desactivar empleado" : "Activar empleado"}
-      description={
-        empleado
-          ? desactivar
-            ? `¿Seguro que deseas desactivar a ${nombreCompleto}?`
-            : `¿Deseas activar nuevamente a ${nombreCompleto}?`
-          : undefined
-      }
     >
-      {empleado ? (
-        <div className="flex flex-col gap-5">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {desactivar
-              ? `${nombreCompleto} dejará de aparecer disponible para nuevas asignaciones y no podrá acceder al sistema hasta que lo actives de nuevo.`
-              : `${nombreCompleto} volverá a estar activo para ingresar al sistema y recibir asignaciones operativas.`}
-          </p>
-          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-            <Button
+      {empleadoEstado ? (
+        <>
+          <AlertDialog.Header>
+            <AlertDialog.Title>
+              {desactivar ? "Desactivar empleado" : "Activar empleado"}
+            </AlertDialog.Title>
+            <AlertDialog.Description>
+              {desactivar
+                ? `¿Seguro que deseas desactivar a ${nombreCompleto}?`
+                : `¿Deseas activar nuevamente a ${nombreCompleto}?`}
+            </AlertDialog.Description>
+          </AlertDialog.Header>
+
+          <AlertDialog.Body>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {desactivar
+                ? `${nombreCompleto} dejará de aparecer disponible para nuevas asignaciones y no podrá acceder al sistema hasta que lo actives de nuevo.`
+                : `${nombreCompleto} volverá a estar activo para ingresar al sistema y recibir asignaciones operativas.`}
+            </p>
+          </AlertDialog.Body>
+
+          <AlertDialog.Footer>
+            <ActionButton
+              type="button"
               variant="outline"
-              onClick={onClose}
-              disabled={actualizarUsuario.isPending}
+              onClick={cerrarCambioEstado}
+              disabled={pending}
               className="w-full sm:w-auto"
             >
               Cancelar
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
+              type="button"
               variant={desactivar ? "destructive" : "primary"}
               onClick={handleConfirmar}
-              disabled={actualizarUsuario.isPending}
+              disabled={pending}
               className="w-full sm:w-auto"
             >
-              {actualizarUsuario.isPending
-                ? "Guardando..."
-                : desactivar
-                  ? "Desactivar empleado"
-                  : "Activar empleado"}
-            </Button>
-          </div>
-        </div>
+              {pending ? <Spinner data-icon="inline-start" /> : null}
+              <span>
+                {pending
+                  ? "Guardando..."
+                  : desactivar
+                    ? "Desactivar empleado"
+                    : "Activar empleado"}
+              </span>
+            </ActionButton>
+          </AlertDialog.Footer>
+        </>
       ) : null}
-    </Dialog>
+    </AlertDialog.Root>
   );
 }

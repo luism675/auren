@@ -27,12 +27,15 @@ function validarRangoPrecioM2(
 
 export const crearServicioSchema = z
   .object({
-    nombre: z.string().trim().min(3, "El nombre debe tener al menos 3 caracteres"),
-    descripcion: z.string().trim().nullable().default(null),
+    nombre: z
+      .string()
+      .trim()
+      .min(3, "El nombre debe tener al menos 3 caracteres")
+      .max(120, "Máximo 120 caracteres"),
+    descripcion: z.string().trim().max(1000, "Máximo 1000 caracteres").nullable().default(null),
     precioMinM2: precioM2Schema.default(null),
     precioMaxM2: precioM2Schema.default(null),
     frecuenciaRefuerzoDias: z.number().int().positive().nullable().default(null),
-    requiereCertificado: z.boolean().default(true),
   })
   .superRefine(validarRangoPrecioM2);
 
@@ -48,13 +51,16 @@ export interface ServicioDto {
   precioMinM2: number | null;
   precioMaxM2: number | null;
   frecuenciaRefuerzoDias: number | null;
-  requiereCertificado: boolean;
   activo: boolean;
 }
 
 const servicioFormBaseSchema = z.object({
-  nombre: z.string().trim().min(3, "El nombre debe tener al menos 3 caracteres"),
-  descripcion: z.string().trim(),
+  nombre: z
+    .string()
+    .trim()
+    .min(3, "El nombre debe tener al menos 3 caracteres")
+    .max(120, "Máximo 120 caracteres"),
+  descripcion: z.string().trim().max(1000, "Máximo 1000 caracteres"),
   precioMinM2: precioM2Schema,
   precioMaxM2: precioM2Schema,
   frecuenciaRefuerzoDias: z
@@ -62,7 +68,6 @@ const servicioFormBaseSchema = z.object({
     .int("Ingresa un número entero de días")
     .positive("Los días de refuerzo deben ser mayores a 0")
     .nullable(),
-  requiereCertificado: z.boolean(),
 });
 
 export const servicioFormSchema = servicioFormBaseSchema.superRefine(validarRangoPrecioM2);
@@ -82,5 +87,4 @@ export type ActualizarServicioDto = z.output<typeof actualizarServicioSchema>;
 export interface FiltrosServicios {
   q?: string;
   estado?: "TODOS" | "ACTIVOS" | "INACTIVOS";
-  soloCertificado?: boolean;
 }

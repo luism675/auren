@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConflictError, UnauthorizedError } from "@/shared/domain/errors";
 import { Usuario } from "../domain/user";
-import { InMemoryPasswordHasher } from "../infrastructure/in-memory-password-hasher";
 import { InMemorySesionRepository } from "../infrastructure/in-memory-session-repository";
 import { InMemoryTokenGenerator } from "../infrastructure/in-memory-token-generator";
 import { InMemoryUsuarioRepository } from "../infrastructure/in-memory-user-repository";

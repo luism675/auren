@@ -4,7 +4,7 @@ import { InMemoryServicioRepository } from "../infrastructure/in-memory-service-
 import { ListarServicios } from "./list-services";
 
 describe("ListarServicios", () => {
-  it("filtra por estado, certificado y búsqueda textual", async () => {
+  it("filtra por estado y búsqueda textual", async () => {
     const repo = new InMemoryServicioRepository();
     await repo.guardar(
       Servicio.crear({
@@ -14,7 +14,6 @@ describe("ListarServicios", () => {
         precioMinM2: 1500,
         precioMaxM2: 2500,
         frecuenciaRefuerzoDias: 90,
-        requiereCertificado: true,
       }),
     );
     const inactivo = Servicio.crear({
@@ -24,7 +23,6 @@ describe("ListarServicios", () => {
       precioMinM2: null,
       precioMaxM2: null,
       frecuenciaRefuerzoDias: null,
-      requiereCertificado: false,
     });
     inactivo.desactivar();
     await repo.guardar(inactivo);

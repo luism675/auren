@@ -16,7 +16,7 @@ export class ObtenerUsuarioActual {
     private readonly clock: Clock,
   ) {}
 
-  /** Devuelve null en cualquier caso inválido: sesión vencida, revocada o usuario inactivo. */
+  /** Devuelve null en cualquier caso inválido: sesión vencida, inactiva, revocada o usuario inactivo. */
   async ejecutar(token: string | null): Promise<SesionActual | null> {
     if (!token) return null;
 

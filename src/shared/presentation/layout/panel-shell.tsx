@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   Menu,
   Settings,
-  ShieldCheck,
   UserCog,
   Users,
   Wallet,
@@ -24,6 +23,7 @@ import { Badge, type BadgeProps } from "@/shared/presentation/ui/badge";
 import { cn } from "@/shared/presentation/ui/utils";
 import { AccionesHeader } from "./acciones-header";
 import { AvatarPerfilActual } from "./avatar-perfil-selector";
+import { MarcaPanel, type MarcaEmpresaPanel } from "./marca-panel";
 import { useActividadSesion } from "./use-actividad-sesion";
 
 interface NavItem {
@@ -66,10 +66,12 @@ const ROL_BADGE_CONFIG: Record<
 function SidebarContent({
   pathname,
   usuario,
+  marca,
   onNavigate,
 }: {
   pathname: string;
   usuario?: UsuarioPanelResumen | null;
+  marca?: MarcaEmpresaPanel | null;
   onNavigate?: () => void;
 }) {
   const rolEfectivo: Rol = usuario?.rol ?? "ADMIN";
@@ -88,13 +90,7 @@ function SidebarContent({
           onClick={onNavigate}
           className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <ShieldCheck className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold tracking-[-0.01em]">Auren Control</p>
-            <p className="truncate text-xs text-muted-foreground">Fumigación y plagas</p>
-          </div>
+          <MarcaPanel marca={marca} />
         </Link>
 
         {visibleItems.length > 0 ? (
@@ -171,9 +167,11 @@ function SidebarContent({
 export function PanelShell({
   children,
   usuario,
+  marca,
 }: {
   children: React.ReactNode;
   usuario?: UsuarioPanelResumen | null;
+  marca?: MarcaEmpresaPanel | null;
 }) {
   const pathname = usePathname();
   useActividadSesion(pathname);
@@ -194,11 +192,11 @@ export function PanelShell({
   }, []);
 
   return (
-    <div className="min-h-dvh bg-background p-3 sm:p-4 md:h-dvh md:overflow-hidden lg:p-5">
+    <div className="relative min-h-dvh bg-background p-3 sm:p-4 md:h-dvh md:overflow-hidden lg:p-5">
       <div className="flex w-full gap-5 md:h-full md:min-h-0">
         <aside className="hidden w-60 shrink-0 lg:block lg:h-full">
           <div className="h-full rounded-2xl border border-border bg-card shadow-card">
-            <SidebarContent pathname={pathname} usuario={usuario} />
+            <SidebarContent pathname={pathname} usuario={usuario} marca={marca} />
           </div>
         </aside>
 
@@ -225,6 +223,7 @@ export function PanelShell({
               <SidebarContent
                 pathname={pathname}
                 usuario={usuario}
+                marca={marca}
                 onNavigate={() => setMobileMenuOpen(false)}
               />
             </div>
@@ -246,10 +245,7 @@ export function PanelShell({
                 href="/resumen"
                 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground lg:hidden"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                  <ShieldCheck className="h-4 w-4" />
-                </span>
-                <span className="truncate">Auren Control</span>
+                <MarcaPanel marca={marca} compacta />
               </Link>
             </div>
 

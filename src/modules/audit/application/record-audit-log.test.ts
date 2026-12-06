@@ -80,4 +80,61 @@ describe("RegistrarAuditoria", () => {
       }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
+
+  it("acota textos sobredimensionados sin descartar el evento de auditoría", async () => {
+    const repo = new InMemoryLogAuditoriaRepository();
+    const useCase = new RegistrarAuditoria(repo, fixedIds, fixedClock);
+
+    const dto = await useCase.ejecutar({
+      usuarioId: "user-1",
+      usuarioNombre: "A".repeat(300),
+      usuarioRol: "ADMIN",
+      accion: "ACTUALIZAR",
+      modulo: "clientes",
+      entidadTipo: "Cliente",
+      entidadId: "cli-1",
+      entidadEtiqueta: "E".repeat(400),
+      resumen: "R".repeat(800),
+      ip: "1".repeat(120),
+    });
+
+    expect(dto.usuarioNombre.length).toBe(160);
+    expect(dto.entidadEtiqueta.length).toBe(200);
+    expect(dto.resumen.length).toBe(500);
+    expect(dto.ip.length).toBe(64);
+    expect(dto.resumen.endsWith("…")).toBe(true);
+  });
+
+  it("permite registrar eventos en los módulos configuracion, retencion y portal", async () => {
+    const repo = new InMemoryLogAuditoriaRepository();
+    let seq = 0;
+    const seqIds: IdGenerator = {
+      nuevo: () => `audit-mod-${++seq}`,
+    };
+    const useCase = new RegistrarAuditoria(repo, seqIds, fixedClock);
+
+    const modulos = ["configuracion", "retencion", "portal"] as const;
+    for (const modulo of modulos) {
+      const dto = await useCase.ejecutar({
+        usuarioId: "user-1",
+        usuarioNombre: "Carolina Mejía",
+        usuarioRol: "ADMIN",
+        accion: "ACTUALIZAR",
+        modulo,
+        entidadTipo: "Configuracion",
+        entidadId: `ent-${modulo}`,
+        entidadEtiqueta: `Registro ${modulo}`,
+        resumen: `Actualizó registro en ${modulo}`,
+        ip: "127.0.0.1",
+      });
+      expect(dto.modulo).toBe(modulo);
+    }
+
+    const guardados = await repo.listar();
+    expect(guardados.map((l) => l.toDto().modulo).sort()).toEqual([
+      "configuracion",
+      "portal",
+      "retencion",
+    ]);
+  });
 });

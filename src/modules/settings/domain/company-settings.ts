@@ -9,7 +9,6 @@ export interface ConfiguracionEmpresaSnapshot {
   direccion: string | null;
   logoRuta: string | null;
   colorPrimario: string;
-  textoCertificado: string | null;
   diasVigenciaPortal: number;
   politicaDatosUrl: string | null;
   correoHabeasData: string | null;
@@ -24,7 +23,6 @@ export interface CambiosConfiguracion {
   correo: string;
   direccion: string;
   colorPrimario: string;
-  textoCertificado: string;
   diasVigenciaPortal: number;
   politicaDatosUrl: string;
   correoHabeasData: string;
@@ -80,7 +78,6 @@ export class ConfiguracionEmpresa {
     this.props.correo = textoOpcional(cambios.correo);
     this.props.direccion = textoOpcional(cambios.direccion);
     this.props.colorPrimario = color;
-    this.props.textoCertificado = textoOpcional(cambios.textoCertificado);
     this.props.diasVigenciaPortal = cambios.diasVigenciaPortal;
     this.props.politicaDatosUrl = textoOpcional(cambios.politicaDatosUrl);
     this.props.correoHabeasData = textoOpcional(cambios.correoHabeasData);

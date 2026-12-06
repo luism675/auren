@@ -15,9 +15,12 @@ import { IniciarSesion } from "./application/sign-in";
 import { ListarTecnicos } from "./application/list-technicians";
 import { ListarUsuarios } from "./application/list-users";
 import { ReactivarCuenta } from "./application/reactivate-account";
+import { RegistrarActividadSesion } from "./application/record-session-activity";
+import { RefrescarSesion } from "./application/refresh-session";
 import { RegistrarUsuario } from "./application/register-user";
 import type { TecnicoResumenDto } from "./contracts";
 import { CryptoTokenGenerator } from "./infrastructure/crypto-token-generator";
+import { InMemoryLoginRateLimiter } from "./infrastructure/in-memory-login-rate-limiter";
 import { PrismaSesionRepository } from "./infrastructure/prisma-session-repository";
 import { PrismaUsuarioRepository } from "./infrastructure/prisma-user-repository";
 
@@ -37,9 +40,21 @@ export function makeIdentity() {
   const tokens = new CryptoTokenGenerator();
   const tokenHasher = new Sha256TokenHasher();
   const clock = new SystemClock();
+  const loginRateLimiter = new InMemoryLoginRateLimiter();
 
   return {
-    iniciarSesion: new IniciarSesion(usuarios, sesiones, hasher, ids, tokens, tokenHasher, clock),
+    iniciarSesion: new IniciarSesion(
+      usuarios,
+      sesiones,
+      hasher,
+      ids,
+      tokens,
+      tokenHasher,
+      clock,
+      loginRateLimiter,
+    ),
+    refrescarSesion: new RefrescarSesion(usuarios, sesiones, ids, tokens, tokenHasher, clock),
+    registrarActividadSesion: new RegistrarActividadSesion(sesiones, tokenHasher, clock),
     registrarUsuario: new RegistrarUsuario(
       usuarios,
       sesiones,
@@ -58,7 +73,7 @@ export function makeIdentity() {
       tokenHasher,
       clock,
     ),
-    cerrarSesion: new CerrarSesion(sesiones, tokenHasher),
+    cerrarSesion: new CerrarSesion(sesiones, tokenHasher, clock),
     obtenerUsuarioActual: new ObtenerUsuarioActual(usuarios, sesiones, tokenHasher, clock),
     obtenerUsuario: new ObtenerUsuario(usuarios),
     crearUsuario: new CrearUsuario(usuarios, hasher, ids, clock),

@@ -13,7 +13,6 @@ const dtoBase = {
   correo: "hola@valle.co",
   direccion: "Calle 10 # 20-30",
   colorPrimario: "#0f766e",
-  textoCertificado: "Certificado emitido bajo responsabilidad de la empresa.",
   diasVigenciaPortal: 45,
   politicaDatosUrl: "https://valle.co/datos",
   correoHabeasData: "datos@valle.co",

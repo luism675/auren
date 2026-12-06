@@ -39,6 +39,14 @@ export class CrearOrden {
       }
     }
 
+    const ordenOrigenId = dto.ordenOrigenId?.trim() || null;
+    if (ordenOrigenId) {
+      const origen = await this.repo.buscarPorId(ordenOrigenId);
+      if (!origen) {
+        throw new NotFoundError("La orden de origen no existe");
+      }
+    }
+
     const brutoFecha = dto.fechaProgramada.trim();
     const fechaProgramada = brutoFecha ? parseFechaColombia(brutoFecha) : null;
     if (brutoFecha && !fechaProgramada) {
@@ -62,6 +70,7 @@ export class CrearOrden {
       valorPagado: dto.valorPagado,
       observaciones: dto.observaciones,
       frecuenciaRefuerzoDias: servicio.frecuenciaRefuerzoDias,
+      ordenOrigenId,
       ahora: this.clock.ahora(),
     });
 

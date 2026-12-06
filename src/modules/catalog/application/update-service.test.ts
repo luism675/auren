@@ -18,7 +18,6 @@ describe("ActualizarServicio", () => {
         precioMinM2: 1500,
         precioMaxM2: 2500,
         frecuenciaRefuerzoDias: 90,
-        requiereCertificado: true,
       }),
     );
 
@@ -45,7 +44,6 @@ describe("ActualizarServicio", () => {
         precioMinM2: 2000,
         precioMaxM2: 3500,
         frecuenciaRefuerzoDias: 90,
-        requiereCertificado: true,
       }),
     );
 
@@ -64,7 +62,6 @@ describe("ActualizarServicio", () => {
         precioMinM2: 1500,
         precioMaxM2: 2500,
         frecuenciaRefuerzoDias: 90,
-        requiereCertificado: true,
       }),
     );
     await repo.guardar(
@@ -75,7 +72,6 @@ describe("ActualizarServicio", () => {
         precioMinM2: 1800,
         precioMaxM2: 3200,
         frecuenciaRefuerzoDias: 30,
-        requiereCertificado: true,
       }),
     );
 

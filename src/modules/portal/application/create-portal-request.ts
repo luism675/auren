@@ -1,6 +1,9 @@
 import { NotFoundError } from "@/shared/domain/errors";
 import type { SolicitarServicioPortalDto } from "../contracts";
-import type { PortalServiciosQuery } from "../domain/portal-ports";
+import type {
+  PortalOrdenCommand,
+  PortalServiciosQuery,
+} from "../domain/portal-ports";
 import type { PortalRepository } from "../domain/portal-repository";
 import { obtenerPortalPorToken } from "./resolve-portal";
 
@@ -8,6 +11,7 @@ export class CrearSolicitudPortal {
   constructor(
     private readonly repo: PortalRepository,
     private readonly serviciosQuery: PortalServiciosQuery,
+    private readonly ordenCommand: PortalOrdenCommand,
   ) {}
 
   async ejecutar(
@@ -22,17 +26,16 @@ export class CrearSolicitudPortal {
       throw new NotFoundError("No encontramos el servicio seleccionado");
     }
 
-    const numero = await this.repo.siguienteNumeroSolicitud();
-    portal.registrarSolicitud({
-      ordenNumero: numero,
+    const res = await this.ordenCommand.crearOrden({
+      clienteId: portal.clienteId,
       sedeId: dto.sedeId,
-      servicioNombre: servicio.nombre,
-      fechaPreferida: dto.fechaPreferida,
+      servicioId: dto.servicioId,
+      fechaPreferida: dto.fechaPreferida.trim() || null,
+      notas: dto.notas,
     });
-    await this.repo.guardar(portal);
 
     return {
-      ordenNumero: numero,
+      ordenNumero: res.ordenNumero,
       mensaje:
         "Su solicitud fue registrada. Nuestro equipo confirmará la visita muy pronto.",
     };

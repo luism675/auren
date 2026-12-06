@@ -42,7 +42,7 @@ export function useActualizarCliente(id: string) {
     mutationFn: (input: ActualizarClienteInput) => patchActualizarCliente(id, input),
     onSuccess: (data) => {
       qc.setQueryData(["clientes", "detail", id], data);
-      void qc.invalidateQueries({ queryKey: ["clientes", "list"] });
+      return qc.invalidateQueries({ queryKey: ["clientes", "list"] });
     },
   });
 }
@@ -53,7 +53,7 @@ export function useArchivarCliente() {
     mutationFn: (id: string) => deleteArchivarCliente(id),
     onSuccess: (_data, id) => {
       qc.removeQueries({ queryKey: ["clientes", "detail", id] });
-      void qc.invalidateQueries({ queryKey: ["clientes", "list"] });
+      return qc.invalidateQueries({ queryKey: ["clientes", "list"] });
     },
   });
 }

@@ -9,6 +9,7 @@ describe("ListarMovimientosCaja", () => {
     const repo = new InMemoryCobroRepository();
     await repo.guardar(
       Cobro.restaurar({
+        facturaRuta: null,
         id: "c-1",
         cobroId: "c-1",
         ordenId: "o-1",
@@ -29,6 +30,7 @@ describe("ListarMovimientosCaja", () => {
     );
     await repo.guardar(
       Cobro.restaurar({
+        facturaRuta: null,
         id: "c-3",
         cobroId: "c-3",
         ordenId: "o-3",
@@ -70,5 +72,55 @@ describe("ListarMovimientosCaja", () => {
     expect(res.resumen.totalProyectado).toBe(620000);
 
     await expect(uc.ejecutar({}, { id: "tec-1", rol: "TECNICO" })).rejects.toThrow(ForbiddenError);
+  });
+
+  it("busca por referencia de abonos e imputa diferencia legacy en porMetodo para cuadrar con enCaja", async () => {
+    const repo = new InMemoryCobroRepository();
+    await repo.guardar(
+      Cobro.restaurar({
+        facturaRuta: null,
+        id: "c-legacy",
+        cobroId: "c-legacy",
+        ordenId: "o-legacy",
+        ordenNumero: 2001,
+        ordenEstado: "COMPLETADA",
+        estadoCaja: "PARCIAL",
+        clienteNombre: "Cliente Legacy",
+        clienteTelefono: "3004445566",
+        servicioNombre: "Control plagas",
+        fechaServicio: null,
+        valor: 300000,
+        valorPagado: 200000,
+        metodo: "EFECTIVO",
+        referencia: null,
+        numeroFactura: null,
+        pagadoEn: "2026-11-22T15:00:00.000Z",
+        abonos: [
+          {
+            id: "ab-1",
+            monto: 80000,
+            metodo: "TRANSFERENCIA",
+            referencia: "REF-ABONO-99",
+            pagadoEn: "2026-11-22T15:00:00.000Z",
+          },
+        ],
+      }),
+    );
+
+    const uc = new ListarMovimientosCaja(repo);
+    const res = await uc.ejecutar({}, { id: "admin-1", rol: "ADMIN" });
+
+    const sumaPorMetodo = res.resumen.porMetodo.reduce((acc, item) => acc + item.total, 0);
+    expect(res.resumen.enCaja).toBe(200000);
+    expect(sumaPorMetodo).toBe(res.resumen.enCaja);
+    expect(res.resumen.porMetodo.find((m) => m.metodo === "TRANSFERENCIA")?.total).toBe(80000);
+    expect(res.resumen.porMetodo.find((m) => m.metodo === "EFECTIVO")?.total).toBe(120000);
+
+    const porReferenciaAbono = await uc.ejecutar(
+      { q: "ref-abono-99" },
+      { id: "admin-1", rol: "ADMIN" },
+    );
+    expect(porReferenciaAbono.items).toHaveLength(1);
+    expect(porReferenciaAbono.items[0]?.id).toBe("c-legacy");
   });
 });

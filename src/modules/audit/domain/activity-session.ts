@@ -16,12 +16,20 @@ export interface SesionActividadSnapshot {
   accionesCount: number;
 }
 
-function validarTextoRequerido(valor: string, mensaje: string): string {
+export const LIMITES_SESION = {
+  usuarioNombre: 160,
+  usuarioEmail: 254,
+  ip: 64,
+  dispositivo: 200,
+} as const;
+
+function acotarTextoRequerido(valor: string, max: number, mensaje: string): string {
   const limpio = valor.trim();
   if (!limpio) {
     throw new ValidationError(mensaje);
   }
-  return limpio;
+  if (limpio.length <= max) return limpio;
+  return `${limpio.slice(0, max - 1)}…`;
 }
 
 function validarNoNegativo(valor: number, mensaje: string): void {
@@ -40,10 +48,22 @@ export class SesionActividad {
 
     return new SesionActividad({
       ...input,
-      usuarioNombre: validarTextoRequerido(input.usuarioNombre, "El nombre de usuario es requerido"),
-      usuarioEmail: validarTextoRequerido(input.usuarioEmail, "El correo de usuario es requerido"),
-      ip: validarTextoRequerido(input.ip, "La dirección IP es requerida"),
-      dispositivo: validarTextoRequerido(input.dispositivo, "El dispositivo es requerido"),
+      usuarioNombre: acotarTextoRequerido(
+        input.usuarioNombre,
+        LIMITES_SESION.usuarioNombre,
+        "El nombre de usuario es requerido",
+      ),
+      usuarioEmail: acotarTextoRequerido(
+        input.usuarioEmail,
+        LIMITES_SESION.usuarioEmail,
+        "El correo de usuario es requerido",
+      ),
+      ip: acotarTextoRequerido(input.ip, LIMITES_SESION.ip, "La dirección IP es requerida"),
+      dispositivo: acotarTextoRequerido(
+        input.dispositivo,
+        LIMITES_SESION.dispositivo,
+        "El dispositivo es requerido",
+      ),
     });
   }
 

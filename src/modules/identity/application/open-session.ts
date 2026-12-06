@@ -10,6 +10,11 @@ export interface SesionAbierta {
   expiraEn: Date;
 }
 
+export interface MetadataSesion {
+  ip?: string | null;
+  dispositivo?: string | null;
+}
+
 /** Abre una sesión nueva: el token en claro vuelve al llamador, su hash queda guardado. */
 export async function abrirSesion(deps: {
   sesiones: SesionRepository;
@@ -18,9 +23,11 @@ export async function abrirSesion(deps: {
   tokenHasher: TokenHasher;
   clock: Clock;
   usuarioId: string;
+  meta?: MetadataSesion;
 }): Promise<SesionAbierta> {
+  const ahora = deps.clock.ahora();
   const token = deps.tokens.generar();
-  const expiraEn = new Date(deps.clock.ahora().getTime() + DURACION_SESION_MS);
+  const expiraEn = new Date(ahora.getTime() + DURACION_SESION_MS);
 
   await deps.sesiones.guardar(
     Sesion.crear({
@@ -28,6 +35,10 @@ export async function abrirSesion(deps: {
       usuarioId: deps.usuarioId,
       tokenHash: deps.tokenHasher.hashear(token),
       expiraEn,
+      ultimaActividadEn: ahora,
+      ultimaRuta: null,
+      ip: deps.meta?.ip ?? null,
+      dispositivo: deps.meta?.dispositivo ?? null,
     }),
   );
 

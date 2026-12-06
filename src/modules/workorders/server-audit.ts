@@ -1,0 +1,91 @@
+import { makeAuditoriaRecorder, type RegistrarAuditoriaInput } from "@/modules/audit";
+import type { Actor } from "@/shared/application/actor";
+import type { OrdenListaDto } from "./contracts";
+
+function snapshotOrden(o: OrdenListaDto) {
+  return {
+    numero: o.numero,
+    estado: o.estado,
+    cliente: o.cliente.nombre,
+    servicio: o.servicio.nombre,
+    sede: o.sede.nombre ?? o.sede.direccion,
+    municipio: o.sede.municipio,
+    tecnico: o.tecnico ? o.tecnico.nombre : null,
+    fechaProgramada: o.fechaProgramada,
+    valorCotizado: o.valorCotizado,
+    descuentoValor: o.descuentoValor,
+    totalFinal: o.totalFinal,
+    cuponCodigo: o.cuponCodigo,
+    metodoPagoAcordado: o.metodoPagoAcordado,
+    estadoPago: o.estadoPago,
+    valorPagado: o.valorPagado,
+    saldoPendiente: o.saldoPendiente,
+    observaciones: o.observaciones,
+    observacionFinal: o.observacionFinal ?? null,
+    proximaVisita: o.proximaVisita,
+  };
+}
+
+const registrar = (input: RegistrarAuditoriaInput) => makeAuditoriaRecorder().registrar(input);
+
+export async function auditarOrdenCreada(actor: Actor, creada: OrdenListaDto, ip: string) {
+  const etiqueta = `OS-${creada.numero}`;
+  await registrar({
+    usuarioId: actor.id,
+    usuarioRol: actor.rol,
+    accion: "CREAR",
+    modulo: "ordenes",
+    entidadTipo: "OrdenServicio",
+    entidadId: creada.id,
+    entidadEtiqueta: etiqueta,
+    resumen: `Creó la cita ${etiqueta} para ${creada.cliente.nombre}`,
+    antes: null,
+    despues: snapshotOrden(creada),
+    ip,
+  });
+}
+
+export async function auditarOrdenActualizada(
+  actor: Actor,
+  antes: OrdenListaDto | null,
+  actualizada: OrdenListaDto,
+  ip: string,
+) {
+  const etiqueta = `OS-${actualizada.numero}`;
+  await registrar({
+    usuarioId: actor.id,
+    usuarioRol: actor.rol,
+    accion: "ACTUALIZAR",
+    modulo: "ordenes",
+    entidadTipo: "OrdenServicio",
+    entidadId: actualizada.id,
+    entidadEtiqueta: etiqueta,
+    resumen: `Actualizó la cita ${etiqueta}`,
+    antes: antes ? snapshotOrden(antes) : null,
+    despues: snapshotOrden(actualizada),
+    ip,
+  });
+}
+
+export async function auditarEstadoOrden(
+  actor: Actor,
+  verbo: string,
+  antes: OrdenListaDto | null,
+  actualizada: OrdenListaDto,
+  ip: string,
+) {
+  const etiqueta = `OS-${actualizada.numero}`;
+  await registrar({
+    usuarioId: actor.id,
+    usuarioRol: actor.rol,
+    accion: "ESTADO",
+    modulo: "ordenes",
+    entidadTipo: "OrdenServicio",
+    entidadId: actualizada.id,
+    entidadEtiqueta: etiqueta,
+    resumen: `${verbo} la cita ${etiqueta}`,
+    antes: antes ? snapshotOrden(antes) : null,
+    despues: snapshotOrden(actualizada),
+    ip,
+  });
+}

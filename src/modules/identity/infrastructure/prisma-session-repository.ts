@@ -14,6 +14,11 @@ interface FilaSesionPrisma {
   refreshTokenHash: string;
   expiraEn: Date;
   revocada: boolean;
+  ultimaActividadEn: Date;
+  ultimaRuta: string | null;
+  ip: string | null;
+  dispositivo: string | null;
+  cerradaEn: Date | null;
   usuario: {
     publicId: string;
   };
@@ -26,6 +31,11 @@ function aEntidad(fila: FilaSesionPrisma): Sesion {
     tokenHash: fila.refreshTokenHash,
     expiraEn: fila.expiraEn,
     revocada: fila.revocada,
+    ultimaActividadEn: fila.ultimaActividadEn,
+    ultimaRuta: fila.ultimaRuta,
+    ip: fila.ip,
+    dispositivo: fila.dispositivo,
+    cerradaEn: fila.cerradaEn,
   });
 }
 
@@ -40,12 +50,22 @@ export class PrismaSesionRepository implements SesionRepository {
         refreshTokenHash: props.tokenHash,
         expiraEn: props.expiraEn,
         revocada: props.revocada,
+        ultimaActividadEn: props.ultimaActividadEn,
+        ultimaRuta: props.ultimaRuta,
+        ip: props.ip,
+        dispositivo: props.dispositivo,
+        cerradaEn: props.cerradaEn,
         usuario: { connect: { publicId: props.usuarioId } },
       },
       update: {
         refreshTokenHash: props.tokenHash,
         expiraEn: props.expiraEn,
         revocada: props.revocada,
+        ultimaActividadEn: props.ultimaActividadEn,
+        ultimaRuta: props.ultimaRuta,
+        ip: props.ip,
+        dispositivo: props.dispositivo,
+        cerradaEn: props.cerradaEn,
       },
     });
   }
@@ -74,7 +94,7 @@ export class PrismaSesionRepository implements SesionRepository {
         usuario: { publicId: usuarioId },
         revocada: false,
       },
-      data: { revocada: true },
+      data: { revocada: true, cerradaEn: new Date() },
     });
   }
 }

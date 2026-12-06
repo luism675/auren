@@ -7,7 +7,6 @@ export interface ServicioSnapshot {
   precioMinM2: number | null;
   precioMaxM2: number | null;
   frecuenciaRefuerzoDias: number | null;
-  requiereCertificado: boolean;
   activo: boolean;
 }
 
@@ -17,7 +16,6 @@ export interface CambiosServicio {
   precioMinM2?: number | null;
   precioMaxM2?: number | null;
   frecuenciaRefuerzoDias?: number | null;
-  requiereCertificado?: boolean;
   activo?: boolean;
 }
 
@@ -94,9 +92,6 @@ export class Servicio {
     }
     if (cambios.frecuenciaRefuerzoDias !== undefined) {
       this.props.frecuenciaRefuerzoDias = cambios.frecuenciaRefuerzoDias;
-    }
-    if (cambios.requiereCertificado !== undefined) {
-      this.props.requiereCertificado = cambios.requiereCertificado;
     }
     if (cambios.activo !== undefined) {
       this.props.activo = cambios.activo;

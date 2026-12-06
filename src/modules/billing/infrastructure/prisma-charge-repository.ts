@@ -16,8 +16,27 @@ function esUuidValido(valor: string): boolean {
 const INCLUDE_ORDEN = {
   cliente: { select: { tipo: true, nombre: true, apellido: true, telefono: true } },
   servicio: { select: { nombre: true } },
-  cobro: true,
+  cobro: {
+    include: {
+      abonos: { orderBy: { pagadoEn: "asc" } },
+      comprobantes: { orderBy: { createdAt: "asc" } },
+    },
+  },
 } as const;
+
+interface FilaAbonoPrisma {
+  publicId: string;
+  monto: { toNumber(): number };
+  metodo: string;
+  referencia: string | null;
+  pagadoEn: Date;
+}
+
+interface FilaComprobantePrisma {
+  publicId: string;
+  ruta: string;
+  createdAt: Date;
+}
 
 interface FilaCobroPrisma {
   publicId: string;
@@ -27,7 +46,10 @@ interface FilaCobroPrisma {
   estado: string;
   referencia: string | null;
   numeroFactura: string | null;
+  facturaRuta: string | null;
   pagadoEn: Date | null;
+  abonos: FilaAbonoPrisma[];
+  comprobantes: FilaComprobantePrisma[];
 }
 
 interface FilaOrdenConCobro {
@@ -72,7 +94,20 @@ function desdeOrdenConCobro(orden: FilaOrdenConCobro): Cobro | null {
       metodo: (cobro.metodo as MetodoPagoDominio | null) ?? null,
       referencia: cobro.referencia,
       numeroFactura: cobro.numeroFactura,
+      facturaRuta: cobro.facturaRuta,
       pagadoEn: cobro.pagadoEn ? cobro.pagadoEn.toISOString() : null,
+      abonos: cobro.abonos.map((a) => ({
+        id: a.publicId,
+        monto: a.monto.toNumber(),
+        metodo: a.metodo as MetodoPagoDominio,
+        referencia: a.referencia,
+        pagadoEn: a.pagadoEn.toISOString(),
+      })),
+      comprobantes: cobro.comprobantes.map((c) => ({
+        id: c.publicId,
+        ruta: c.ruta,
+        createdAt: c.createdAt.toISOString(),
+      })),
     });
   }
 
@@ -105,6 +140,7 @@ function desdeOrdenConCobro(orden: FilaOrdenConCobro): Cobro | null {
     metodo: (orden.metodoPagoAcordado as MetodoPagoDominio | null) ?? null,
     referencia: null,
     numeroFactura: null,
+    facturaRuta: null,
     pagadoEn: tieneAbonoInicial ? orden.createdAt.toISOString() : null,
   });
 }
@@ -133,17 +169,70 @@ export class PrismaCobroRepository implements CobroRepository {
       estado: d.estadoCaja,
       referencia: d.referencia,
       numeroFactura: d.numeroFactura,
+      facturaRuta: d.facturaRuta,
       pagadoEn: d.pagadoEn ? new Date(d.pagadoEn) : null,
     };
 
-    await prisma.cobro.upsert({
-      where: { ordenId: orden.id },
-      create: {
-        publicId: d.cobroId ?? d.id,
-        ordenId: orden.id,
-        ...datos,
-      },
-      update: datos,
+    await prisma.$transaction(async (tx) => {
+      const guardado = await tx.cobro.upsert({
+        where: { ordenId: orden.id },
+        create: {
+          publicId: d.cobroId ?? d.id,
+          ordenId: orden.id,
+          ...datos,
+        },
+        update: datos,
+        select: { id: true },
+      });
+
+      const abonos = d.abonos ?? [];
+      if (abonos.length > 0) {
+        const existentes = await tx.abonoCobro.findMany({
+          where: { cobroId: guardado.id },
+          select: { publicId: true },
+        });
+        const idsExistentes = new Set(existentes.map((e) => e.publicId));
+        const nuevosAbonos = abonos.filter((a) => !idsExistentes.has(a.id));
+        if (nuevosAbonos.length > 0) {
+          await tx.abonoCobro.createMany({
+            data: nuevosAbonos.map((a) => ({
+              publicId: a.id,
+              cobroId: guardado.id,
+              monto: a.monto,
+              metodo: a.metodo,
+              referencia: a.referencia,
+              pagadoEn: new Date(a.pagadoEn),
+            })),
+          });
+        }
+      }
+
+      const comprobantes = d.comprobantes ?? [];
+      const idsDeseados = comprobantes.map((c) => c.id);
+      await tx.comprobanteCobro.deleteMany({
+        where: {
+          cobroId: guardado.id,
+          ...(idsDeseados.length > 0 ? { publicId: { notIn: idsDeseados } } : {}),
+        },
+      });
+      if (comprobantes.length > 0) {
+        const existentes = await tx.comprobanteCobro.findMany({
+          where: { cobroId: guardado.id },
+          select: { publicId: true },
+        });
+        const idsExistentes = new Set(existentes.map((e) => e.publicId));
+        const nuevos = comprobantes.filter((c) => !idsExistentes.has(c.id));
+        if (nuevos.length > 0) {
+          await tx.comprobanteCobro.createMany({
+            data: nuevos.map((c) => ({
+              publicId: c.id,
+              cobroId: guardado.id,
+              ruta: c.ruta,
+              createdAt: new Date(c.createdAt),
+            })),
+          });
+        }
+      }
     });
   }
 

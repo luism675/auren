@@ -69,7 +69,6 @@ const depsBase = (): {
         precioMinM2: 1500,
         precioMaxM2: 2500,
         frecuenciaRefuerzoDias: 90,
-        requiereCertificado: true,
         activo: true,
       };
     },
@@ -210,5 +209,29 @@ describe("CrearOrden", () => {
     await expect(
       uc.ejecutar({ ...inputBase, fechaProgramada: "fecha-mala" }, { id: "asesor-1", rol: "ASESOR" }),
     ).rejects.toThrow(ValidationError);
+  });
+
+  it("vincula ordenOrigenId cuando la orden origen existe y lanza 404 si no existe", async () => {
+    const repo = new InMemoryOrdenRepository();
+    let seq = 0;
+    const seqIds: IdGenerator = { nuevo: () => `ord-${++seq}` };
+    const uc = new CrearOrden(repo, depsBase(), seqIds, clock);
+
+    const origen = await uc.ejecutar(inputBase, { id: "asesor-1", rol: "ASESOR" });
+    const refuerzo = await uc.ejecutar(
+      { ...inputBase, ordenOrigenId: origen.id },
+      { id: "asesor-1", rol: "ASESOR" },
+    );
+
+    expect(refuerzo.ordenOrigenId).toBe(origen.id);
+    const guardada = await repo.buscarPorId(refuerzo.id);
+    expect(guardada?.ordenOrigenId).toBe(origen.id);
+
+    await expect(
+      uc.ejecutar(
+        { ...inputBase, ordenOrigenId: "no-existe" },
+        { id: "asesor-1", rol: "ASESOR" },
+      ),
+    ).rejects.toThrow(NotFoundError);
   });
 });

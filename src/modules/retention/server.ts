@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { makeAuditoriaRecorder, type RegistrarAuditoriaInput } from "@/modules/audit";
 import { requireRole } from "@/modules/identity";
-import { handle, json, readJson } from "@/shared/presentation/http";
+import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
 import { makeRetention } from "./composition";
 import { actualizarReferidoSchema, ESTADOS_REFERIDO } from "./contracts";
 
@@ -28,6 +29,8 @@ const referidosQuerySchema = z.object({
     .optional()
     .catch("TODOS"),
 });
+
+const MODULO_RETENCION: RegistrarAuditoriaInput["modulo"] = "retencion";
 
 export const retencionPorVencer = {
   GET: handle(async (req) => {
@@ -57,7 +60,37 @@ export const valoracionAtender = {
   PATCH: handle(async (req, ctx) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const { id } = idParamSchema.parse(await ctx.params);
-    return json(await makeRetention().atenderValoracion.ejecutar(id, actor));
+    const app = makeRetention();
+    const antes = await app.listarValoraciones
+      .ejecutar({ filtro: "TODAS" }, actor)
+      .then((res) => res.items.find((item) => item.id === id) ?? null)
+      .catch(() => null);
+    const actualizada = await app.atenderValoracion.ejecutar(id, actor);
+    const etiqueta = `OS-${actualizada.ordenNumero} · ${actualizada.clienteNombre}`;
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: "ESTADO",
+      modulo: MODULO_RETENCION,
+      entidadTipo: "Valoracion",
+      entidadId: actualizada.id,
+      entidadEtiqueta: etiqueta,
+      resumen: `Marcó como atendida la valoración de ${etiqueta}`,
+      antes: antes
+        ? {
+            atendidaEn: antes.atendidaEn,
+            conforme: antes.conforme,
+            puntaje: antes.puntaje,
+          }
+        : null,
+      despues: {
+        atendidaEn: actualizada.atendidaEn,
+        conforme: actualizada.conforme,
+        puntaje: actualizada.puntaje,
+      },
+      ip: extractClientIp(req),
+    });
+    return json(actualizada);
   }),
 };
 
@@ -78,6 +111,36 @@ export const referidoPorId = {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const { id } = idParamSchema.parse(await ctx.params);
     const dto = actualizarReferidoSchema.parse(await readJson(req));
-    return json(await makeRetention().actualizarReferido.ejecutar(id, dto, actor));
+    const app = makeRetention();
+    const antes = await app.listarReferidos
+      .ejecutar({ estado: "TODOS" }, actor)
+      .then((res) => res.items.find((item) => item.id === id) ?? null)
+      .catch(() => null);
+    const actualizado = await app.actualizarReferido.ejecutar(id, dto, actor);
+    const etiqueta = `${actualizado.nombre} (${actualizado.telefono})`;
+    await makeAuditoriaRecorder().registrar({
+      usuarioId: actor.id,
+      usuarioRol: actor.rol,
+      accion: "ACTUALIZAR",
+      modulo: MODULO_RETENCION,
+      entidadTipo: "Referido",
+      entidadId: actualizado.id,
+      entidadEtiqueta: etiqueta,
+      resumen: `Actualizó el referido ${actualizado.nombre} a ${actualizado.estado}`,
+      antes: antes
+        ? {
+            estado: antes.estado,
+            recompensaEntregada: antes.recompensaEntregada,
+            notas: antes.notas,
+          }
+        : null,
+      despues: {
+        estado: actualizado.estado,
+        recompensaEntregada: actualizado.recompensaEntregada,
+        notas: actualizado.notas,
+      },
+      ip: extractClientIp(req),
+    });
+    return json(actualizado);
   }),
 };

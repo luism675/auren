@@ -3,7 +3,6 @@ import type { Servicio } from "./service";
 export interface CriteriosBusquedaServicios {
   q?: string;
   estado?: "TODOS" | "ACTIVOS" | "INACTIVOS";
-  soloCertificado?: boolean;
 }
 
 /** Puerto: el dominio define qué necesita, la infraestructura decide cómo. */

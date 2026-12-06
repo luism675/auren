@@ -7,7 +7,7 @@ import type { LoginDto } from "../contracts";
 import type { SesionRepository } from "../domain/session-repository";
 import type { TokenGenerator } from "../domain/token-generator";
 import type { UsuarioRepository } from "../domain/user-repository";
-import { abrirSesion } from "./open-session";
+import { abrirSesion, type MetadataSesion } from "./open-session";
 import type { SesionIniciada } from "./sign-in";
 
 /** Reactiva una cuenta deshabilitada temporalmente (deletedAt != null) validando sus credenciales. */
@@ -22,7 +22,7 @@ export class ReactivarCuenta {
     private readonly clock: Clock,
   ) {}
 
-  async ejecutar(dto: LoginDto): Promise<SesionIniciada> {
+  async ejecutar(dto: LoginDto, meta?: MetadataSesion): Promise<SesionIniciada> {
     const email = dto.email.trim().toLowerCase();
     const usuario = this.usuarios.buscarPorEmailIncluyendoEliminados
       ? await this.usuarios.buscarPorEmailIncluyendoEliminados(email)
@@ -51,6 +51,7 @@ export class ReactivarCuenta {
       tokenHasher: this.tokenHasher,
       clock: this.clock,
       usuarioId: usuario.id,
+      meta,
     });
 
     return { usuario: usuario.toDto(), token, expiraEn };

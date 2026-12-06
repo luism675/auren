@@ -40,13 +40,13 @@ export function TablaEmpleadosSkeleton() {
                     </div>
                   </td>
                   <td className="px-4 py-3.5 align-middle">
-                    <Skeleton shape="pill" className="h-5 w-24" />
+                    <Skeleton shape="pill" className="h-5 w-20" />
                   </td>
                   <td className="px-4 py-3.5 align-middle">
                     <Skeleton shape="rect" className="h-4 w-28" />
                   </td>
                   <td className="px-4 py-3.5 align-middle">
-                    <Skeleton shape="pill" className="h-5 w-18" />
+                    <Skeleton shape="pill" className="h-5 w-16" />
                   </td>
                   <td className="py-3.5 pr-5 pl-4 align-middle">
                     <Skeleton shape="rect" className="h-4 w-24" />
@@ -58,10 +58,10 @@ export function TablaEmpleadosSkeleton() {
         </div>
       </Card>
 
-      <div className="table-scroll grid gap-3 overflow-y-auto md:hidden" aria-hidden="true">
-        {[0, 1, 2].map((index) => (
-          <Card key={index} className="flex flex-col gap-3 p-4">
-            <div className="flex items-start justify-between gap-2">
+      <Card className="divide-y divide-border overflow-hidden md:hidden" aria-hidden="true">
+        {[0, 1, 2, 3].map((index) => (
+          <div key={index} className="flex flex-col gap-2.5 px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Skeleton shape="circle" className="size-9 shrink-0" />
                 <div className="flex flex-col gap-1.5">
@@ -69,16 +69,15 @@ export function TablaEmpleadosSkeleton() {
                   <Skeleton shape="rect" className="h-3 w-40" />
                 </div>
               </div>
-              <Skeleton shape="pill" className="h-5 w-20" />
+              <Skeleton shape="pill" className="h-5 w-16" />
             </div>
-            <Skeleton shape="rect" className="h-3.5 w-full" />
-            <div className="flex gap-2 border-t border-border pt-3">
-              <Skeleton shape="rect" className="h-9 flex-1" />
-              <Skeleton shape="rect" className="h-9 flex-1" />
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton shape="rect" className="h-4 w-28" />
+              <Skeleton shape="rect" className="h-3.5 w-20" />
             </div>
-          </Card>
+          </div>
         ))}
-      </div>
+      </Card>
     </>
   );
 }

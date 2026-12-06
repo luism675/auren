@@ -8,7 +8,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 1500,
     precioMaxM2: 2500,
     frecuenciaRefuerzoDias: 90,
-    requiereCertificado: true,
     activo: true,
   },
   {
@@ -18,7 +17,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 1800,
     precioMaxM2: 3200,
     frecuenciaRefuerzoDias: 30,
-    requiereCertificado: true,
     activo: true,
   },
   {
@@ -28,7 +26,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 2000,
     precioMaxM2: 3500,
     frecuenciaRefuerzoDias: 180,
-    requiereCertificado: true,
     activo: true,
   },
   {
@@ -38,7 +35,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 3500,
     precioMaxM2: 6500,
     frecuenciaRefuerzoDias: 180,
-    requiereCertificado: true,
     activo: true,
   },
   {
@@ -48,7 +44,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 2200,
     precioMaxM2: 4000,
     frecuenciaRefuerzoDias: 30,
-    requiereCertificado: true,
     activo: true,
   },
   {
@@ -58,7 +53,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 1400,
     precioMaxM2: 2600,
     frecuenciaRefuerzoDias: 30,
-    requiereCertificado: true,
     activo: true,
   },
   {
@@ -68,7 +62,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 1200,
     precioMaxM2: 2200,
     frecuenciaRefuerzoDias: 45,
-    requiereCertificado: false,
     activo: true,
   },
   {
@@ -78,7 +71,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 2800,
     precioMaxM2: 4800,
     frecuenciaRefuerzoDias: 15,
-    requiereCertificado: false,
     activo: true,
   },
   {
@@ -88,7 +80,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: 1600,
     precioMaxM2: 3000,
     frecuenciaRefuerzoDias: 60,
-    requiereCertificado: true,
     activo: true,
   },
   {
@@ -98,7 +89,6 @@ export const SEED_SERVICIOS: ServicioSnapshot[] = [
     precioMinM2: null,
     precioMaxM2: null,
     frecuenciaRefuerzoDias: null,
-    requiereCertificado: false,
     activo: false,
   },
 ];

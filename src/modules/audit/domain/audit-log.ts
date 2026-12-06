@@ -29,12 +29,22 @@ function clonarRegistro(
   return registro ? { ...registro } : null;
 }
 
-function validarTextoRequerido(valor: string, mensaje: string): string {
+export const LIMITES_AUDITORIA = {
+  usuarioNombre: 160,
+  entidadTipo: 60,
+  entidadId: 100,
+  entidadEtiqueta: 200,
+  resumen: 500,
+  ip: 64,
+} as const;
+
+function acotarTextoRequerido(valor: string, max: number, mensaje: string): string {
   const limpio = valor.trim();
   if (!limpio) {
     throw new ValidationError(mensaje);
   }
-  return limpio;
+  if (limpio.length <= max) return limpio;
+  return `${limpio.slice(0, max - 1)}…`;
 }
 
 /** Entidad de dominio que representa un evento inmutable de auditoría. */
@@ -44,12 +54,36 @@ export class LogAuditoria {
   static crear(input: LogAuditoriaSnapshot): LogAuditoria {
     return new LogAuditoria({
       ...input,
-      usuarioNombre: validarTextoRequerido(input.usuarioNombre, "El nombre de usuario es requerido"),
-      entidadTipo: validarTextoRequerido(input.entidadTipo, "El tipo de entidad es requerido"),
-      entidadId: validarTextoRequerido(input.entidadId, "El identificador de entidad es requerido"),
-      entidadEtiqueta: validarTextoRequerido(input.entidadEtiqueta, "La etiqueta de entidad es requerida"),
-      resumen: validarTextoRequerido(input.resumen, "El resumen del evento es requerido"),
-      ip: validarTextoRequerido(input.ip, "La dirección IP es requerida"),
+      usuarioNombre: acotarTextoRequerido(
+        input.usuarioNombre,
+        LIMITES_AUDITORIA.usuarioNombre,
+        "El nombre de usuario es requerido",
+      ),
+      entidadTipo: acotarTextoRequerido(
+        input.entidadTipo,
+        LIMITES_AUDITORIA.entidadTipo,
+        "El tipo de entidad es requerido",
+      ),
+      entidadId: acotarTextoRequerido(
+        input.entidadId,
+        LIMITES_AUDITORIA.entidadId,
+        "El identificador de entidad es requerido",
+      ),
+      entidadEtiqueta: acotarTextoRequerido(
+        input.entidadEtiqueta,
+        LIMITES_AUDITORIA.entidadEtiqueta,
+        "La etiqueta de entidad es requerida",
+      ),
+      resumen: acotarTextoRequerido(
+        input.resumen,
+        LIMITES_AUDITORIA.resumen,
+        "El resumen del evento es requerido",
+      ),
+      ip: acotarTextoRequerido(
+        input.ip,
+        LIMITES_AUDITORIA.ip,
+        "La dirección IP es requerida",
+      ),
       antes: clonarRegistro(input.antes),
       despues: clonarRegistro(input.despues),
     });

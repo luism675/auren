@@ -1,8 +1,7 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
-import { cn } from "@/shared/presentation/ui/utils";
 import { Badge } from "@/shared/presentation/ui/badge";
+import { cn } from "@/shared/presentation/ui/utils";
 import { DIFF_BADGE, type FilaDiff, type SnapshotCampo } from "./formato-detalle-log";
 
 export function GridSnapshot({
@@ -15,18 +14,18 @@ export function GridSnapshot({
   return (
     <dl
       className={cn(
-        "grid gap-x-6 gap-y-3.5 rounded-xl border p-4 sm:grid-cols-2",
-        variante === "eliminado"
-          ? "border-destructive/25 bg-destructive-soft/20"
-          : "border-border bg-card",
+        "grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-3 sm:grid-cols-2",
+        variante === "eliminado" && "border-l-2 border-l-destructive/45 pl-3",
       )}
     >
       {campos.map((campo) => (
         <div key={campo.clave} className="flex min-w-0 flex-col gap-0.5">
-          <dt className="text-xs font-medium text-muted-foreground">{campo.etiqueta}</dt>
+          <dt className="text-xs font-medium text-muted-foreground wrap-anywhere">
+            {campo.etiqueta}
+          </dt>
           <dd
             className={cn(
-              "text-sm wrap-anywhere whitespace-pre-wrap tabular-nums",
+              "text-sm whitespace-pre-wrap wrap-anywhere tabular-nums",
               campo.vacio
                 ? "italic text-muted-foreground"
                 : variante === "eliminado"
@@ -44,36 +43,36 @@ export function GridSnapshot({
 
 export function ListaComparacion({ cambios }: { cambios: FilaDiff[] }) {
   return (
-    <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+    <dl className="divide-y divide-border border-t border-border">
       {cambios.map((fila) => {
         const badgeCfg = DIFF_BADGE[fila.estado];
         const tacharAntes =
           !fila.antesVacio && (fila.estado === "modificado" || fila.estado === "eliminado");
 
         return (
-          <div key={fila.clave} className="flex flex-col gap-2.5 px-4 py-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div key={fila.clave} className="flex flex-col gap-2 py-3">
+            <dt className="flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0 text-xs font-semibold text-foreground wrap-anywhere">
                 {fila.etiqueta}
               </span>
               <Badge variant={badgeCfg.variant} dot={badgeCfg.dot} className="shrink-0">
                 {badgeCfg.label}
               </Badge>
-            </div>
+            </dt>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-stretch">
+            <dd className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div
                 className={cn(
-                  "flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2",
+                  "flex min-w-0 flex-col gap-0.5 border-l-2 pl-2.5",
                   fila.estado === "agregado" || fila.antesVacio
-                    ? "border-border/80 bg-surface-subtle/50"
-                    : "border-destructive/20 bg-destructive-soft/50",
+                    ? "border-border"
+                    : "border-destructive/45",
                 )}
               >
                 <span className="text-[11px] font-medium text-muted-foreground">Antes</span>
                 <span
                   className={cn(
-                    "text-sm wrap-anywhere whitespace-pre-wrap tabular-nums",
+                    "text-sm whitespace-pre-wrap wrap-anywhere tabular-nums",
                     fila.antesVacio
                       ? "italic text-muted-foreground"
                       : tacharAntes
@@ -86,26 +85,19 @@ export function ListaComparacion({ cambios }: { cambios: FilaDiff[] }) {
               </div>
 
               <div
-                className="hidden items-center justify-center text-muted-foreground/70 sm:flex"
-                aria-hidden="true"
-              >
-                <ArrowRight className="size-3.5 shrink-0" />
-              </div>
-
-              <div
                 className={cn(
-                  "flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2",
+                  "flex min-w-0 flex-col gap-0.5 border-l-2 pl-2.5",
                   fila.estado === "eliminado"
-                    ? "border-destructive/20 bg-destructive-soft/45"
+                    ? "border-destructive/45"
                     : fila.despuesVacio
-                      ? "border-border/80 bg-surface-subtle/50"
-                      : "border-success/25 bg-success-soft/60",
+                      ? "border-border"
+                      : "border-success/55",
                 )}
               >
                 <span className="text-[11px] font-medium text-muted-foreground">Después</span>
                 <span
                   className={cn(
-                    "text-sm wrap-anywhere whitespace-pre-wrap tabular-nums",
+                    "text-sm whitespace-pre-wrap wrap-anywhere tabular-nums",
                     fila.despuesVacio
                       ? "italic text-muted-foreground"
                       : fila.estado === "eliminado"
@@ -116,26 +108,28 @@ export function ListaComparacion({ cambios }: { cambios: FilaDiff[] }) {
                   {fila.textoDespues}
                 </span>
               </div>
-            </div>
+            </dd>
           </div>
         );
       })}
-    </div>
+    </dl>
   );
 }
 
 export function ListaSinCambios({ filas }: { filas: FilaDiff[] }) {
   return (
-    <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-subtle/25">
+    <dl className="divide-y divide-border border-t border-border">
       {filas.map((fila) => (
         <div
           key={fila.clave}
-          className="flex flex-col gap-0.5 px-4 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+          className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
         >
-          <dt className="shrink-0 text-xs font-medium text-muted-foreground">{fila.etiqueta}</dt>
+          <dt className="min-w-0 text-xs font-medium text-muted-foreground wrap-anywhere sm:shrink-0">
+            {fila.etiqueta}
+          </dt>
           <dd
             className={cn(
-              "min-w-0 text-xs wrap-anywhere whitespace-pre-wrap tabular-nums sm:text-right",
+              "min-w-0 text-xs whitespace-pre-wrap wrap-anywhere tabular-nums sm:text-right",
               fila.despuesVacio ? "italic text-muted-foreground" : "font-medium text-foreground",
             )}
           >

@@ -1,4 +1,4 @@
-/** Una sesión dura 7 días; renovarla es un caso de uso aparte. */
+// 8 horas de sesión
 export const DURACION_SESION_MS = 8 * 60 * 60 * 1000;
 export const INACTIVIDAD_MAX_MS = 60 * 60 * 1000;
 
@@ -8,16 +8,52 @@ export interface SesionProps {
   tokenHash: string;
   expiraEn: Date;
   revocada: boolean;
+  ultimaActividadEn: Date;
+  ultimaRuta: string | null;
+  ip: string | null;
+  dispositivo: string | null;
+  cerradaEn: Date | null;
 }
 
 export class Sesion {
   private constructor(private readonly props: SesionProps) {}
 
-  static crear(input: Omit<SesionProps, "revocada">): Sesion {
+  static crear(
+    input: Omit<
+      SesionProps,
+      "revocada" | "ultimaActividadEn" | "ultimaRuta" | "ip" | "dispositivo" | "cerradaEn"
+    > & {
+      ultimaActividadEn?: Date;
+      ultimaRuta?: string | null;
+      ip?: string | null;
+      dispositivo?: string | null;
+      cerradaEn?: Date | null;
+    },
+  ): Sesion {
+    const ultimaActividadEn = input.ultimaActividadEn
+      ? new Date(input.ultimaActividadEn.getTime())
+      : new Date();
+    const rutaNormalizada =
+      input.ultimaRuta === undefined
+        ? null
+        : input.ultimaRuta
+          ? input.ultimaRuta.trim().slice(0, 200) || null
+          : null;
+    const ipNormalizada = input.ip ? input.ip.trim().slice(0, 64) || null : null;
+    const dispositivoNormalizado = input.dispositivo
+      ? input.dispositivo.trim().slice(0, 200) || null
+      : null;
+    const cerradaEn = input.cerradaEn ? new Date(input.cerradaEn.getTime()) : null;
+
     return new Sesion({
       ...input,
       expiraEn: new Date(input.expiraEn.getTime()),
       revocada: false,
+      ultimaActividadEn,
+      ultimaRuta: rutaNormalizada,
+      ip: ipNormalizada,
+      dispositivo: dispositivoNormalizado,
+      cerradaEn,
     });
   }
 
@@ -25,6 +61,8 @@ export class Sesion {
     return new Sesion({
       ...props,
       expiraEn: new Date(props.expiraEn.getTime()),
+      ultimaActividadEn: new Date(props.ultimaActividadEn.getTime()),
+      cerradaEn: props.cerradaEn ? new Date(props.cerradaEn.getTime()) : null,
     });
   }
 
@@ -48,18 +86,52 @@ export class Sesion {
     return this.props.revocada;
   }
 
-  estaVigente(ahora: Date): boolean {
-    return !this.props.revocada && this.props.expiraEn.getTime() > ahora.getTime();
+  get ultimaActividadEn(): Date {
+    return new Date(this.props.ultimaActividadEn.getTime());
   }
 
-  revocar(): void {
+  get ultimaRuta(): string | null {
+    return this.props.ultimaRuta;
+  }
+
+  get ip(): string | null {
+    return this.props.ip;
+  }
+
+  get dispositivo(): string | null {
+    return this.props.dispositivo;
+  }
+
+  get cerradaEn(): Date | null {
+    return this.props.cerradaEn ? new Date(this.props.cerradaEn.getTime()) : null;
+  }
+
+  estaVigente(ahora: Date): boolean {
+    return (
+      !this.props.revocada &&
+      this.props.expiraEn.getTime() > ahora.getTime() &&
+      ahora.getTime() - this.props.ultimaActividadEn.getTime() <= INACTIVIDAD_MAX_MS
+    );
+  }
+
+  registrarActividad(ahora: Date, ruta?: string | null): void {
+    this.props.ultimaActividadEn = new Date(ahora.getTime());
+    if (ruta !== undefined) {
+      this.props.ultimaRuta = ruta ? ruta.trim().slice(0, 200) || null : null;
+    }
+  }
+
+  revocar(ahora?: Date): void {
     this.props.revocada = true;
+    this.props.cerradaEn = ahora ? new Date(ahora.getTime()) : new Date();
   }
 
   toPersistence(): SesionProps {
     return {
       ...this.props,
       expiraEn: new Date(this.props.expiraEn.getTime()),
+      ultimaActividadEn: new Date(this.props.ultimaActividadEn.getTime()),
+      cerradaEn: this.props.cerradaEn ? new Date(this.props.cerradaEn.getTime()) : null,
     };
   }
 }

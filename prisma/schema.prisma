@@ -87,12 +87,12 @@ enum AccionAuditoria {
 model Usuario {
   id           Int      @id @default(autoincrement())
   publicId     String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
-  email        String   @unique
+  email        String   @unique @db.VarChar(254)
   passwordHash String
-  nombre       String
-  apellido     String
-  telefono     String?
-  avatar          String?
+  nombre       String   @db.VarChar(80)
+  apellido     String   @db.VarChar(80)
+  telefono     String?  @db.VarChar(20)
+  avatar          String?  @db.VarChar(120)
   avatarFavoritos Json?
   rol          Rol
   activo       Boolean   @default(true)
@@ -120,9 +120,12 @@ model SesionAuth {
   refreshTokenHash String
   expiraEn          DateTime
   revocada          Boolean  @default(false)
-  ultimaActividadEn DateTime @default(now())
-  ultimaRuta        String?
-  createdAt         DateTime @default(now())
+  ultimaActividadEn DateTime  @default(now())
+  ultimaRuta        String?   @db.VarChar(200)
+  ip                String?   @db.VarChar(64)
+  dispositivo       String?   @db.VarChar(200)
+  cerradaEn         DateTime?
+  createdAt         DateTime  @default(now())
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
@@ -139,16 +142,16 @@ model Cliente {
   id               Int         @id @default(autoincrement())
   publicId         String      @unique @default(uuid(4)) @map("public_id") @db.Uuid
   tipo             TipoCliente @default(PERSONA)
-  nombre           String // persona o nombre comercial
-  apellido         String?
-  razonSocial      String?
-  documento        String? // cédula o NIT
-  telefono         String
-  correo           String?
-  codigoReferido   String      @unique // código que el cliente comparte desde el portal
+  nombre           String      @db.VarChar(120) // persona o nombre comercial
+  apellido         String?     @db.VarChar(100)
+  razonSocial      String?     @db.VarChar(160)
+  documento        String?     @db.VarChar(30) // cédula o NIT
+  telefono         String      @db.VarChar(20)
+  correo           String?     @db.VarChar(254)
+  codigoReferido   String      @unique @db.VarChar(40) // código que el cliente comparte desde el portal
   aceptaContacto   Boolean     @default(false) // Ley 1581: consentimiento para contacto y referidos
   consentimientoEn DateTime?
-  notas            String?
+  notas            String?     @db.VarChar(2000)
   creadoPorId      Int?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
@@ -172,16 +175,16 @@ model Sede {
   id               Int      @id @default(autoincrement())
   publicId         String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
   clienteId        Int
-  nombre           String? // "Sede norte", "Casa"
-  direccion        String
-  barrio           String?
-  municipio        String
-  linkMaps         String?
-  tipoLugar        String? // casa, apartamento, local, bodega, restaurante...
+  nombre           String?  @db.VarChar(100) // "Sede norte", "Casa"
+  direccion        String   @db.VarChar(220)
+  barrio           String?  @db.VarChar(100)
+  municipio        String   @db.VarChar(100)
+  linkMaps         String?  @db.VarChar(500)
+  tipoLugar        String?  @db.VarChar(100) // casa, apartamento, local, bodega, restaurante...
   areaM2           Int?
-  contactoNombre   String?
-  contactoTelefono String?
-  notas            String? // restricciones de acceso, horarios, mascotas
+  contactoNombre   String?  @db.VarChar(100)
+  contactoTelefono String?  @db.VarChar(20)
+  notas            String?  @db.VarChar(2000) // restricciones de acceso, horarios, mascotas
   activa           Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -201,12 +204,11 @@ model Sede {
 model Servicio {
   id                     Int      @id @default(autoincrement())
   publicId               String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
-  nombre                 String   @unique
-  descripcion            String?
+  nombre                 String   @unique @db.VarChar(120)
+  descripcion            String?  @db.VarChar(1000)
   precioMinM2            Decimal? @db.Decimal(12, 2)
   precioMaxM2            Decimal? @db.Decimal(12, 2)
   frecuenciaRefuerzoDias Int? // sugerencia para calcular la próxima visita
-  requiereCertificado    Boolean  @default(true)
   activo                 Boolean  @default(true)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
@@ -233,11 +235,11 @@ model OrdenServicio {
   fechaProgramada    DateTime?
   inicioReal         DateTime?
   finReal            DateTime?
-  observaciones      String? // lo que pide el cliente o ve el asesor
-  observacionFinal   String? // lo que reporta el técnico al terminar
+  observaciones      String?     @db.VarChar(2000) // lo que pide el cliente o ve el asesor
+  observacionFinal   String?     @db.VarChar(2000) // lo que reporta el técnico al terminar
   valorCotizado      Decimal?    @db.Decimal(12, 2)
   descuentoValor     Decimal     @default(0) @db.Decimal(12, 2)
-  cuponCodigo        String?
+  cuponCodigo        String?     @db.VarChar(40)
   metodoPagoAcordado MetodoPago?
   estadoPago         EstadoCobro @default(PENDIENTE)
   valorPagado        Decimal     @default(0) @db.Decimal(12, 2)
@@ -256,7 +258,6 @@ model OrdenServicio {
   refuerzos   OrdenServicio[] @relation("OrdenRefuerzo")
   evidencias  Evidencia[]
   cobro       Cobro?
-  certificado Certificado?
   valoracion  Valoracion?
 
   @@index([estado, fechaProgramada])
@@ -295,33 +296,48 @@ model Cobro {
   valorPagado   Decimal     @default(0) @db.Decimal(12, 2)
   metodo        MetodoPago?
   estado        EstadoCobro @default(PENDIENTE)
-  referencia    String? // referencia de la transferencia
-  numeroFactura String? // la facturación electrónica vive en el proveedor del cliente
+  referencia    String?     @db.VarChar(80) // referencia de la transferencia
+  numeroFactura String?     @db.VarChar(60) // la facturación electrónica vive en el proveedor del cliente
+  facturaRuta   String?     @db.VarChar(500) // ruta/URL de la foto de la factura subida
   pagadoEn      DateTime?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
-  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  orden        OrdenServicio      @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  abonos       AbonoCobro[]
+  comprobantes ComprobanteCobro[]
 
   @@index([estado])
   @@map("cobros")
 }
 
-// ----------------------------------------------------------------------------
-// certificates
-// ----------------------------------------------------------------------------
+model AbonoCobro {
+  id         Int        @id @default(autoincrement())
+  publicId   String     @unique @default(uuid(4)) @map("public_id") @db.Uuid
+  cobroId    Int
+  monto      Decimal    @db.Decimal(12, 2)
+  metodo     MetodoPago
+  referencia String?    @db.VarChar(80)
+  pagadoEn   DateTime
+  createdAt  DateTime   @default(now())
 
-model Certificado {
+  cobro Cobro @relation(fields: [cobroId], references: [id], onDelete: Cascade)
+
+  @@index([cobroId])
+  @@map("abonos_cobro")
+}
+
+model ComprobanteCobro {
   id        Int      @id @default(autoincrement())
   publicId  String   @unique @default(uuid(4)) @map("public_id") @db.Uuid
-  ordenId   Int      @unique
-  codigo    String   @unique // código corto para validar el certificado
-  emitidoEn DateTime @default(now())
+  cobroId   Int
+  ruta      String   @db.VarChar(500)
   createdAt DateTime @default(now())
 
-  orden OrdenServicio @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  cobro Cobro @relation(fields: [cobroId], references: [id], onDelete: Cascade)
 
-  @@map("certificados")
+  @@index([cobroId])
+  @@map("comprobantes_cobro")
 }
 
 // ----------------------------------------------------------------------------
@@ -357,7 +373,7 @@ model Valoracion {
   ordenId    Int       @unique
   conforme   Boolean // false = el cliente reporta un problema
   puntaje    Int? // 1 a 5
-  comentario String?
+  comentario String?   @db.VarChar(1000)
   atendidaEn DateTime? // el asesor ya hizo seguimiento
   createdAt  DateTime  @default(now())
 
@@ -371,12 +387,12 @@ model Referido {
   id                  Int            @id @default(autoincrement())
   publicId            String         @unique @default(uuid(4)) @map("public_id") @db.Uuid
   referidorId         Int
-  nombre              String
-  telefono            String
+  nombre              String         @db.VarChar(120)
+  telefono            String         @db.VarChar(20)
   estado              EstadoReferido @default(PENDIENTE)
   clienteConvertidoId Int?
   recompensaEntregada Boolean        @default(false) // el asesor la entrega a mano al principio
-  notas               String?
+  notas               String?        @db.VarChar(2000)
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
@@ -394,16 +410,18 @@ model Referido {
 
 model ConfiguracionEmpresa {
   id                 Int      @id @default(1)
-  nombre             String
-  nit                String?
-  telefono           String?
-  correo             String?
-  direccion          String?
+  nombre             String   @db.VarChar(160)
+  nit                String?  @db.VarChar(30)
+  telefono           String?  @db.VarChar(20)
+  correo             String?  @db.VarChar(254)
+  direccion          String?  @db.VarChar(220)
   logoRuta           String?
-  colorPrimario      String   @default("#0F766E")
-  textoCertificado   String? // texto legal o de garantía que sale en el certificado
-  diasVigenciaPortal Int      @default(30)
-  updatedAt          DateTime @updatedAt
+  colorPrimario      String   @default("#0F766E") @db.VarChar(16)
+  diasVigenciaPortal    Int      @default(30)
+  politicaDatosUrl      String?  @db.VarChar(500)
+  correoHabeasData      String?  @db.VarChar(254)
+  avisoTratamientoDatos String?  @db.VarChar(2500)
+  updatedAt             DateTime @updatedAt
 
   @@map("configuracion_empresa")
 }
@@ -416,17 +434,17 @@ model RegistroAuditoria {
   id              Int             @id @default(autoincrement())
   publicId        String          @unique @default(uuid(4)) @map("public_id") @db.Uuid
   usuarioId       Int
-  usuarioNombre   String
+  usuarioNombre   String          @db.VarChar(160)
   usuarioRol      Rol
   accion          AccionAuditoria
-  modulo          String
-  entidadTipo     String
-  entidadId       String
-  entidadEtiqueta String
-  resumen         String
+  modulo          String          @db.VarChar(40)
+  entidadTipo     String          @db.VarChar(60)
+  entidadId       String          @db.VarChar(100)
+  entidadEtiqueta String          @db.VarChar(200)
+  resumen         String          @db.VarChar(500)
   antes           Json?
   despues         Json?
-  ip              String
+  ip              String          @db.VarChar(64)
   fechaEn         DateTime        @default(now())
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)

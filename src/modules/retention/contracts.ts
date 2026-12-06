@@ -84,7 +84,7 @@ export interface ReferidosResponse {
 export const actualizarReferidoSchema = z.object({
   estado: z.enum(ESTADOS_REFERIDO),
   recompensaEntregada: z.boolean(),
-  notas: z.string().trim(),
+  notas: z.string().trim().max(2000, "Máximo 2000 caracteres"),
 });
 
 export type ActualizarReferidoInput = z.input<typeof actualizarReferidoSchema>;

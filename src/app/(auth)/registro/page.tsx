@@ -1,1 +1,5 @@
-export { RegistroPage as default } from "@/modules/identity/ui";
+import { redirect } from "next/navigation";
+
+export default function RegistroRedirectPage() {
+  redirect("/iniciar-sesion");
+}

@@ -20,30 +20,101 @@ export type MetodoPagoOrden = (typeof METODOS_PAGO_ORDEN)[number];
 export const ESTADOS_PAGO_ORDEN = ["PENDIENTE", "PARCIAL", "PAGADO"] as const;
 export type EstadoPagoOrden = (typeof ESTADOS_PAGO_ORDEN)[number];
 
+const fechaOpcionalSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => val === "" || !Number.isNaN(new Date(val).getTime()),
+    "Ingresa una fecha y hora válida",
+  );
+
+const fechaRequeridaSchema = z.object({
+  fechaProgramada: z
+    .string()
+    .trim()
+    .min(1, "Ingresa fecha y hora programada")
+    .refine((val) => !Number.isNaN(new Date(val).getTime()), "Ingresa una fecha y hora válida"),
+});
+
+function validarDescuentoYPago(
+  data: {
+    valorCotizado: number | null;
+    descuentoValor: number;
+    metodoPagoAcordado: MetodoPagoOrden | null;
+    estadoPago: EstadoPagoOrden;
+    valorPagado: number;
+  },
+  ctx: z.RefinementCtx,
+) {
+  if (data.descuentoValor > 0 && data.valorCotizado === null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["descuentoValor"],
+      message: "Ingresa un valor cotizado para aplicar un descuento",
+    });
+  }
+  if (data.valorCotizado !== null && data.descuentoValor > data.valorCotizado) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["descuentoValor"],
+      message: "El descuento no puede superar el valor cotizado",
+    });
+  }
+
+  const totalFinal =
+    data.valorCotizado !== null ? Math.max(0, data.valorCotizado - data.descuentoValor) : null;
+
+  if (data.estadoPago !== "PENDIENTE") {
+    if (totalFinal === null || totalFinal <= 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["valorCotizado"],
+        message: "Ingresa un valor cotizado mayor a 0 para registrar el pago",
+      });
+    }
+    if (!data.metodoPagoAcordado) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["metodoPagoAcordado"],
+        message: "Selecciona el método de pago",
+      });
+    }
+  }
+
+  if (data.estadoPago === "PARCIAL" && totalFinal !== null && totalFinal > 0) {
+    if (data.valorPagado <= 0 || data.valorPagado >= totalFinal) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["valorPagado"],
+        message: "El abono debe ser mayor a 0 y menor al total final",
+      });
+    }
+  }
+}
+
+const camposPagoYProgramacion = {
+  tecnicoId: z.string().trim(),
+  fechaProgramada: fechaOpcionalSchema,
+  valorCotizado: z
+    .number()
+    .nonnegative("El valor cotizado no puede ser negativo")
+    .nullable(),
+  descuentoValor: z.number().nonnegative("El descuento no puede ser negativo"),
+  cuponCodigo: z.string().trim().max(40, "Máximo 40 caracteres"),
+  metodoPagoAcordado: z.enum(METODOS_PAGO_ORDEN).nullable(),
+  estadoPago: z.enum(ESTADOS_PAGO_ORDEN),
+  valorPagado: z.number().nonnegative("El valor pagado no puede ser negativo"),
+  observaciones: z.string().trim().max(2000, "Máximo 2000 caracteres"),
+};
+
 export const crearOrdenSchema = z
   .object({
     clienteId: z.string().trim().min(1, "Selecciona un cliente"),
     sedeId: z.string().trim().min(1, "Selecciona una sede"),
     servicioId: z.string().trim().min(1, "Selecciona un servicio"),
-    tecnicoId: z.string().trim(),
     estadoInicial: z.enum(ESTADOS_INICIALES_ORDEN),
-    fechaProgramada: z
-      .string()
-      .trim()
-      .refine(
-        (val) => val === "" || !Number.isNaN(new Date(val).getTime()),
-        "Ingresa una fecha y hora válida",
-      ),
-    valorCotizado: z
-      .number()
-      .nonnegative("El valor cotizado no puede ser negativo")
-      .nullable(),
-    descuentoValor: z.number().nonnegative("El descuento no puede ser negativo"),
-    cuponCodigo: z.string().trim(),
-    metodoPagoAcordado: z.enum(METODOS_PAGO_ORDEN).nullable(),
-    estadoPago: z.enum(ESTADOS_PAGO_ORDEN),
-    valorPagado: z.number().nonnegative("El valor pagado no puede ser negativo"),
-    observaciones: z.string().trim(),
+    ...camposPagoYProgramacion,
+    ordenOrigenId: z.string().trim().nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.estadoInicial === "CONFIRMADA" && !data.fechaProgramada.trim()) {
@@ -53,54 +124,30 @@ export const crearOrdenSchema = z
         message: "Ingresa fecha y hora para confirmar la cita",
       });
     }
-    if (data.descuentoValor > 0 && data.valorCotizado === null) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["descuentoValor"],
-        message: "Ingresa un valor cotizado para aplicar un descuento",
-      });
-    }
-    if (data.valorCotizado !== null && data.descuentoValor > data.valorCotizado) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["descuentoValor"],
-        message: "El descuento no puede superar el valor cotizado",
-      });
-    }
-
-    const totalFinal =
-      data.valorCotizado !== null ? Math.max(0, data.valorCotizado - data.descuentoValor) : null;
-
-    if (data.estadoPago !== "PENDIENTE") {
-      if (totalFinal === null || totalFinal <= 0) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["valorCotizado"],
-          message: "Ingresa un valor cotizado mayor a 0 para registrar el pago",
-        });
-      }
-      if (!data.metodoPagoAcordado) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["metodoPagoAcordado"],
-          message: "Selecciona el método de pago",
-        });
-      }
-    }
-
-    if (data.estadoPago === "PARCIAL" && totalFinal !== null && totalFinal > 0) {
-      if (data.valorPagado <= 0 || data.valorPagado >= totalFinal) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["valorPagado"],
-          message: "El abono debe ser mayor a 0 y menor al total final",
-        });
-      }
-    }
+    validarDescuentoYPago(data, ctx);
   });
+
+export const actualizarOrdenSchema = z
+  .object(camposPagoYProgramacion)
+  .superRefine(validarDescuentoYPago);
+
+export const programarOrdenSchema = fechaRequeridaSchema;
+export const reprogramarOrdenSchema = fechaRequeridaSchema;
+
+export const finalizarOrdenSchema = z.object({
+  observacionFinal: z.string().trim().max(2000, "Máximo 2000 caracteres").optional(),
+});
 
 export type CrearOrdenInput = z.input<typeof crearOrdenSchema>;
 export type CrearOrdenDto = z.output<typeof crearOrdenSchema>;
+export type ActualizarOrdenInput = z.input<typeof actualizarOrdenSchema>;
+export type ActualizarOrdenDto = z.output<typeof actualizarOrdenSchema>;
+export type ProgramarOrdenInput = z.input<typeof programarOrdenSchema>;
+export type ProgramarOrdenDto = z.output<typeof programarOrdenSchema>;
+export type ReprogramarOrdenInput = z.input<typeof reprogramarOrdenSchema>;
+export type ReprogramarOrdenDto = z.output<typeof reprogramarOrdenSchema>;
+export type FinalizarOrdenInput = z.input<typeof finalizarOrdenSchema>;
+export type FinalizarOrdenDto = z.output<typeof finalizarOrdenSchema>;
 
 export interface OrdenListaDto {
   id: string;
@@ -116,7 +163,9 @@ export interface OrdenListaDto {
   valorPagado: number;
   saldoPendiente: number | null;
   observaciones: string | null;
+  observacionFinal?: string | null;
   proximaVisita: string | null;
+  ordenOrigenId?: string | null;
   createdAt: string;
   cliente: {
     id: string;
@@ -133,7 +182,6 @@ export interface OrdenListaDto {
   servicio: {
     id: string;
     nombre: string;
-    requiereCertificado: boolean;
   };
   tecnico: {
     id: string;

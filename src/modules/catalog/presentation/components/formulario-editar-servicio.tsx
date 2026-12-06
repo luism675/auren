@@ -1,33 +1,37 @@
 "use client";
 
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import {
   servicioFormSchema,
   type ServicioDto,
   type ServicioFormInput,
 } from "../../contracts";
 import { useActualizarServicio } from "../hooks/use-servicios";
-import { Button } from "@/shared/presentation/ui/button";
-import { toast } from "@/shared/presentation/ui/toast";
 import {
-  CamposFormularioServicio,
   manejarErrorApiServicio,
   valoresServicioDefault,
-} from "./campos-formulario-servicio";
+} from "../lib/formato-servicios";
+import { toast } from "@/shared/presentation/ui/toast";
+import { CamposFormularioServicio } from "./campos-formulario-servicio";
+import { Sheet } from "./sheet-servicio";
+import { ActionButton, Spinner } from "./ui-primitivos-servicios";
 
 interface FormularioEditarServicioProps {
   servicio: ServicioDto;
   onCancelar: () => void;
   onGuardado: () => void;
+  onPendingChange?: (pending: boolean) => void;
 }
 
 export function FormularioEditarServicio({
   servicio,
   onCancelar,
   onGuardado,
+  onPendingChange,
 }: FormularioEditarServicioProps) {
   const actualizarServicio = useActualizarServicio();
+  const pending = actualizarServicio.isPending;
 
   const {
     register,
@@ -42,27 +46,31 @@ export function FormularioEditarServicio({
   });
 
   async function onSubmit(values: ServicioFormInput) {
+    onPendingChange?.(true);
     try {
       await actualizarServicio.mutateAsync({ id: servicio.id, input: values });
       toast.success("Servicio actualizado correctamente");
       onGuardado();
     } catch (error) {
       manejarErrorApiServicio(error, setError);
+    } finally {
+      onPendingChange?.(false);
     }
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex min-h-0 flex-1 flex-col">
-      <div className="table-scroll min-h-0 flex-1 overflow-auto px-5 py-4">
+      <Sheet.Body>
         <CamposFormularioServicio
           idPrefijo={`srv-edit-${servicio.id}`}
           register={register}
           control={control}
           errors={errors}
+          disabled={pending}
         />
-      </div>
+      </Sheet.Body>
 
-      <div className="flex shrink-0 flex-col gap-3 border-t border-border bg-card px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <Sheet.Footer className="sm:justify-between">
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {isDirty ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-warning">
@@ -75,26 +83,22 @@ export function FormularioEditarServicio({
         </p>
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-          <Button
+          <ActionButton
             type="button"
             variant="outline"
             size="sm"
             onClick={onCancelar}
-            disabled={actualizarServicio.isPending}
+            disabled={pending}
             className="w-full sm:w-auto"
           >
             Cancelar
-          </Button>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={actualizarServicio.isPending}
-            className="w-full sm:w-auto"
-          >
-            {actualizarServicio.isPending ? "Guardando..." : "Guardar cambios"}
-          </Button>
+          </ActionButton>
+          <ActionButton type="submit" size="sm" disabled={pending} className="w-full sm:w-auto">
+            {pending ? <Spinner data-icon="inline-start" /> : null}
+            <span>{pending ? "Guardando..." : "Guardar cambios"}</span>
+          </ActionButton>
         </div>
-      </div>
+      </Sheet.Footer>
     </form>
   );
 }

@@ -1,0 +1,190 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import type {
+  EstadoOrden,
+  FiltrosOrdenes,
+  OrdenListaDto,
+} from "../../contracts";
+import { useOrdenes, useTecnicosActivos } from "../hooks/use-ordenes";
+import {
+  CitasContext,
+  type CitasContextValue,
+} from "../lib/citas-context";
+
+function sincronizarCitaEnUrl(
+  pathname: string,
+  searchParams: URLSearchParams,
+  id: string | null,
+) {
+  const params = new URLSearchParams(searchParams.toString());
+  if (id) {
+    params.set("cita", id);
+  } else {
+    params.delete("cita");
+  }
+  const queryString = params.toString();
+  const nextUrl = queryString ? `${pathname}?${queryString}` : pathname;
+  window.history.replaceState(null, "", nextUrl);
+}
+
+export function CitasProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const citaIdUrl = searchParams.get("cita");
+
+  const [busqueda, setBusquedaState] = useState("");
+  const [busquedaDebounced, setBusquedaDebounced] = useState("");
+  const [estado, setEstado] = useState<EstadoOrden | "TODOS">("TODOS");
+  const [tecnicoId, setTecnicoId] = useState("");
+  const [soloHoy, setSoloHoy] = useState(false);
+
+  const [prevCitaIdUrl, setPrevCitaIdUrl] = useState<string | null>(citaIdUrl);
+  const [citaIdLocal, setCitaIdLocal] = useState<string | null>(citaIdUrl);
+
+  if (citaIdUrl !== prevCitaIdUrl) {
+    setPrevCitaIdUrl(citaIdUrl);
+    setCitaIdLocal(citaIdUrl);
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setBusquedaDebounced(busqueda.trim());
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [busqueda]);
+
+  const filtros = useMemo<FiltrosOrdenes>(
+    () => ({
+      q: busquedaDebounced || undefined,
+      estado,
+      tecnicoId: tecnicoId || undefined,
+      soloHoy,
+    }),
+    [busquedaDebounced, estado, tecnicoId, soloHoy],
+  );
+
+  const hayFiltros = Boolean(
+    filtros.q ||
+      (filtros.estado && filtros.estado !== "TODOS") ||
+      filtros.tecnicoId ||
+      filtros.soloHoy,
+  );
+
+  const { data, isLoading, isFetching, isError, error, refetch } =
+    useOrdenes(filtros);
+  const { data: tecnicos = [] } = useTecnicosActivos();
+
+  const items = useMemo(() => data?.items ?? [], [data?.items]);
+
+  const citaSeleccionada = useMemo(
+    () => items.find((item) => item.id === citaIdLocal) ?? null,
+    [items, citaIdLocal],
+  );
+
+  const setBusqueda = useCallback((valor: string) => {
+    setBusquedaState(valor);
+    if (!valor.trim()) {
+      setBusquedaDebounced("");
+    }
+  }, []);
+
+  const toggleSoloHoy = useCallback(() => {
+    setSoloHoy((prev) => !prev);
+  }, []);
+
+  const limpiarFiltros = useCallback(() => {
+    setBusquedaState("");
+    setBusquedaDebounced("");
+    setEstado("TODOS");
+    setTecnicoId("");
+    setSoloHoy(false);
+  }, []);
+
+  const abrirDetalle = useCallback(
+    (orden: OrdenListaDto) => {
+      setCitaIdLocal(orden.id);
+      sincronizarCitaEnUrl(pathname, searchParams, orden.id);
+    },
+    [pathname, searchParams],
+  );
+
+  const cerrarDetalle = useCallback(() => {
+    setCitaIdLocal(null);
+    sincronizarCitaEnUrl(pathname, searchParams, null);
+  }, [pathname, searchParams]);
+
+  const reintentar = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+
+  const errorMensaje =
+    error instanceof Error && error.message
+      ? error.message
+      : "Revisa tu conexión e intenta de nuevo.";
+
+  const value = useMemo<CitasContextValue>(
+    () => ({
+      state: {
+        busqueda,
+        estado,
+        tecnicoId,
+        soloHoy,
+        hayFiltros,
+        items,
+        total: data?.total ?? 0,
+        resumen: data?.resumen ?? null,
+        tecnicos,
+        citaSeleccionada,
+        isLoading,
+        isFetching,
+        isError,
+        errorMensaje,
+      },
+      actions: {
+        setBusqueda,
+        setEstado,
+        setTecnicoId,
+        toggleSoloHoy,
+        limpiarFiltros,
+        abrirDetalle,
+        cerrarDetalle,
+        reintentar,
+      },
+    }),
+    [
+      busqueda,
+      estado,
+      tecnicoId,
+      soloHoy,
+      hayFiltros,
+      items,
+      data?.total,
+      data?.resumen,
+      tecnicos,
+      citaSeleccionada,
+      isLoading,
+      isFetching,
+      isError,
+      errorMensaje,
+      setBusqueda,
+      toggleSoloHoy,
+      limpiarFiltros,
+      abrirDetalle,
+      cerrarDetalle,
+      reintentar,
+    ],
+  );
+
+  return <CitasContext value={value}>{children}</CitasContext>;
+}
+
+export function useCitas(): CitasContextValue {
+  const ctx = use(CitasContext);
+  if (!ctx) {
+    throw new Error("useCitas debe usarse dentro de CitasProvider");
+  }
+  return ctx;
+}

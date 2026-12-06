@@ -12,7 +12,6 @@ function snapshotServicio(s: ServicioDto) {
     precioMinM2: s.precioMinM2,
     precioMaxM2: s.precioMaxM2,
     frecuenciaRefuerzoDias: s.frecuenciaRefuerzoDias,
-    requiereCertificado: s.requiereCertificado,
     activo: s.activo,
   };
 }
@@ -21,7 +20,6 @@ const filtrosQuerySchema = z.object({
   q: z.string().optional(),
   estado: z.enum(["TODOS", "ACTIVOS", "INACTIVOS"]).optional().catch(undefined),
   activos: z.string().optional(),
-  soloCertificado: z.string().optional(),
 });
 
 const idParamSchema = z.object({
@@ -36,15 +34,13 @@ export const servicios = {
       q: url.searchParams.get("q") ?? undefined,
       estado: url.searchParams.get("estado") ?? undefined,
       activos: url.searchParams.get("activos") ?? undefined,
-      soloCertificado: url.searchParams.get("soloCertificado") ?? undefined,
     });
 
     const estado = parsed.estado ?? (parsed.activos === "true" ? "ACTIVOS" : "TODOS");
-    const soloCertificado = parsed.soloCertificado === "true";
 
     return json(
       await makeCatalog().listarServicios.ejecutar(
-        { q: parsed.q, estado, soloCertificado },
+        { q: parsed.q, estado },
         actor,
       ),
     );

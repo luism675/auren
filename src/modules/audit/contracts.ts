@@ -18,6 +18,9 @@ export const MODULOS_AUDITORIA = [
   "usuarios",
   "cobros",
   "sesiones",
+  "configuracion",
+  "retencion",
+  "portal",
 ] as const;
 
 export type ModuloAuditoria = (typeof MODULOS_AUDITORIA)[number];

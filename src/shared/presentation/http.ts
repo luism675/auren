@@ -10,6 +10,7 @@ const STATUS: Record<string, number> = {
   CONFLICT: 409,
   FORBIDDEN: 403,
   UNAUTHORIZED: 401,
+  TOO_MANY_REQUESTS: 429,
 };
 
 export const json = (data: unknown, status = 200) => Response.json(data, { status });

@@ -9,6 +9,7 @@ import { ObtenerVistaPortal } from "./get-portal-view";
 
 const samplePortal: PortalSnapshot = {
   token: "token-valido",
+  clienteId: "cli-1",
   nombreCompleto: "Camila Salazar",
   codigoReferido: "CAMILA02",
   aceptaContacto: true,
@@ -33,6 +34,7 @@ const empresaQuery: PortalEmpresaQuery = {
       correo: "hola@auren.co",
       logoRuta: null,
       colorPrimario: "#0F766E",
+      diasVigenciaPortal: 30,
       politicaDatosUrl: null,
       correoHabeasData: null,
       avisoTratamientoDatos: null,

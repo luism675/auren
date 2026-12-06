@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { Calendar, CheckCircle2, ExternalLink, FileCheck2, History, KeyRound, Mail, MapPin, MessageCircle, Plus, ShieldCheck, User } from "lucide-react";
-import type { PortalHistorialItemDto, PortalProximaVisitaDto } from "../../contracts";
+import { Calendar, CheckCircle2, ExternalLink, History, KeyRound, Mail, MapPin, MessageCircle, Plus, ShieldCheck, User } from "lucide-react";
+import type { PortalProximaVisitaDto } from "../../contracts";
 import { usePortalVista } from "../hooks/use-portal";
 import { BloqueReferidoPortal } from "../components/bloque-referido-portal";
 import { BloqueValoracionPortal } from "../components/bloque-valoracion-portal";
-import { ModalCertificadoPortal, ModalSolicitudPortal } from "../components/modal-solicitud-portal";
+import { ModalSolicitudPortal } from "../components/modal-solicitud-portal";
 import { ApiError } from "@/shared/presentation/api-client";
 import { formatFecha, formatFechaHora, whatsappUrl } from "@/shared/presentation/format";
 import { Badge } from "@/shared/presentation/ui/badge";
@@ -16,7 +15,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { EstadoError } from "@/shared/presentation/ui/estado-error";
 import { EstadoVacio } from "@/shared/presentation/ui/estado-vacio";
 import { Skeleton } from "@/shared/presentation/ui/skeleton";
-import { cn } from "@/shared/presentation/ui/utils";
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 const COLOR_DEFAULT = "#0F3D2E";
@@ -38,20 +36,6 @@ function obtenerIniciales(nombre: string): string {
 function urlExternaSegura(url: string | null): string | null {
   const limpio = (url ?? "").trim();
   return /^https?:\/\//i.test(limpio) ? limpio : null;
-}
-
-function DemoSwitcherFooter({ token }: { token: string }) {
-  return (
-    <nav aria-label="Vistas de demostración del portal" className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs text-muted-foreground print:hidden">
-      <Link href="/portal/demo-cliente" className={cn("rounded-lg px-2 py-1 transition-colors duration-150 hover:text-foreground", token === "demo-cliente" && "font-medium text-foreground underline underline-offset-4")}>
-        Vista Persona
-      </Link>
-      <span aria-hidden="true">·</span>
-      <Link href="/portal/demo-empresa" className={cn("rounded-lg px-2 py-1 transition-colors duration-150 hover:text-foreground", token === "demo-empresa" && "font-medium text-foreground underline underline-offset-4")}>
-        Vista Empresa
-      </Link>
-    </nav>
-  );
 }
 
 function PortalSkeleton() {
@@ -115,7 +99,6 @@ function BloqueProximaVisita({ visita, colorActivo, textoContraste, onSolicitar 
 export function PortalClientePage({ token }: { token: string }) {
   const { data, isLoading, isError, error, refetch } = usePortalVista(token);
   const [solicitudOpen, setSolicitudOpen] = useState(false);
-  const [certificadoSeleccionado, setCertificadoSeleccionado] = useState<PortalHistorialItemDto | null>(null);
   const [valoracionAgradecida, setValoracionAgradecida] = useState<{ token: string; servicioNombre: string } | null>(null);
 
   if (isLoading) {
@@ -140,7 +123,6 @@ export function PortalClientePage({ token }: { token: string }) {
           ) : (
             <EstadoError mensaje={mensajeError} onReintentar={() => void refetch()} />
           )}
-          <DemoSwitcherFooter token={token} />
         </div>
       </main>
     );
@@ -175,7 +157,7 @@ export function PortalClientePage({ token }: { token: string }) {
           </div>
 
           <h1 className="mt-4 text-xl font-semibold tracking-[-0.02em] text-foreground sm:text-2xl">Hola, {cliente.nombreCompleto}</h1>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Consulte su próxima visita, descargue su certificado y cuéntenos cómo le fue.</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Consulte su próxima visita, su historial de servicios y cuéntenos cómo le fue.</p>
 
           {empresa.telefono ? (
             <a
@@ -213,12 +195,12 @@ export function PortalClientePage({ token }: { token: string }) {
 
         <section aria-labelledby="portal-historial-titulo" className="space-y-3">
           <div className="flex items-center justify-between gap-2 px-1">
-            <h2 id="portal-historial-titulo" className="text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">Historial y certificados</h2>
+            <h2 id="portal-historial-titulo" className="text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg">Historial de servicios</h2>
             <Badge variant="neutral" className="tabular-nums">{historial.length} {historial.length === 1 ? "visita" : "visitas"}</Badge>
           </div>
 
           {historial.length === 0 ? (
-            <EstadoVacio icon={<History className="h-5 w-5" aria-hidden="true" />} titulo="Aún no tiene visitas anteriores" descripcion="Cuando completemos su primer servicio, aquí podrá consultar sus fechas y descargar su certificado." />
+            <EstadoVacio icon={<History className="h-5 w-5" aria-hidden="true" />} titulo="Aún no tiene visitas anteriores" descripcion="Cuando completemos su primer servicio, aquí podrá consultar sus fechas y valorar la atención." />
           ) : (
             <div className="space-y-3">
               {historial.map((item) => (
@@ -234,12 +216,6 @@ export function PortalClientePage({ token }: { token: string }) {
                     <div className="space-y-1 text-xs text-muted-foreground">
                       <p className="flex items-start gap-1.5"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{item.sedeDireccion} · {item.municipio}</span></p>
                       {item.tecnicoNombre ? <p className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Atendido por {item.tecnicoNombre}</span></p> : null}
-                    </div>
-                    <div className="flex flex-col gap-2.5 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="text-xs text-muted-foreground">Certificado: <span className="font-mono font-medium text-foreground">{item.certificadoCodigo ?? "En trámite"}</span></span>
-                      <Button type="button" variant="outline" onClick={() => setCertificadoSeleccionado(item)} className="min-h-11 w-full touch-manipulation select-none sm:w-auto">
-                        <FileCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Ver certificado</span>
-                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -266,12 +242,9 @@ export function PortalClientePage({ token }: { token: string }) {
             ) : null}
           </div>
         </footer>
-
-        <DemoSwitcherFooter token={token} />
       </div>
 
       <ModalSolicitudPortal open={solicitudOpen} token={token} sedes={cliente.sedes} servicios={serviciosDisponibles} colorPrimario={colorActivo} onClose={() => setSolicitudOpen(false)} />
-      <ModalCertificadoPortal item={certificadoSeleccionado} clienteNombre={cliente.nombreCompleto} empresa={empresa} onClose={() => setCertificadoSeleccionado(null)} />
     </main>
   );
 }

@@ -19,7 +19,6 @@ interface FilaServicioPrisma {
   precioMinM2: { toNumber(): number } | null;
   precioMaxM2: { toNumber(): number } | null;
   frecuenciaRefuerzoDias: number | null;
-  requiereCertificado: boolean;
   activo: boolean;
 }
 
@@ -31,7 +30,6 @@ function aSnapshot(fila: FilaServicioPrisma): ServicioSnapshot {
     precioMinM2: fila.precioMinM2 ? fila.precioMinM2.toNumber() : null,
     precioMaxM2: fila.precioMaxM2 ? fila.precioMaxM2.toNumber() : null,
     frecuenciaRefuerzoDias: fila.frecuenciaRefuerzoDias,
-    requiereCertificado: fila.requiereCertificado,
     activo: fila.activo,
   };
 }
@@ -46,7 +44,6 @@ export class PrismaServicioRepository implements ServicioRepository {
       precioMinM2: d.precioMinM2,
       precioMaxM2: d.precioMaxM2,
       frecuenciaRefuerzoDias: d.frecuenciaRefuerzoDias,
-      requiereCertificado: d.requiereCertificado,
       activo: d.activo,
     };
 
@@ -77,7 +74,6 @@ export class PrismaServicioRepository implements ServicioRepository {
       where: {
         ...(filtros.estado === "ACTIVOS" ? { activo: true } : {}),
         ...(filtros.estado === "INACTIVOS" ? { activo: false } : {}),
-        ...(filtros.soloCertificado ? { requiereCertificado: true } : {}),
       },
     });
     const filtrados = filtrarServicios(filas.map(aSnapshot), filtros);

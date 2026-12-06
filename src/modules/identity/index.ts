@@ -12,6 +12,9 @@ export { makeUsuariosQuery };
 /** Nombre de la cookie httpOnly que almacena el token de sesión activo. */
 export { NOMBRE_COOKIE_SESION };
 
+/** Tiempo máximo de inactividad permitido antes de invalidar una sesión (en ms). */
+export { INACTIVIDAD_MAX_MS } from "./domain/session";
+
 /** Obtiene la sesión y el usuario actual a partir del token de cookie o devuelve null. */
 export async function obtenerSesionDesdeToken(token: string | null | undefined) {
   return makeIdentity().obtenerUsuarioActual.ejecutar(token ?? null);

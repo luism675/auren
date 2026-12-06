@@ -10,7 +10,6 @@ export function fetchServicios(filtros: FiltrosServicios = {}): Promise<Servicio
   const params = new URLSearchParams();
   if (filtros.q?.trim()) params.set("q", filtros.q.trim());
   if (filtros.estado) params.set("estado", filtros.estado);
-  if (filtros.soloCertificado) params.set("soloCertificado", "true");
 
   const qs = params.toString();
   return apiFetch<ServicioDto[]>(qs ? `/api/servicios?${qs}` : "/api/servicios");

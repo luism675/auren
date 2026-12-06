@@ -22,7 +22,6 @@ describe("CrearServicio", () => {
       precioMinM2: 1500,
       precioMaxM2: 2500,
       activo: true,
-      requiereCertificado: true,
     });
   });
 

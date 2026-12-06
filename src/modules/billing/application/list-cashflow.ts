@@ -52,12 +52,27 @@ export class ListarMovimientosCaja {
       soloCotizadoCount: cotizados.length,
       totalProyectado: enCaja + porCobrar + soloCotizado,
       porMetodo: METODOS_PAGO.map((metodo) => {
-        const delMetodo = cobrados.filter((m) => m.metodo === metodo);
-        return {
-          metodo,
-          total: delMetodo.reduce((acc, m) => acc + m.valorPagado, 0),
-          cantidad: delMetodo.length,
-        };
+        let total = 0;
+        let cantidad = 0;
+        for (const m of cobrados) {
+          if (m.abonos.length > 0) {
+            const abonosDelMetodo = m.abonos.filter((a) => a.metodo === metodo);
+            const sumaAbonos = m.abonos.reduce((acc, a) => acc + a.monto, 0);
+            const diferencia = Math.max(0, m.valorPagado - sumaAbonos);
+            const metodoRemanente = m.metodo ?? "OTRO";
+            const aporteDiferencia =
+              diferencia > 0 && metodoRemanente === metodo ? diferencia : 0;
+
+            if (abonosDelMetodo.length > 0 || aporteDiferencia > 0) {
+              total += abonosDelMetodo.reduce((acc, a) => acc + a.monto, 0) + aporteDiferencia;
+              cantidad += 1;
+            }
+          } else if (m.metodo === metodo || (m.metodo === null && m.valorPagado > 0 && metodo === "OTRO")) {
+            total += m.valorPagado;
+            cantidad += 1;
+          }
+        }
+        return { metodo, total, cantidad };
       }),
     };
 
@@ -72,7 +87,12 @@ export class ListarMovimientosCaja {
         ) {
           return false;
         }
-        if (filtros.metodo && filtros.metodo !== "TODOS" && m.metodo !== filtros.metodo) {
+        if (
+          filtros.metodo &&
+          filtros.metodo !== "TODOS" &&
+          m.metodo !== filtros.metodo &&
+          !m.abonos.some((a) => a.metodo === filtros.metodo)
+        ) {
           return false;
         }
         if (!q) return true;
@@ -82,7 +102,8 @@ export class ListarMovimientosCaja {
           m.clienteNombre.toLowerCase().includes(q) ||
           m.servicioNombre.toLowerCase().includes(q) ||
           (m.numeroFactura ?? "").toLowerCase().includes(q) ||
-          (m.referencia ?? "").toLowerCase().includes(q)
+          (m.referencia ?? "").toLowerCase().includes(q) ||
+          m.abonos.some((a) => (a.referencia ?? "").toLowerCase().includes(q))
         );
       })
       .sort((a, b) => {

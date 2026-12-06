@@ -1,5 +1,7 @@
 import { apiFetch } from "@/shared/presentation/api-client";
 import type {
+  GenerarEnlacePortalDto,
+  PortalEnlaceDto,
   PortalVistaDto,
   RecomendarPersonaPortalInput,
   SolicitarServicioPortalInput,
@@ -37,5 +39,23 @@ export function postRecomendarPersonaPortal(
   return apiFetch<{ ok: true; mensaje: string }>(
     `/api/portal/${encodeURIComponent(token)}/referidos`,
     { method: "POST", body: input },
+  );
+}
+
+export function fetchEnlacesPortalCliente(clienteId: string): Promise<PortalEnlaceDto[]> {
+  return apiFetch<PortalEnlaceDto[]>(`/api/clientes/${encodeURIComponent(clienteId)}/portal`);
+}
+
+export function postGenerarEnlacePortal(clienteId: string): Promise<GenerarEnlacePortalDto> {
+  return apiFetch<GenerarEnlacePortalDto>(
+    `/api/clientes/${encodeURIComponent(clienteId)}/portal`,
+    { method: "POST" },
+  );
+}
+
+export function deleteRevocarEnlacePortal(tokenId: string): Promise<{ ok: true }> {
+  return apiFetch<{ ok: true }>(
+    `/api/portal-tokens/${encodeURIComponent(tokenId)}`,
+    { method: "DELETE" },
   );
 }

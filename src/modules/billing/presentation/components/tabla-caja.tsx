@@ -1,74 +1,26 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Calendar, CreditCard, Eye, Receipt } from "lucide-react";
-import type { MovimientoCajaDto } from "../../contracts";
-import { BadgeEstadoCobro, etiquetaMetodoPago } from "./badge-estado-cobro";
+import { Calendar, ChevronRight, CreditCard, Receipt } from "lucide-react";
 import { BadgeEstadoOrden } from "@/modules/workorders/ui";
 import { formatCop, formatFechaHora } from "@/shared/presentation/format";
-import { Button } from "@/shared/presentation/ui/button";
 import { Card } from "@/shared/presentation/ui/card";
 import { cn } from "@/shared/presentation/ui/utils";
+import { BadgeEstadoCobro, etiquetaMetodoPago } from "./badge-estado-cobro";
+import { AccionPagoTabla, MetaFilaCaja, ResumenImporteCaja } from "./celdas-caja";
+import { useContabilidad } from "./contabilidad-provider";
+import { PaginacionCaja } from "./paginacion-caja";
 import { TablaCajaHead } from "./tabla-caja-skeleton";
+import { ActionButton } from "./ui-primitivos-contabilidad";
 
 export { TablaCajaSkeleton } from "./tabla-caja-skeleton";
 
-export interface TablaCajaProps {
-  items: MovimientoCajaDto[];
-  onRegistrarPago: (m: MovimientoCajaDto) => void;
-  onVerDetalle: (m: MovimientoCajaDto) => void;
-}
+export function TablaCaja() {
+  const {
+    state: { itemsPagina, itemsTotal, paginaActual, selectedMovimiento },
+    actions: { setPagina, abrirDetalle, abrirPagoDirecto },
+    meta: { porPagina },
+  } = useContabilidad();
 
-function AccionesMovimiento({
-  movimiento,
-  onRegistrarPago,
-  onVerDetalle,
-}: {
-  movimiento: MovimientoCajaDto;
-  onRegistrarPago: (m: MovimientoCajaDto) => void;
-  onVerDetalle: (m: MovimientoCajaDto) => void;
-}) {
-  if (movimiento.estadoCaja === "PENDIENTE" || movimiento.estadoCaja === "PARCIAL") {
-    return (
-      <div className="flex flex-wrap items-center justify-end gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onVerDetalle(movimiento)}
-          aria-label={`Ver detalle de la orden #${movimiento.ordenNumero}`}
-        >
-          <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Ver</span>
-        </Button>
-        <Button type="button" variant="primary" size="sm" onClick={() => onRegistrarPago(movimiento)}>
-          <CreditCard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{movimiento.estadoCaja === "PARCIAL" ? "Registrar abono" : "Registrar pago"}</span>
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center justify-end">
-      <Button type="button" variant="outline" size="sm" onClick={() => onVerDetalle(movimiento)}>
-        <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>{movimiento.estadoCaja === "PAGADO" ? "Ver / Factura" : "Ver detalle"}</span>
-      </Button>
-    </div>
-  );
-}
-
-function MetaFila({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="inline-flex items-center gap-1.5">{label}</span>
-      <span className="text-right">{children}</span>
-    </div>
-  );
-}
-
-export function TablaCaja({ items, onRegistrarPago, onVerDetalle }: TablaCajaProps) {
   return (
     <>
       <Card className="hidden overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col">
@@ -77,96 +29,249 @@ export function TablaCaja({ items, onRegistrarPago, onVerDetalle }: TablaCajaPro
             <caption className="sr-only">Movimientos de caja, cartera y facturación</caption>
             <TablaCajaHead />
             <tbody className="divide-y divide-border">
-              {items.map((m) => (
-                <tr key={m.id} className="transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-surface-subtle/35">
-                  <td className="py-3.5 pr-4 pl-5 align-top whitespace-nowrap font-mono text-xs font-medium text-foreground">
-                    #{m.ordenNumero}
-                  </td>
-                  <td className="max-w-[290px] px-4 py-3.5 align-top">
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="truncate font-medium text-foreground">{m.clienteNombre}</p>
-                      <p className="truncate text-xs text-foreground/85">{m.servicioNombre}</p>
-                      <p className="text-xs text-muted-foreground">{formatFechaHora(m.fechaServicio)}</p>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                    <BadgeEstadoOrden estado={m.ordenEstado} />
-                  </td>
-                  <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                    <BadgeEstadoCobro estado={m.estadoCaja} />
-                  </td>
-                  <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                    <p className={cn("text-sm", m.metodo ? "font-medium text-foreground" : "text-muted-foreground")}>
-                      {etiquetaMetodoPago(m.metodo)}
-                    </p>
-                    {m.referencia ? <p className="text-xs text-muted-foreground">{m.referencia}</p> : null}
-                  </td>
-                  <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                    {m.numeroFactura ? (
-                      <span className="font-mono text-xs font-medium text-foreground">{m.numeroFactura}</span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">Sin factura</span>
+              {itemsPagina.map((m) => {
+                const seleccionado = m.id === selectedMovimiento?.id;
+                return (
+                  <tr
+                    key={m.id}
+                    onClick={() => abrirDetalle(m.id)}
+                    className={cn(
+                      "cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+                      seleccionado
+                        ? "bg-primary/8 hover:bg-primary/12"
+                        : "[@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle/35",
                     )}
-                  </td>
-                  <td className="px-4 py-3.5 align-top text-right whitespace-nowrap">
-                    <p className="font-semibold tabular-nums text-foreground">{formatCop(m.valor)}</p>
-                    {m.estadoCaja === "PARCIAL" ? (
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        Abonado {formatCop(m.valorPagado)} · Saldo {formatCop(m.saldoPendiente)}
+                  >
+                    <td className="py-3.5 pr-4 pl-5 align-top font-mono text-xs font-medium whitespace-nowrap text-foreground">
+                      #{m.ordenNumero}
+                    </td>
+
+                    <td className="max-w-[280px] px-4 py-3.5 align-top">
+                      <div className="flex min-w-0 flex-col items-start gap-0.5">
+                        <button
+                          type="button"
+                          dir="auto"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            abrirDetalle(m.id);
+                          }}
+                          aria-expanded={seleccionado}
+                          aria-haspopup="dialog"
+                          title={m.clienteNombre}
+                          className="max-w-full cursor-pointer truncate rounded text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {m.clienteNombre}
+                        </button>
+                        <p dir="auto" className="w-full truncate text-xs text-foreground/85">
+                          {m.servicioNombre}
+                        </p>
+                        <time
+                          dateTime={m.fechaServicio ?? undefined}
+                          className="text-xs text-muted-foreground tabular-nums"
+                        >
+                          {formatFechaHora(m.fechaServicio)}
+                        </time>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                      <BadgeEstadoOrden estado={m.ordenEstado} />
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                      <BadgeEstadoCobro estado={m.estadoCaja} />
+                    </td>
+
+                    <td className="max-w-[190px] px-4 py-3.5 align-top">
+                      <p
+                        className={cn(
+                          "text-sm whitespace-nowrap",
+                          m.esPagoMixto || m.metodo
+                            ? "font-medium text-foreground"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {m.esPagoMixto ? "Pago mixto" : etiquetaMetodoPago(m.metodo)}
                       </p>
-                    ) : null}
-                  </td>
-                  <td className="py-3.5 pr-5 pl-4 align-top whitespace-nowrap">
-                    <AccionesMovimiento movimiento={m} onRegistrarPago={onRegistrarPago} onVerDetalle={onVerDetalle} />
-                  </td>
-                </tr>
-              ))}
+                      {m.esPagoMixto ? (
+                        <p dir="auto" className="truncate text-xs text-muted-foreground">
+                          {[...new Set(m.abonos.map((a) => etiquetaMetodoPago(a.metodo)))].join(" + ")}
+                        </p>
+                      ) : m.referencia ? (
+                        <p dir="auto" className="truncate text-xs text-muted-foreground">
+                          {m.referencia}
+                        </p>
+                      ) : null}
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                      {m.numeroFactura ? (
+                        <span dir="auto" className="font-mono text-xs font-medium text-foreground">
+                          {m.numeroFactura}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Sin factura</span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 text-right align-top whitespace-nowrap">
+                      <ResumenImporteCaja movimiento={m} />
+                    </td>
+
+                    <td className="py-3.5 pr-5 pl-4 text-right align-top whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <AccionPagoTabla movimiento={m} onRegistrarPago={abrirPagoDirecto} />
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground/70"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
+
+        <PaginacionCaja
+          pagina={paginaActual}
+          porPagina={porPagina}
+          total={itemsTotal}
+          onPaginaChange={setPagina}
+        />
       </Card>
 
-      <div className="table-scroll grid gap-3 overflow-y-auto md:hidden">
-        {items.map((m) => (
-          <Card key={m.id} className="p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs font-medium text-muted-foreground">#{m.ordenNumero}</span>
-              <BadgeEstadoCobro estado={m.estadoCaja} />
-            </div>
+      <Card className="divide-y divide-border overflow-hidden md:hidden">
+        {itemsPagina.map((m) => {
+          const puedePagar =
+            m.estadoCaja === "PENDIENTE" || m.estadoCaja === "PARCIAL";
 
-            <div className="mt-2.5 min-w-0 space-y-1">
-              <p className="break-words text-sm font-semibold text-foreground">{m.clienteNombre}</p>
-              <p className="break-words text-xs text-foreground/85">{m.servicioNombre}</p>
-            </div>
-
-            <div className="mt-3 space-y-2 text-xs text-muted-foreground">
-              <MetaFila label="Estado cita"><BadgeEstadoOrden estado={m.ordenEstado} /></MetaFila>
-              <MetaFila label={<><Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Servicio</span></>}>
-                <span className="text-foreground">{formatFechaHora(m.fechaServicio)}</span>
-              </MetaFila>
-              <MetaFila label={<><CreditCard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Método</span></>}>
-                <span className="text-foreground">{etiquetaMetodoPago(m.metodo)}{m.referencia ? ` · ${m.referencia}` : ""}</span>
-              </MetaFila>
-              <MetaFila label={<><Receipt className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>Factura</span></>}>
-                {m.numeroFactura ? <span className="font-mono font-medium text-foreground">{m.numeroFactura}</span> : <span>Sin factura</span>}
-              </MetaFila>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-border pt-3">
-              <div>
-                <p className="text-[11px] text-muted-foreground">Valor</p>
-                <p className="text-sm font-semibold tabular-nums text-foreground">{formatCop(m.valor)}</p>
-                {m.estadoCaja === "PARCIAL" ? (
-                  <p className="text-[11px] text-muted-foreground tabular-nums">
-                    Abono {formatCop(m.valorPagado)} · Saldo {formatCop(m.saldoPendiente)}
-                  </p>
-                ) : null}
+          return (
+            <div key={m.id} className="flex flex-col gap-3 px-4 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-medium text-muted-foreground">
+                  #{m.ordenNumero}
+                </span>
+                <BadgeEstadoCobro estado={m.estadoCaja} />
               </div>
-              <AccionesMovimiento movimiento={m} onRegistrarPago={onRegistrarPago} onVerDetalle={onVerDetalle} />
+
+              <button
+                type="button"
+                onClick={() => abrirDetalle(m.id)}
+                aria-haspopup="dialog"
+                className="flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span dir="auto" className="text-sm font-semibold text-foreground wrap-anywhere">
+                    {m.clienteNombre}
+                  </span>
+                  <span dir="auto" className="text-xs text-foreground/85 wrap-anywhere">
+                    {m.servicioNombre}
+                  </span>
+                </div>
+                <ChevronRight
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground/70"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <div className="flex flex-col gap-2 text-xs text-muted-foreground">
+                <MetaFilaCaja label="Estado cita">
+                  <BadgeEstadoOrden estado={m.ordenEstado} />
+                </MetaFilaCaja>
+                <MetaFilaCaja
+                  label={
+                    <>
+                      <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>Servicio</span>
+                    </>
+                  }
+                >
+                  <time dateTime={m.fechaServicio ?? undefined} className="text-foreground tabular-nums">
+                    {formatFechaHora(m.fechaServicio)}
+                  </time>
+                </MetaFilaCaja>
+                <MetaFilaCaja
+                  label={
+                    <>
+                      <CreditCard className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>Método</span>
+                    </>
+                  }
+                >
+                  <span dir="auto" className="text-foreground wrap-anywhere">
+                    {m.esPagoMixto ? "Pago mixto" : etiquetaMetodoPago(m.metodo)}
+                    {m.esPagoMixto
+                      ? ` (${[...new Set(m.abonos.map((a) => etiquetaMetodoPago(a.metodo)))].join(" + ")})`
+                      : m.referencia
+                        ? ` (${m.referencia})`
+                        : ""}
+                  </span>
+                </MetaFilaCaja>
+                <MetaFilaCaja
+                  label={
+                    <>
+                      <Receipt className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>Factura</span>
+                    </>
+                  }
+                >
+                  {m.numeroFactura ? (
+                    <span dir="auto" className="font-mono font-medium text-foreground">
+                      {m.numeroFactura}
+                    </span>
+                  ) : (
+                    <span>Sin factura</span>
+                  )}
+                </MetaFilaCaja>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border pt-3">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11px] text-muted-foreground">Valor</span>
+                  <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {formatCop(m.valor)}
+                  </span>
+                  {m.estadoCaja === "PARCIAL" ? (
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      Abono {formatCop(m.valorPagado)}, saldo {formatCop(m.saldoPendiente)}
+                    </span>
+                  ) : null}
+                </div>
+
+                {puedePagar ? (
+                  <ActionButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => abrirPagoDirecto(m.id)}
+                  >
+                    <CreditCard data-icon="inline-start" aria-hidden="true" />
+                    <span>{m.estadoCaja === "PARCIAL" ? "Registrar abono" : "Registrar pago"}</span>
+                  </ActionButton>
+                ) : (
+                  <ActionButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => abrirDetalle(m.id)}
+                  >
+                    <span>Ver detalle</span>
+                  </ActionButton>
+                )}
+              </div>
             </div>
-          </Card>
-        ))}
-      </div>
+          );
+        })}
+
+        <PaginacionCaja
+          pagina={paginaActual}
+          porPagina={porPagina}
+          total={itemsTotal}
+          onPaginaChange={setPagina}
+        />
+      </Card>
     </>
   );
 }

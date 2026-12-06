@@ -9,7 +9,6 @@ export const SEED_CONFIGURACION: ConfiguracionEmpresaSnapshot = {
   direccion: "Carrera 43A # 14-109, Medellín",
   logoRuta: null,
   colorPrimario: "#0F3D2E",
-  textoCertificado: null,
   diasVigenciaPortal: 30,
   politicaDatosUrl: null,
   correoHabeasData: "datos@aurencontrol.co",

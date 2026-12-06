@@ -11,13 +11,25 @@ import { Skeleton } from "@/shared/presentation/ui/skeleton";
 import { cn } from "@/shared/presentation/ui/utils";
 import { formatDuracion } from "./badge-accion-auditoria";
 import {
-  PanelDetalleUsuarioSesiones,
+  DetalleSesionesSheet,
   type GrupoUsuarioSesiones,
-} from "./panel-detalle-usuario-sesiones";
+} from "./detalle-sesiones-sheet";
+import { pluralizar } from "./formato-detalle-log";
+import { PaginacionAuditoria } from "./paginacion-auditoria";
 
 export interface TablaSesionesProps {
   items: SesionActividadDto[];
 }
+
+const POR_PAGINA = 50;
+const COLUMNAS = [
+  "Usuario",
+  "Estado",
+  "Sesiones",
+  "Último inicio",
+  "Tiempo",
+  "Dispositivo / IP",
+] as const;
 
 function agruparPorUsuario(items: SesionActividadDto[]): GrupoUsuarioSesiones[] {
   const mapa = new Map<string, GrupoUsuarioSesiones>();
@@ -43,18 +55,9 @@ function agruparPorUsuario(items: SesionActividadDto[]): GrupoUsuarioSesiones[] 
   return [...mapa.values()];
 }
 
-function FechaApilada({ iso }: { iso: string }) {
-  return (
-    <div className="space-y-0.5 whitespace-nowrap tabular-nums">
-      <p className="text-xs font-medium text-foreground">{formatHora(iso)}</p>
-      <p className="text-[11px] text-muted-foreground">{formatFecha(iso)}</p>
-    </div>
-  );
-}
-
 function EstadoSesionBadge({ activa }: { activa: boolean }) {
   return (
-    <Badge variant={activa ? "success" : "neutral"} dot>
+    <Badge variant={activa ? "success" : "neutral"} dot className="shrink-0">
       {activa ? "En línea" : "Cerrada"}
     </Badge>
   );
@@ -62,142 +65,200 @@ function EstadoSesionBadge({ activa }: { activa: boolean }) {
 
 export function TablaSesiones({ items }: TablaSesionesProps) {
   const [selectedUsuarioId, setSelectedUsuarioId] = useState<string | null>(null);
+  const [pagina, setPagina] = useState(1);
+
   const grupos = useMemo(() => agruparPorUsuario(items), [items]);
+  const totalPaginas = Math.max(1, Math.ceil(grupos.length / POR_PAGINA));
+  const paginaActual = Math.min(Math.max(1, pagina), totalPaginas);
+
+  const gruposPagina = useMemo(() => {
+    const inicio = (paginaActual - 1) * POR_PAGINA;
+    return grupos.slice(inicio, inicio + POR_PAGINA);
+  }, [grupos, paginaActual]);
+
   const selectedGrupo = useMemo(
     () => grupos.find((g) => g.usuarioId === selectedUsuarioId) ?? null,
     [grupos, selectedUsuarioId],
   );
-  const compacto = selectedGrupo !== null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 md:h-full md:flex-row">
-      <Card
-        className={cn(
-          "flex flex-col overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:h-full md:min-h-0",
-          compacto ? "w-full md:w-[34%] md:shrink-0 lg:w-[32%]" : "w-full flex-1",
-        )}
-      >
+    <>
+      <Card className="hidden overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col">
         <div className="table-scroll min-h-0 flex-1 overflow-auto">
           <table className="w-full border-collapse text-left text-sm">
+            <caption className="sr-only">Sesiones recientes agrupadas por usuario</caption>
             <thead className="sticky top-0 z-10 border-b border-border bg-[color-mix(in_oklab,var(--surface-subtle)_60%,var(--card))]">
               <tr>
-                <th scope="col" className="py-3 pr-3 pl-4 text-xs font-medium text-muted-foreground xl:pl-5">
-                  Usuario
-                </th>
-                <th scope="col" className="px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground">
-                  Estado
-                </th>
-                {!compacto ? (
-                  <>
-                    <th scope="col" className="hidden px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground md:table-cell">
-                      Sesiones
-                    </th>
-                    <th scope="col" className="hidden px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground md:table-cell">
-                      Último inicio
-                    </th>
-                    <th scope="col" className="hidden px-3 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground lg:table-cell">
-                      Tiempo
-                    </th>
-                    <th scope="col" className="hidden py-3 pr-4 pl-3 text-right text-xs font-medium whitespace-nowrap text-muted-foreground xl:table-cell xl:pr-5">
-                      Dispositivo / IP
-                    </th>
-                  </>
-                ) : null}
+                {COLUMNAS.map((col, idx) => (
+                  <th
+                    key={col}
+                    scope="col"
+                    className={cn(
+                      "px-4 py-3 text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5",
+                      idx === COLUMNAS.length - 1 && "text-right",
+                    )}
+                  >
+                    {col}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {grupos.map((grupo) => {
+              {gruposPagina.map((grupo) => {
                 const seleccionado = grupo.usuarioId === selectedGrupo?.usuarioId;
                 const sesion = grupo.ultimaSesion;
                 return (
                   <tr
                     key={grupo.usuarioId}
-                    onClick={() =>
-                      setSelectedUsuarioId((prev) =>
-                        prev === grupo.usuarioId ? null : grupo.usuarioId,
-                      )
-                    }
+                    onClick={() => setSelectedUsuarioId(grupo.usuarioId)}
                     className={cn(
                       "cursor-pointer transition-colors duration-150",
                       seleccionado
                         ? "bg-primary/8 hover:bg-primary/12"
-                        : "hover:bg-surface-subtle/40",
+                        : "[@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle/40",
                     )}
                   >
-                    <td className="py-3 pr-3 pl-4 align-middle xl:pl-5">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="min-w-0 truncate font-medium text-foreground">
+                    <td className="max-w-[280px] py-3 pr-4 pl-5 align-top">
+                      <div className="flex min-w-0 flex-col items-start gap-1">
+                        <div className="flex max-w-full min-w-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            dir="auto"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setSelectedUsuarioId(grupo.usuarioId);
+                            }}
+                            aria-expanded={seleccionado}
+                            title={grupo.usuarioNombre}
+                            className="min-w-0 cursor-pointer truncate rounded text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
                             {grupo.usuarioNombre}
-                          </span>
+                          </button>
                           <BadgeRolUsuario rol={grupo.usuarioRol} />
                         </div>
-                        <p className="truncate text-xs text-muted-foreground">
+                        <span
+                          title={grupo.usuarioEmail}
+                          className="w-full truncate text-xs text-muted-foreground"
+                        >
                           {grupo.usuarioEmail}
-                        </p>
+                        </span>
                       </div>
                     </td>
-                    <td className="px-3 py-3 align-middle whitespace-nowrap">
-                      <div className="flex items-center justify-between gap-2">
-                        <EstadoSesionBadge activa={grupo.tieneActiva} />
-                        {compacto ? (
-                          <ChevronRight
-                            className={cn(
-                              "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-                              seleccionado && "text-primary",
-                            )}
-                            aria-hidden="true"
-                          />
-                        ) : null}
+
+                    <td className="px-4 py-3 align-top whitespace-nowrap">
+                      <EstadoSesionBadge activa={grupo.tieneActiva} />
+                    </td>
+
+                    <td className="px-4 py-3 align-top text-xs font-medium whitespace-nowrap text-foreground tabular-nums">
+                      {pluralizar(grupo.sesiones.length, "sesión", "sesiones")}
+                    </td>
+
+                    <td className="px-4 py-3 align-top whitespace-nowrap tabular-nums">
+                      <time dateTime={sesion.inicioEn} className="block text-xs font-medium text-foreground">
+                        {formatHora(sesion.inicioEn)}
+                      </time>
+                      <span className="block text-[11px] text-muted-foreground">
+                        {formatFecha(sesion.inicioEn)}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3 align-top text-xs font-medium whitespace-nowrap text-foreground tabular-nums">
+                      {formatDuracion(sesion.duracionMinutos)}
+                    </td>
+
+                    <td className="max-w-[260px] py-3 pr-5 pl-4 text-right align-top text-xs text-muted-foreground">
+                      <div className="flex items-start justify-end gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p title={sesion.dispositivo} className="truncate font-medium text-foreground">
+                            {sesion.dispositivo}
+                          </p>
+                          <p title={sesion.ip} className="truncate font-mono text-[11px] tabular-nums">
+                            {sesion.ip}
+                          </p>
+                        </div>
+                        <ChevronRight
+                          className="mt-0.5 size-4 shrink-0 text-muted-foreground/70"
+                          aria-hidden="true"
+                        />
                       </div>
                     </td>
-                    {!compacto ? (
-                      <>
-                        <td className="hidden px-3 py-3 align-middle text-xs font-medium tabular-nums text-foreground md:table-cell">
-                          {grupo.sesiones.length}{" "}
-                          {grupo.sesiones.length === 1 ? "sesión" : "sesiones"}
-                        </td>
-                        <td className="hidden px-3 py-3 align-middle md:table-cell">
-                          <FechaApilada iso={sesion.inicioEn} />
-                        </td>
-                        <td className="hidden px-3 py-3 align-middle text-xs font-medium tabular-nums text-foreground lg:table-cell">
-                          {formatDuracion(sesion.duracionMinutos)}
-                        </td>
-                        <td className="hidden py-3 pr-4 pl-3 text-right align-middle text-xs text-muted-foreground xl:table-cell xl:pr-5">
-                          <p className="font-medium text-foreground">{sesion.dispositivo}</p>
-                          <p className="font-mono text-[11px]">{sesion.ip}</p>
-                        </td>
-                      </>
-                    ) : null}
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+
+        <PaginacionAuditoria
+          pagina={paginaActual}
+          porPagina={POR_PAGINA}
+          total={grupos.length}
+          onPaginaChange={setPagina}
+        />
       </Card>
 
-      {selectedGrupo ? (
-        <PanelDetalleUsuarioSesiones
-          grupo={selectedGrupo}
-          onClose={() => setSelectedUsuarioId(null)}
+      <Card className="divide-y divide-border overflow-hidden md:hidden">
+        {gruposPagina.map((grupo) => {
+          const sesion = grupo.ultimaSesion;
+          return (
+            <button
+              key={grupo.usuarioId}
+              type="button"
+              onClick={() => setSelectedUsuarioId(grupo.usuarioId)}
+              className="flex w-full cursor-pointer flex-col gap-2 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-surface-subtle/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              <div className="flex w-full items-start justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <p dir="auto" className="text-sm font-semibold text-foreground wrap-anywhere">
+                    {grupo.usuarioNombre}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">
+                    {grupo.usuarioEmail}
+                  </p>
+                </div>
+                <EstadoSesionBadge activa={grupo.tieneActiva} />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                <BadgeRolUsuario rol={grupo.usuarioRol} />
+                <span>{pluralizar(grupo.sesiones.length, "sesión", "sesiones")}</span>
+                <span>{formatDuracion(sesion.duracionMinutos)}</span>
+              </div>
+
+              <p className="text-[11px] text-muted-foreground wrap-anywhere">
+                {sesion.dispositivo}
+              </p>
+            </button>
+          );
+        })}
+
+        <PaginacionAuditoria
+          pagina={paginaActual}
+          porPagina={POR_PAGINA}
+          total={grupos.length}
+          onPaginaChange={setPagina}
         />
-      ) : null}
-    </div>
+      </Card>
+
+      <DetalleSesionesSheet
+        grupo={selectedGrupo}
+        onClose={() => setSelectedUsuarioId(null)}
+      />
+    </>
   );
 }
 
 export function TablaSesionesSkeleton() {
   return (
-    <Card className="overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col">
+    <Card className="overflow-hidden md:flex md:h-full md:min-h-0 md:flex-1 md:flex-col" aria-hidden="true">
       <div className="divide-y divide-border p-4">
         {[0, 1, 2, 3, 4].map((index) => (
           <div key={index} className="flex items-center justify-between gap-4 py-3">
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Skeleton className="h-4 w-44" />
               <Skeleton className="h-3 w-32" />
             </div>
-            <Skeleton className="h-6 w-20 rounded-full" />
+            <Skeleton shape="pill" className="h-6 w-20" />
             <Skeleton className="hidden h-4 w-24 md:block" />
           </div>
         ))}

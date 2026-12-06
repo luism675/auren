@@ -4,6 +4,7 @@ export interface PortalEmpresaInfo {
   correo: string | null;
   logoRuta: string | null;
   colorPrimario: string;
+  diasVigenciaPortal?: number;
   politicaDatosUrl: string | null;
   correoHabeasData: string | null;
   avisoTratamientoDatos: string | null;
@@ -25,4 +26,40 @@ export interface PortalEmpresaQuery {
 export interface PortalServiciosQuery {
   obtener(id: string): Promise<PortalServicioInfo | null>;
   listarActivos(): Promise<PortalServicioInfo[]>;
+}
+
+/** Puerto de comando para crear órdenes solicitadas desde el portal. */
+export interface PortalOrdenCommand {
+  crearOrden(input: {
+    clienteId: string;
+    sedeId: string;
+    servicioId: string;
+    fechaPreferida: string | null;
+    notas: string;
+  }): Promise<{ ordenId: string; ordenNumero: number }>;
+}
+
+/** Puerto de comando para registrar valoraciones y referidos en retención. */
+export interface PortalRetencionCommand {
+  registrarValoracion(input: {
+    ordenId: string;
+    conforme: boolean;
+    puntaje: number;
+    comentario: string;
+  }): Promise<void>;
+  registrarReferido(input: {
+    referidorId: string;
+    nombre: string;
+    telefono: string;
+  }): Promise<void>;
+}
+
+/** Puerto de consulta para verificar la existencia de un cliente activo. */
+export interface PortalClienteQuery {
+  existeCliente(clienteId: string): Promise<boolean>;
+}
+
+/** Puerto generador de tokens opacos de acceso al portal. */
+export interface PortalTokenGenerator {
+  generar(): string;
 }

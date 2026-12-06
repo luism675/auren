@@ -36,8 +36,6 @@ export interface PortalHistorialItemDto {
   sedeDireccion: string;
   municipio: string;
   tecnicoNombre: string | null;
-  certificadoCodigo: string | null;
-  certificadoEmitidoEn: string | null;
   valorado: boolean;
 }
 
@@ -69,29 +67,50 @@ export interface PortalVistaDto {
   serviciosDisponibles: PortalServicioDisponibleDto[];
 }
 
+export interface PortalEnlaceDto {
+  id: string;
+  clienteId: string;
+  expiraEn: string;
+  revocadoEn: string | null;
+  ultimoUsoEn: string | null;
+  createdAt: string;
+  activo: boolean;
+}
+
+export interface GenerarEnlacePortalDto {
+  enlace: PortalEnlaceDto;
+  token: string;
+  url: string;
+}
+
 export const solicitarServicioPortalSchema = z.object({
-  sedeId: z.string().trim().min(1, "Seleccione una dirección"),
-  servicioId: z.string().trim().min(1, "Seleccione el servicio que necesita"),
-  fechaPreferida: z.string().trim(),
-  notas: z.string().trim(),
+  sedeId: z.string().trim().min(1, "Seleccione una dirección").max(64),
+  servicioId: z.string().trim().min(1, "Seleccione el servicio que necesita").max(64),
+  fechaPreferida: z.string().trim().max(40, "Máximo 40 caracteres"),
+  notas: z.string().trim().max(1000, "Máximo 1000 caracteres"),
 });
 
 export const valorarServicioPortalSchema = z.object({
-  ordenId: z.string().trim().min(1, "No pudimos identificar el servicio"),
+  ordenId: z.string().trim().min(1, "No pudimos identificar el servicio").max(64),
   conforme: z.boolean(),
   puntaje: z
     .number()
     .int("Seleccione una calificación válida")
     .min(1, "Seleccione una calificación de 1 a 5")
     .max(5, "La calificación máxima es 5"),
-  comentario: z.string().trim(),
+  comentario: z.string().trim().max(1000, "Máximo 1000 caracteres"),
 });
 
 export const recomendarPersonaPortalSchema = z.object({
-  nombre: z.string().trim().min(2, "Ingrese el nombre de la persona"),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, "Ingrese el nombre de la persona")
+    .max(120, "Máximo 120 caracteres"),
   telefono: z
     .string()
     .trim()
+    .max(20, "Máximo 20 caracteres")
     .refine(
       (val) => val.replace(/\D/g, "").length >= 7,
       "Ingrese un número de teléfono válido (mínimo 7 dígitos)",

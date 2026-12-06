@@ -137,4 +137,39 @@ describe("ConsultarAuditoria", () => {
       ForbiddenError,
     );
   });
+
+  it("filtra logs por los módulos configuracion, retencion y portal", async () => {
+    const { sesionesRepo, logsRepo } = await seedTestAudit();
+    const modulos = ["configuracion", "retencion", "portal"] as const;
+
+    for (const modulo of modulos) {
+      await logsRepo.guardar(
+        LogAuditoria.crear({
+          id: `log-${modulo}`,
+          fechaEn: "2026-11-22T14:45:00.000Z",
+          usuarioId: "u-1",
+          usuarioNombre: "Carolina Mejía",
+          usuarioRol: "ADMIN",
+          accion: "ACTUALIZAR",
+          modulo,
+          entidadTipo: "Registro",
+          entidadId: `id-${modulo}`,
+          entidadEtiqueta: `Etiqueta ${modulo}`,
+          resumen: `Evento en ${modulo}`,
+          antes: null,
+          despues: { activo: true },
+          ip: "181.53.112.48",
+        }),
+      );
+    }
+
+    const uc = new ConsultarAuditoria(sesionesRepo, logsRepo, fixedClock);
+
+    for (const modulo of modulos) {
+      const result = await uc.ejecutar({ modulo }, { id: "u-1", rol: "ADMIN" });
+      expect(result.logs).toHaveLength(1);
+      expect(result.logs[0]?.id).toBe(`log-${modulo}`);
+      expect(result.logs[0]?.modulo).toBe(modulo);
+    }
+  });
 });

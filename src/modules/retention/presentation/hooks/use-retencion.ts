@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ActualizarReferidoInput,
   FiltrosPorVencer,
@@ -15,17 +15,27 @@ import {
   patchAtenderValoracion,
 } from "../api-client";
 
-export function usePorVencer(filtros: FiltrosPorVencer = {}) {
+export function usePorVencer(
+  filtros: FiltrosPorVencer = {},
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: ["retencion", "por-vencer", filtros],
     queryFn: () => fetchPorVencer(filtros),
+    placeholderData: keepPreviousData,
+    enabled: options.enabled ?? true,
   });
 }
 
-export function useValoraciones(filtros: FiltrosValoraciones = {}) {
+export function useValoraciones(
+  filtros: FiltrosValoraciones = {},
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: ["retencion", "valoraciones", filtros],
     queryFn: () => fetchValoraciones(filtros),
+    placeholderData: keepPreviousData,
+    enabled: options.enabled ?? true,
   });
 }
 
@@ -39,10 +49,15 @@ export function useMarcarValoracionAtendida() {
   });
 }
 
-export function useReferidos(filtros: FiltrosReferidos = {}) {
+export function useReferidos(
+  filtros: FiltrosReferidos = {},
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: ["retencion", "referidos", filtros],
     queryFn: () => fetchReferidos(filtros),
+    placeholderData: keepPreviousData,
+    enabled: options.enabled ?? true,
   });
 }
 

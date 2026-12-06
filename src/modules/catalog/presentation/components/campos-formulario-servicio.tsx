@@ -1,98 +1,28 @@
 "use client";
 
-import type { ReactNode } from "react";
 import {
   Controller,
   type Control,
   type FieldErrors,
-  type FieldPath,
   type UseFormRegister,
-  type UseFormSetError,
 } from "react-hook-form";
-import type { ServicioDto, ServicioFormInput } from "../../contracts";
-import { ApiError } from "@/shared/presentation/api-client";
+import type { ServicioFormInput } from "../../contracts";
 import { Input } from "@/shared/presentation/ui/input";
-import { Label } from "@/shared/presentation/ui/label";
 import { Textarea } from "@/shared/presentation/ui/textarea";
-import { toast } from "@/shared/presentation/ui/toast";
-
-const CAMPOS_FORM = new Set([
-  "nombre",
-  "descripcion",
-  "precioMinM2",
-  "precioMaxM2",
-  "frecuenciaRefuerzoDias",
-  "requiereCertificado",
-]);
-
-export function valoresServicioDefault(servicio?: ServicioDto | null): ServicioFormInput {
-  return {
-    nombre: servicio?.nombre ?? "",
-    descripcion: servicio?.descripcion ?? "",
-    precioMinM2: servicio?.precioMinM2 ?? null,
-    precioMaxM2: servicio?.precioMaxM2 ?? null,
-    frecuenciaRefuerzoDias: servicio?.frecuenciaRefuerzoDias ?? null,
-    requiereCertificado: servicio?.requiereCertificado ?? true,
-  };
-}
-
-export function manejarErrorApiServicio(
-  error: unknown,
-  setError: UseFormSetError<ServicioFormInput>,
-) {
-  if (error instanceof ApiError) {
-    for (const detail of error.details ?? []) {
-      if (detail.path && CAMPOS_FORM.has(detail.path)) {
-        setError(detail.path as FieldPath<ServicioFormInput>, { message: detail.message });
-      }
-    }
-    toast.error(error.message);
-    return;
-  }
-  toast.error("No pudimos guardar el servicio. Revisa tu conexión e intenta de nuevo.");
-}
+import {
+  buildFieldDescribedBy,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "./ui-campos-servicios";
 
 function parseNumeroOpcional(raw: string): number | null {
   const limpio = raw.trim();
   if (!limpio) return null;
   const numero = Number(limpio);
   return Number.isFinite(numero) ? numero : null;
-}
-
-function describedBy(id: string, hasError: boolean, hasHint = false): string | undefined {
-  if (!hasError && !hasHint) return undefined;
-  return [hasHint ? `${id}-hint` : "", hasError ? `${id}-error` : ""].filter(Boolean).join(" ");
-}
-
-function Campo({
-  id,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {hint ? (
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 function CampoNumeroOpcional({
@@ -103,6 +33,7 @@ function CampoNumeroOpcional({
   placeholder,
   min,
   step,
+  disabled,
   error,
   control,
 }: {
@@ -113,11 +44,13 @@ function CampoNumeroOpcional({
   placeholder: string;
   min: number;
   step: number;
+  disabled?: boolean;
   error?: string;
   control: Control<ServicioFormInput>;
 }) {
   return (
-    <Campo id={id} label={label} hint={hint} error={error}>
+    <Field id={id} invalid={Boolean(error)} disabled={Boolean(disabled)}>
+      <FieldLabel>{label}</FieldLabel>
       <Controller
         name={name}
         control={control}
@@ -129,9 +62,10 @@ function CampoNumeroOpcional({
             step={step}
             inputMode="numeric"
             placeholder={placeholder}
+            disabled={disabled}
             className="text-base tabular-nums sm:text-sm"
             aria-invalid={Boolean(error)}
-            aria-describedby={describedBy(id, Boolean(error), Boolean(hint))}
+            aria-describedby={buildFieldDescribedBy(id, Boolean(error), Boolean(hint))}
             name={field.name}
             ref={field.ref}
             onBlur={field.onBlur}
@@ -140,7 +74,9 @@ function CampoNumeroOpcional({
           />
         )}
       />
-    </Campo>
+      {hint ? <FieldDescription>{hint}</FieldDescription> : null}
+      <FieldError>{error}</FieldError>
+    </Field>
   );
 }
 
@@ -149,46 +85,53 @@ export function CamposFormularioServicio({
   register,
   control,
   errors,
+  disabled = false,
 }: {
   idPrefijo: string;
   register: UseFormRegister<ServicioFormInput>;
   control: Control<ServicioFormInput>;
   errors: FieldErrors<ServicioFormInput>;
+  disabled?: boolean;
 }) {
   const nombreId = `${idPrefijo}-nombre`;
   const descripcionId = `${idPrefijo}-descripcion`;
   const minId = `${idPrefijo}-precio-min-m2`;
   const maxId = `${idPrefijo}-precio-max-m2`;
   const frecuenciaId = `${idPrefijo}-frecuencia`;
-  const certificadoId = `${idPrefijo}-certificado`;
 
   return (
-    <div className="flex flex-col gap-4">
-      <Campo id={nombreId} label="Nombre del servicio" error={errors.nombre?.message}>
+    <FieldGroup>
+      <Field id={nombreId} invalid={Boolean(errors.nombre)} disabled={disabled}>
+        <FieldLabel>Nombre del servicio</FieldLabel>
         <Input
           id={nombreId}
           placeholder="Ej. Fumigación general residencial"
+          disabled={disabled}
           className="text-base sm:text-sm"
           aria-invalid={Boolean(errors.nombre)}
-          aria-describedby={describedBy(nombreId, Boolean(errors.nombre))}
+          aria-describedby={buildFieldDescribedBy(nombreId, Boolean(errors.nombre))}
           {...register("nombre")}
         />
-      </Campo>
+        <FieldError>{errors.nombre?.message}</FieldError>
+      </Field>
 
-      <Campo id={descripcionId} label="Descripción" error={errors.descripcion?.message}>
+      <Field id={descripcionId} invalid={Boolean(errors.descripcion)} disabled={disabled}>
+        <FieldLabel>Descripción</FieldLabel>
         <Textarea
           id={descripcionId}
           rows={3}
           placeholder="Alcance del tratamiento, plagas objetivo o indicaciones previas..."
+          disabled={disabled}
           className="text-base sm:text-sm"
           aria-invalid={Boolean(errors.descripcion)}
-          aria-describedby={describedBy(descripcionId, Boolean(errors.descripcion))}
+          aria-describedby={buildFieldDescribedBy(descripcionId, Boolean(errors.descripcion))}
           {...register("descripcion")}
         />
-      </Campo>
+        <FieldError>{errors.descripcion?.message}</FieldError>
+      </Field>
 
       <div className="flex flex-col gap-1.5">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <CampoNumeroOpcional
             id={minId}
             name="precioMinM2"
@@ -196,6 +139,7 @@ export function CamposFormularioServicio({
             placeholder="Ej. 1.500"
             min={0}
             step={100}
+            disabled={disabled}
             error={errors.precioMinM2?.message}
             control={control}
           />
@@ -206,13 +150,14 @@ export function CamposFormularioServicio({
             placeholder="Ej. 2.800"
             min={0}
             step={100}
+            disabled={disabled}
             error={errors.precioMaxM2?.message}
             control={control}
           />
         </div>
-        <p className="text-xs text-muted-foreground">
+        <FieldDescription>
           Rangos de referencia para cotizar según el área; déjalos vacíos si se cotiza caso a caso.
-        </p>
+        </FieldDescription>
       </div>
 
       <CampoNumeroOpcional
@@ -223,37 +168,10 @@ export function CamposFormularioServicio({
         placeholder="Sin frecuencia"
         min={1}
         step={1}
+        disabled={disabled}
         error={errors.frecuenciaRefuerzoDias?.message}
         control={control}
       />
-
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor={certificadoId}
-          className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle/80"
-        >
-          <input
-            id={certificadoId}
-            type="checkbox"
-            aria-invalid={Boolean(errors.requiereCertificado)}
-            className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            {...register("requiereCertificado")}
-          />
-          <span className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium text-foreground">
-              Requiere certificado sanitario
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Habilita la emisión del certificado al finalizar la orden de servicio.
-            </span>
-          </span>
-        </label>
-        {errors.requiereCertificado ? (
-          <p role="alert" className="text-xs text-destructive">
-            {errors.requiereCertificado.message}
-          </p>
-        ) : null}
-      </div>
-    </div>
+    </FieldGroup>
   );
 }

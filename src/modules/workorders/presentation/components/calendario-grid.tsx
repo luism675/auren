@@ -15,7 +15,7 @@ const STICKY_HEADER =
 const CARD_BTN =
   "w-full cursor-pointer text-left transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-primary/35 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const PILL_BTN =
-  "flex min-w-[52px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-xl border px-2.5 py-2 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "relative flex min-w-[52px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-xl border px-2.5 py-2 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export const ESTADO_META: Record<EstadoOrden, { label: string; dotClass: string }> = {
   POR_CONFIRMAR: { label: "Por confirmar", dotClass: "bg-muted-foreground" },
@@ -88,20 +88,26 @@ function groupOrdenesByBogotaDay(ordenes: OrdenListaDto[]) {
 
 function RichOrdenCard({ orden, onSelect }: { orden: OrdenListaDto; onSelect: (o: OrdenListaDto) => void }) {
   return (
-    <button type="button" onClick={() => onSelect(orden)} className={cn(CARD_BTN, "rounded-xl border border-border bg-card p-2.5 shadow-card hover:bg-surface-subtle/40")}>
+    <button type="button" onClick={() => onSelect(orden)} className={cn(CARD_BTN, "min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-card hover:bg-surface-subtle/40")}>
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] font-medium text-muted-foreground">#{orden.numero}</span>
-        <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-foreground">
-          <Clock className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+        <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">#{orden.numero}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-foreground">
+          <Clock className="size-3 text-muted-foreground" aria-hidden="true" />
           {formatHora(orden.fechaProgramada)}
         </span>
       </div>
-      <p className="mt-1.5 truncate text-xs font-semibold text-foreground">{orden.cliente.nombre}</p>
-      <p className="mt-0.5 truncate text-xs text-muted-foreground">{orden.servicio.nombre}</p>
+      <p dir="auto" title={orden.cliente.nombre} className="mt-1.5 truncate text-xs font-semibold text-foreground">
+        {orden.cliente.nombre}
+      </p>
+      <p dir="auto" title={orden.servicio.nombre} className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+        {orden.servicio.nombre}
+      </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
         <span className="inline-flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
-          <User className="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span className="truncate">{orden.tecnico ? orden.tecnico.nombre : "Sin asignar"}</span>
+          <User className="size-3 shrink-0" aria-hidden="true" />
+          <span dir="auto" title={orden.tecnico ? orden.tecnico.nombre : "Sin asignar"} className="truncate">
+            {orden.tecnico ? orden.tecnico.nombre : "Sin asignar"}
+          </span>
         </span>
         <BadgeEstadoOrden estado={orden.estado} />
       </div>
@@ -154,18 +160,18 @@ export function CalendarioGrid({ vista, fechaReferencia, ordenes, onSelectOrden 
                   const rest = list.length - 3;
                   return (
                     <div key={day.key} className={cn("flex min-w-0 flex-col gap-1.5 border-r border-b border-border p-2 [&:nth-child(7n)]:border-r-0", day.isToday ? "bg-primary/[0.03]" : day.isCurrentMonth ? "bg-card" : "bg-surface-subtle/35 text-muted-foreground")}>
-                      <span className={cn("inline-flex w-fit items-center justify-center text-xs tabular-nums", day.isToday ? "h-6 w-6 rounded-full bg-primary font-semibold text-primary-foreground" : day.isCurrentMonth ? "px-1 font-medium text-foreground" : "px-1 font-medium text-muted-foreground")}>
+                      <span className={cn("inline-flex w-fit items-center justify-center text-xs tabular-nums", day.isToday ? "size-6 rounded-full bg-primary font-semibold text-primary-foreground" : day.isCurrentMonth ? "px-1 font-medium text-foreground" : "px-1 font-medium text-muted-foreground")}>
                         {!day.isCurrentMonth && day.dayNumber === 1 ? `${day.dayNumber} ${day.shortMonth}` : day.dayNumber}
                       </span>
-                      <div className="flex min-w-0 flex-col gap-1">
+                      <div className={cn("flex min-w-0 flex-col gap-1", expanded && "max-h-56 overflow-y-auto pr-0.5")}>
                         {visible.map((orden) => {
                           const meta = ESTADO_META[orden.estado];
                           const hora = formatHora(orden.fechaProgramada);
                           return (
-                            <button key={orden.id} type="button" onClick={() => onSelectOrden(orden)} aria-label={`Cita #${orden.numero}, ${hora}, ${orden.cliente.nombre}, ${meta.label}`} className={cn(CARD_BTN, "flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/80 px-1.5 py-1 text-xs hover:bg-surface-subtle")}>
-                              <span className={cn("h-2 w-2 shrink-0 rounded-full", meta.dotClass)} aria-hidden="true" />
+                            <button key={orden.id} type="button" onClick={() => onSelectOrden(orden)} title={`${hora} — ${orden.cliente.nombre} (${meta.label})`} aria-label={`Cita #${orden.numero}, ${hora}, ${orden.cliente.nombre}, ${meta.label}`} className={cn(CARD_BTN, "flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/80 px-1.5 py-1 text-xs hover:bg-surface-subtle")}>
+                              <span className={cn("size-2 shrink-0 rounded-full", meta.dotClass)} aria-hidden="true" />
                               <span className="shrink-0 font-medium tabular-nums text-foreground">{hora}</span>
-                              <span className="min-w-0 truncate text-muted-foreground">{orden.cliente.nombre}</span>
+                              <span dir="auto" className="min-w-0 truncate text-muted-foreground">{orden.cliente.nombre}</span>
                             </button>
                           );
                         })}
@@ -211,7 +217,7 @@ export function CalendarioGrid({ vista, fechaReferencia, ordenes, onSelectOrden 
         </div>
       </Card>
 
-      <div className="min-w-0 space-y-3 md:hidden">
+      <div className="flex min-w-0 flex-col gap-3 md:hidden">
         <Card className="p-2.5">
           <div className="table-scroll flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Días del período">
             {mobileDays.map((day) => {
@@ -221,7 +227,7 @@ export function CalendarioGrid({ vista, fechaReferencia, ordenes, onSelectOrden 
                 <button key={day.key} ref={selected ? activeDayPillRef : null} type="button" role="tab" aria-selected={selected} onClick={() => setSelection({ key: day.key, forRef: fechaReferencia })} className={cn(PILL_BTN, selected ? "border-primary bg-primary text-primary-foreground" : day.isToday ? "border-primary/40 bg-primary/5 text-primary" : "border-border bg-card text-foreground hover:bg-surface-subtle")}>
                   <span className="text-[11px] opacity-85">{day.weekdayLabel}</span>
                   <span className="text-sm font-semibold tabular-nums">{day.dayNumber}</span>
-                  <span className={cn("mt-0.5 h-1.5 w-1.5 rounded-full", count === 0 ? "bg-transparent" : selected ? "bg-highlight" : "bg-primary")} aria-hidden="true" />
+                  <span className={cn("mt-0.5 size-1.5 rounded-full", count === 0 ? "bg-transparent" : selected ? "bg-highlight" : "bg-primary")} aria-hidden="true" />
                   <span className="sr-only">{count} citas</span>
                 </button>
               );
@@ -234,7 +240,7 @@ export function CalendarioGrid({ vista, fechaReferencia, ordenes, onSelectOrden 
         </div>
         {selectedOrdenes.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-4 py-8 text-center">
-            <Calendar className="mb-2 h-5 w-5 text-muted-foreground" aria-hidden="true" />
+            <Calendar className="mb-2 size-5 text-muted-foreground" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">Sin citas para este día</p>
             <p className="mt-0.5 text-xs text-muted-foreground">Selecciona otro día arriba para revisar la agenda.</p>
           </div>
@@ -256,9 +262,9 @@ export function CalendarioSkeleton({ vista = "mes" }: { vista?: "semana" | "mes"
           {rows.flatMap((r) => WEEKDAYS.map((_, c) => <div key={`${r}-${c}`} className="flex flex-col gap-2 border-r border-b border-border p-2.5 [&:nth-child(7n)]:border-r-0"><Skeleton className="h-4 w-6" />{(r + c) % 2 === 0 ? <Skeleton className="h-6 w-full" /> : null}</div>))}
         </div>
       </Card>
-      <div className="space-y-3 md:hidden" aria-hidden="true">
+      <div className="flex flex-col gap-3 md:hidden" aria-hidden="true">
         <Card className="flex gap-2 overflow-hidden p-2.5">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-14 w-13 shrink-0" />)}</Card>
-        {[0, 1, 2].map((i) => <Card key={i} className="space-y-2.5 p-4"><div className="flex justify-between"><Skeleton className="h-4 w-14" /><Skeleton className="h-4 w-16" /></div><Skeleton className="h-4 w-44" /><Skeleton shape="pill" className="h-5 w-24" /></Card>)}
+        {[0, 1, 2].map((i) => <Card key={i} className="flex flex-col gap-2.5 p-4"><div className="flex justify-between"><Skeleton className="h-4 w-14" /><Skeleton className="h-4 w-16" /></div><Skeleton className="h-4 w-44" /><Skeleton shape="pill" className="h-5 w-24" /></Card>)}
       </div>
     </>
   );

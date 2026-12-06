@@ -1,42 +1,35 @@
 "use client";
 
-import { MessageCircle, Pencil, Trash2, UserCheck, UserX } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Copy, MessageCircle } from "lucide-react";
 import type { UsuarioDto } from "../../contracts";
+import {
+  formatTelefonoVisual,
+  getNombreCompletoEmpleado,
+} from "../lib/formato-empleado";
 import { whatsappUrl } from "@/shared/presentation/format";
 import {
   AvatarSvgPreview,
   parsearAvatarConfig,
 } from "@/shared/presentation/layout/avatar-perfil-selector";
 import { Badge } from "@/shared/presentation/ui/badge";
-import { Button } from "@/shared/presentation/ui/button";
 import { cn } from "@/shared/presentation/ui/utils";
+import { ActionButton } from "./ui-primitivos-empleados";
 
-export function getNombreCompletoEmpleado(usuario: UsuarioDto): string {
-  return `${usuario.nombre} ${usuario.apellido}`.trim() || usuario.email;
-}
-
-export function formatTelefonoVisual(telefono: string): string {
-  const digits = telefono.replace(/\D/g, "");
-  return digits.length === 10
-    ? `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`
-    : telefono;
-}
-
-export function AvatarEmpleado({
+export function IdentidadTablaEmpleado({
   usuario,
-  seleccionado = false,
-  onToggle,
-  mobile = false,
+  seleccionado,
+  onAbrirDetalle,
 }: {
   usuario: UsuarioDto;
-  seleccionado?: boolean;
-  onToggle?: () => void;
-  mobile?: boolean;
+  seleccionado: boolean;
+  onAbrirDetalle: () => void;
 }) {
   const nombre = getNombreCompletoEmpleado(usuario);
   const pref = parsearAvatarConfig(usuario.avatar);
+
   return (
-    <div className={cn("flex min-w-0 items-center gap-3", mobile ? "flex-1" : "max-w-[280px]")}>
+    <div className="flex max-w-[290px] min-w-0 items-center gap-3">
       <AvatarSvgPreview
         styleId={pref.styleId}
         seed={`${usuario.email}-${pref.variacion}`}
@@ -44,25 +37,48 @@ export function AvatarEmpleado({
         className={cn("size-9 shrink-0", !usuario.activo && "opacity-60")}
       />
       <div className="min-w-0 flex-1">
-        {mobile ? (
-          <h3 className="truncate text-sm font-semibold text-foreground">{nombre}</h3>
-        ) : onToggle ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggle();
-            }}
-            aria-expanded={seleccionado}
-            aria-label={`${seleccionado ? "Cerrar" : "Ver"} detalle de ${nombre}`}
-            className="max-w-full cursor-pointer truncate rounded text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {nombre}
-          </button>
-        ) : (
-          <p className="truncate font-medium text-foreground">{nombre}</p>
-        )}
-        <p className="truncate text-xs text-muted-foreground">{usuario.email}</p>
+        <button
+          type="button"
+          dir="auto"
+          onClick={(event) => {
+            event.stopPropagation();
+            onAbrirDetalle();
+          }}
+          aria-expanded={seleccionado}
+          aria-haspopup="dialog"
+          aria-label={`Ver detalle de ${nombre}`}
+          title={nombre}
+          className="max-w-full cursor-pointer truncate rounded text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {nombre}
+        </button>
+        <p dir="auto" title={usuario.email} className="truncate text-xs text-muted-foreground">
+          {usuario.email}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function IdentidadMovilEmpleado({ usuario }: { usuario: UsuarioDto }) {
+  const nombre = getNombreCompletoEmpleado(usuario);
+  const pref = parsearAvatarConfig(usuario.avatar);
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <AvatarSvgPreview
+        styleId={pref.styleId}
+        seed={`${usuario.email}-${pref.variacion}`}
+        size={36}
+        className={cn("size-9 shrink-0", !usuario.activo && "opacity-60")}
+      />
+      <div className="min-w-0 flex-1">
+        <p dir="auto" className="text-sm font-semibold text-foreground wrap-anywhere">
+          {nombre}
+        </p>
+        <p dir="auto" className="truncate text-xs text-muted-foreground">
+          {usuario.email}
+        </p>
       </div>
     </div>
   );
@@ -71,18 +87,22 @@ export function AvatarEmpleado({
 export function TelefonoWhatsApp({
   telefono,
   nombre,
-  compact = false,
+  size = "default",
 }: {
   telefono: string | null;
   nombre: string;
-  compact?: boolean;
+  size?: "default" | "compact";
 }) {
-  if (!telefono) return <span className="text-xs text-muted-foreground">Sin teléfono</span>;
+  if (!telefono) {
+    return <span className="text-xs text-muted-foreground">Sin teléfono</span>;
+  }
+
   const href = whatsappUrl(telefono);
   const visual = formatTelefonoVisual(telefono);
   if (href === "#") {
     return <span className="text-sm text-muted-foreground tabular-nums">{visual}</span>;
   }
+
   return (
     <a
       href={href}
@@ -94,7 +114,7 @@ export function TelefonoWhatsApp({
         "inline-flex items-center gap-1.5 rounded-lg font-medium text-foreground tabular-nums",
         "transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
         "[@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        compact ? "px-1.5 py-0.5 text-xs" : "-mx-2 px-2 py-1 text-sm",
+        size === "compact" ? "px-1.5 py-0.5 text-xs" : "-mx-2 px-2 py-1 text-sm",
       )}
     >
       <MessageCircle className="size-3.5 shrink-0 text-success" aria-hidden="true" />
@@ -111,56 +131,45 @@ export function EstadoEmpleadoBadge({ activo }: { activo: boolean }) {
   );
 }
 
-export function BotonesAccionMovil({
-  usuario,
-  onEditar,
-  onToggleActivo,
-  onEliminar,
-}: {
-  usuario: UsuarioDto;
-  onEditar: (u: UsuarioDto) => void;
-  onToggleActivo: (u: UsuarioDto) => void;
-  onEliminar: (u: UsuarioDto) => void;
-}) {
-  const nombre = getNombreCompletoEmpleado(usuario);
-  const ToggleIcon = usuario.activo ? UserX : UserCheck;
+export function BotonCopiarCorreo({ email }: { email: string }) {
+  const [copiado, setCopiado] = useState(false);
+
+  useEffect(() => {
+    if (!copiado) return;
+    const timer = setTimeout(() => setCopiado(false), 1800);
+    return () => clearTimeout(timer);
+  }, [copiado]);
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopiado(true);
+    } catch {
+      // Portapapeles no disponible en este contexto.
+    }
+  }
+
   return (
-    <div className="flex w-full items-center justify-end gap-2">
-      <Button
+    <>
+      <ActionButton
+        type="button"
         variant="outline"
         size="sm"
-        onClick={() => onEditar(usuario)}
-        aria-label={`Editar a ${nombre}`}
-        className="flex-1"
-      >
-        <Pencil className="size-3.5 shrink-0" aria-hidden="true" />
-        <span>Editar</span>
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => onToggleActivo(usuario)}
-        aria-label={`${usuario.activo ? "Desactivar" : "Activar"} a ${nombre}`}
+        onClick={() => {
+          void copiar();
+        }}
+        aria-label={copiado ? "Correo copiado" : "Copiar correo electrónico"}
         className={cn(
-          "flex-1",
-          usuario.activo
-            ? "text-destructive [@media(hover:hover)_and_(pointer:fine)]:hover:bg-destructive-soft [@media(hover:hover)_and_(pointer:fine)]:hover:text-destructive"
-            : "text-success [@media(hover:hover)_and_(pointer:fine)]:hover:bg-success-soft [@media(hover:hover)_and_(pointer:fine)]:hover:text-success",
+          "h-7 rounded-lg px-2 text-xs",
+          copiado && "border-success/30 bg-success-soft text-success hover:bg-success-soft",
         )}
       >
-        <ToggleIcon className="size-3.5 shrink-0" aria-hidden="true" />
-        <span>{usuario.activo ? "Desactivar" : "Activar"}</span>
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => onEliminar(usuario)}
-        aria-label={`Eliminar a ${nombre}`}
-        className="text-destructive [@media(hover:hover)_and_(pointer:fine)]:hover:bg-destructive-soft [@media(hover:hover)_and_(pointer:fine)]:hover:text-destructive"
-      >
-        <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
-        <span>Eliminar</span>
-      </Button>
-    </div>
+        {copiado ? <Check data-icon="inline-start" aria-hidden="true" /> : <Copy data-icon="inline-start" aria-hidden="true" />}
+        <span>{copiado ? "Copiado" : "Copiar"}</span>
+      </ActionButton>
+      <span className="sr-only" aria-live="polite">
+        {copiado ? "Correo electrónico copiado al portapapeles" : ""}
+      </span>
+    </>
   );
 }
