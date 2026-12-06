@@ -8,11 +8,14 @@ import {
   crearOrdenSchema,
   ESTADOS_ORDEN,
   finalizarOrdenSchema,
+  iniciarOrdenSchema,
   programarOrdenSchema,
   reprogramarOrdenSchema,
+  subirEvidenciaSchema,
 } from "./contracts";
 import {
   auditarEstadoOrden,
+  auditarEvidenciaSubida,
   auditarOrdenActualizada,
   auditarOrdenCreada,
 } from "./server-audit";
@@ -24,7 +27,24 @@ const filtrosQuerySchema = z.object({
   soloHoy: z.string().optional(),
 });
 
+const misOrdenesQuerySchema = z.object({
+  estado: z.enum([...ESTADOS_ORDEN, "TODOS"]).optional().catch("TODOS"),
+  soloHoy: z.string().optional(),
+});
+
 const idParamSchema = z.object({ id: z.string().min(1) });
+
+async function readOptionalJson(req: Request): Promise<unknown> {
+  const raw = (await req.text()).trim();
+  if (!raw) return {};
+  return readJson(
+    new Request(req.url, {
+      method: req.method,
+      headers: { "content-type": "application/json" },
+      body: raw,
+    }),
+  );
+}
 
 async function obtenerSnapshotPrevio(
   app: ReturnType<typeof makeWorkorders>,
@@ -112,9 +132,10 @@ export const ordenAcciones = {
   iniciar: handle(async (req, ctx) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
     const { id } = idParamSchema.parse(await ctx.params);
+    const dto = iniciarOrdenSchema.parse(await readOptionalJson(req));
     const app = makeWorkorders();
     const antes = await obtenerSnapshotPrevio(app, id, actor);
-    const actualizada = await app.iniciarOrden.ejecutar(id, actor);
+    const actualizada = await app.iniciarOrden.ejecutar(id, actor, dto);
     await auditarEstadoOrden(actor, "Inició", antes, actualizada, extractClientIp(req));
     return json(actualizada);
   }),
@@ -122,7 +143,7 @@ export const ordenAcciones = {
   finalizar: handle(async (req, ctx) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
     const { id } = idParamSchema.parse(await ctx.params);
-    const dto = finalizarOrdenSchema.parse(await readJson(req));
+    const dto = finalizarOrdenSchema.parse(await readOptionalJson(req));
     const app = makeWorkorders();
     const antes = await obtenerSnapshotPrevio(app, id, actor);
     const actualizada = await app.finalizarOrden.ejecutar(id, dto, actor);
@@ -138,5 +159,46 @@ export const ordenAcciones = {
     const actualizada = await app.cancelarOrden.ejecutar(id, actor);
     await auditarEstadoOrden(actor, "Canceló", antes, actualizada, extractClientIp(req));
     return json(actualizada);
+  }),
+};
+
+export const ordenEvidencias = {
+  GET: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
+    const { id } = idParamSchema.parse(await ctx.params);
+    return json(await makeWorkorders().listarEvidencias.ejecutar(id, actor));
+  }),
+
+  POST: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
+    const { id } = idParamSchema.parse(await ctx.params);
+    const dto = subirEvidenciaSchema.parse(await readJson(req));
+    const app = makeWorkorders();
+    const creada = await app.subirEvidencia.ejecutar(id, dto, actor);
+    const orden = await obtenerSnapshotPrevio(app, id, actor);
+    await auditarEvidenciaSubida(actor, orden, creada, extractClientIp(req));
+    return json(creada, 201);
+  }),
+};
+
+export const misOrdenes = {
+  GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
+    const url = new URL(req.url);
+    const parsed = misOrdenesQuerySchema.parse({
+      estado: url.searchParams.get("estado") ?? undefined,
+      soloHoy: url.searchParams.get("soloHoy") ?? undefined,
+    });
+
+    return json(
+      await makeWorkorders().listarOrdenes.ejecutar(
+        {
+          estado: parsed.estado ?? "TODOS",
+          soloHoy: parsed.soloHoy === "true",
+          tecnicoId: actor.id,
+        },
+        actor,
+      ),
+    );
   }),
 };

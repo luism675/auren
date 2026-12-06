@@ -1,7 +1,7 @@
 import type { Actor } from "@/shared/application/actor";
 import type { Clock } from "@/shared/application/clock";
 import type { DomainEvent, EventBus } from "@/shared/application/event-bus";
-import { ForbiddenError, NotFoundError } from "@/shared/domain/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/domain/errors";
 import type { FinalizarOrdenDto, OrdenListaDto } from "../contracts";
 import type { OrdenRepository } from "../domain/work-order-repository";
 import { hidratarOrden, type HidratacionOrdenDeps } from "./hydrate-order";
@@ -39,15 +39,23 @@ export class FinalizarOrden {
       throw new ForbiddenError("No tienes permisos para finalizar esta orden");
     }
 
+    if (orden.estado === "COMPLETADA") {
+      return hidratarOrden(orden.toRecord(), this.deps);
+    }
+
+    const fechaFin = dto.ocurridoEn ? new Date(dto.ocurridoEn) : this.clock.ahora();
+    if (Number.isNaN(fechaFin.getTime())) {
+      throw new ValidationError("Ingresa una fecha y hora válida");
+    }
+
     const servicio = await this.deps.servicios.obtener(orden.servicioId);
-    const ahora = this.clock.ahora();
-    orden.finalizar(dto.observacionFinal ?? null, servicio?.frecuenciaRefuerzoDias ?? null, ahora);
+    orden.finalizar(dto.observacionFinal ?? null, servicio?.frecuenciaRefuerzoDias ?? null, fechaFin);
 
     await this.repo.guardar(orden);
 
     await this.eventBus.publish<OrdenFinalizadaEvent>({
       type: "OrdenFinalizada",
-      occurredAt: ahora,
+      occurredAt: fechaFin,
       payload: {
         ordenId: orden.id,
         ordenNumero: orden.numero,

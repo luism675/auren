@@ -12,6 +12,7 @@ import type {
 import {
   fetchClienteDetalle,
   fetchCobroOrden,
+  fetchEvidenciasOrden,
   fetchOrden,
   fetchOrdenes,
   fetchServiciosActivos,
@@ -60,6 +61,14 @@ export function useCobroOrden(id: string | null, enabled = true) {
     queryKey: ["cobros", "orden", id],
     queryFn: () => fetchCobroOrden(id!),
     enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useEvidenciasOrden(ordenId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["ordenes", "evidencias", ordenId],
+    queryFn: () => fetchEvidenciasOrden(ordenId!),
+    enabled: Boolean(ordenId) && enabled,
   });
 }
 

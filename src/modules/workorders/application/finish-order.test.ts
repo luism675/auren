@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ServiciosQuery } from "@/modules/catalog";
 import type { ClientesQuery } from "@/modules/customers";
 import type { UsuariosQuery } from "@/modules/identity";
@@ -96,5 +96,68 @@ describe("FinalizarOrden", () => {
     await expect(uc.ejecutar("ord-1", {}, { id: "tec-2", rol: "TECNICO" })).rejects.toThrow(ForbiddenError);
     await expect(uc.ejecutar("no-existe", {}, { id: "admin-1", rol: "ADMIN" })).rejects.toThrow(NotFoundError);
     await expect(uc.ejecutar("ord-1", {}, { id: "admin-1", rol: "ADMIN" })).rejects.toThrow(ValidationError);
+  });
+
+  it("es idempotente si la orden ya está COMPLETADA y no republica OrdenFinalizada", async () => {
+    const repo = new InMemoryOrdenRepository();
+    const orden = OrdenServicio.crear({
+      id: "ord-idem", numero: 1002, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
+      tecnicoId: "tec-1", fechaProgramada: inicio, valorCotizado: 150000,
+      observaciones: null, frecuenciaRefuerzoDias: 90, ahora: inicio,
+    });
+    orden.iniciar(inicio);
+    await repo.guardar(orden);
+
+    const bus = new InMemoryEventBus();
+    const publishSpy = vi.spyOn(bus, "publish");
+
+    const uc = new FinalizarOrden(repo, deps, clock, bus);
+    const primera = await uc.ejecutar(
+      "ord-idem",
+      { observacionFinal: "Trabajo terminado" },
+      { id: "tec-1", rol: "TECNICO" },
+    );
+    const segunda = await uc.ejecutar(
+      "ord-idem",
+      { observacionFinal: "Reintento offline", ocurridoEn: "2026-11-21T19:00:00.000Z" },
+      { id: "tec-1", rol: "TECNICO" },
+    );
+
+    expect(primera.estado).toBe("COMPLETADA");
+    expect(segunda.estado).toBe("COMPLETADA");
+    expect(segunda.observacionFinal).toBe("Trabajo terminado");
+    expect((await repo.buscarPorId("ord-idem"))?.toRecord().finReal).toBe(fin.toISOString());
+    expect(publishSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("usa ocurridoEn de campo para finReal, proximaVisita y occurredAt del evento", async () => {
+    const repo = new InMemoryOrdenRepository();
+    const orden = OrdenServicio.crear({
+      id: "ord-campo", numero: 1003, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
+      tecnicoId: "tec-1", fechaProgramada: inicio, valorCotizado: 180000,
+      observaciones: null, frecuenciaRefuerzoDias: 90, ahora: inicio,
+    });
+    orden.iniciar(inicio);
+    await repo.guardar(orden);
+
+    const bus = new InMemoryEventBus();
+    const eventos: OrdenFinalizadaEvent[] = [];
+    bus.subscribe<OrdenFinalizadaEvent>("OrdenFinalizada", (e) => {
+      eventos.push(e);
+    });
+
+    const fechaCampo = "2026-11-21T15:10:00.000Z";
+    const uc = new FinalizarOrden(repo, deps, clock, bus);
+    const res = await uc.ejecutar(
+      "ord-campo",
+      { observacionFinal: "Reportado sin señal", ocurridoEn: fechaCampo },
+      { id: "tec-1", rol: "TECNICO" },
+    );
+
+    expect(res.estado).toBe("COMPLETADA");
+    expect((await repo.buscarPorId("ord-campo"))?.toRecord().finReal).toBe(fechaCampo);
+    expect(res.proximaVisita).toBe("2027-02-19T15:10:00.000Z");
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]?.occurredAt).toEqual(new Date(fechaCampo));
   });
 });

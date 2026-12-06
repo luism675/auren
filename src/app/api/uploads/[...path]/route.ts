@@ -3,7 +3,7 @@ import path from "node:path";
 import { getActor } from "@/modules/identity";
 
 const CARPETAS_PUBLICAS = new Set(["logos"]);
-const CARPETAS_PRIVADAS = new Set(["facturas"]);
+const CARPETAS_PRIVADAS = new Set(["facturas", "evidencias"]);
 const ARCHIVO_VALIDO = /^[a-zA-Z0-9._-]+$/;
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -39,7 +39,7 @@ export async function GET(
         { status: 401 },
       );
     }
-    if (actor.rol !== "ADMIN" && actor.rol !== "ASESOR") {
+    if (carpeta === "facturas" && actor.rol !== "ADMIN" && actor.rol !== "ASESOR") {
       return Response.json(
         { error: { code: "FORBIDDEN", message: "Sin permisos para ver comprobantes" } },
         { status: 403 },

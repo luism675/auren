@@ -73,4 +73,71 @@ describe("IniciarOrden", () => {
     const resAsesor = await uc.ejecutar("ord-1", { id: "asesor-1", rol: "ASESOR" });
     expect(resAsesor.estado).toBe("EN_EJECUCION");
   });
+
+  it("es idempotente si la orden ya está EN_EJECUCION o COMPLETADA y no sobrescribe inicioReal", async () => {
+    const repo = new InMemoryOrdenRepository();
+    const inicioOriginal = new Date("2026-11-21T13:00:00.000Z");
+    const finOriginal = new Date("2026-11-21T14:30:00.000Z");
+
+    const enEjecucion = OrdenServicio.crear({
+      id: "ord-ej", numero: 1003, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
+      tecnicoId: "tec-1", fechaProgramada: inicioOriginal, valorCotizado: 150000,
+      observaciones: null, frecuenciaRefuerzoDias: 90, ahora: inicioOriginal,
+    });
+    enEjecucion.iniciar(inicioOriginal);
+    await repo.guardar(enEjecucion);
+
+    const completada = OrdenServicio.crear({
+      id: "ord-comp", numero: 1004, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
+      tecnicoId: "tec-1", fechaProgramada: inicioOriginal, valorCotizado: 150000,
+      observaciones: null, frecuenciaRefuerzoDias: 90, ahora: inicioOriginal,
+    });
+    completada.iniciar(inicioOriginal);
+    completada.finalizar("Listo", 90, finOriginal);
+    await repo.guardar(completada);
+
+    const uc = new IniciarOrden(repo, deps, clock);
+
+    const resEj = await uc.ejecutar(
+      "ord-ej",
+      { id: "tec-1", rol: "TECNICO" },
+      { ocurridoEn: "2026-11-21T16:00:00.000Z" },
+    );
+    expect(resEj.estado).toBe("EN_EJECUCION");
+    expect((await repo.buscarPorId("ord-ej"))?.toRecord().inicioReal).toBe(
+      inicioOriginal.toISOString(),
+    );
+
+    const resComp = await uc.ejecutar(
+      "ord-comp",
+      { id: "tec-1", rol: "TECNICO" },
+      { ocurridoEn: "2026-11-21T16:00:00.000Z" },
+    );
+    expect(resComp.estado).toBe("COMPLETADA");
+    expect((await repo.buscarPorId("ord-comp"))?.toRecord().inicioReal).toBe(
+      inicioOriginal.toISOString(),
+    );
+  });
+
+  it("usa ocurridoEn de campo cuando se informa en el DTO", async () => {
+    const repo = new InMemoryOrdenRepository();
+    await repo.guardar(
+      OrdenServicio.crear({
+        id: "ord-offline", numero: 1005, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
+        tecnicoId: "tec-1", fechaProgramada: ahora, valorCotizado: 150000,
+        observaciones: null, frecuenciaRefuerzoDias: 90, ahora,
+      }),
+    );
+
+    const fechaCampo = "2026-11-21T13:20:00.000Z";
+    const uc = new IniciarOrden(repo, deps, clock);
+    const res = await uc.ejecutar(
+      "ord-offline",
+      { id: "tec-1", rol: "TECNICO" },
+      { ocurridoEn: fechaCampo },
+    );
+
+    expect(res.estado).toBe("EN_EJECUCION");
+    expect((await repo.buscarPorId("ord-offline"))?.toRecord().inicioReal).toBe(fechaCampo);
+  });
 });

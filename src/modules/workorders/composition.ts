@@ -4,6 +4,7 @@ import { makeUsuariosQuery } from "@/modules/identity";
 import { SystemClock } from "@/shared/application/clock";
 import { UuidGenerator } from "@/shared/application/id-generator";
 import { getEventBus } from "@/shared/infrastructure/events/in-memory-event-bus";
+import { makeFileStorage } from "@/shared/infrastructure/storage/file-storage-factory";
 import { CancelarOrden } from "./application/cancel-order";
 import { CrearOrden } from "./application/create-order";
 import {
@@ -13,12 +14,15 @@ import {
 import { FinalizarOrden, type OrdenFinalizadaEvent } from "./application/finish-order";
 import { ObtenerOrden } from "./application/get-order";
 import { hidratarOrden, type HidratacionOrdenDeps } from "./application/hydrate-order";
+import { ListarEvidencias } from "./application/list-evidences";
 import { ListarOrdenes } from "./application/list-orders";
 import { ReprogramarOrden } from "./application/reschedule-order";
 import { ProgramarOrden } from "./application/schedule-order";
 import { IniciarOrden } from "./application/start-order";
 import { ActualizarOrden } from "./application/update-order";
+import { SubirEvidencia } from "./application/upload-evidence";
 import type { OrdenListaDto } from "./contracts";
+import { PrismaEvidenciaRepository } from "./infrastructure/prisma-evidence-repository";
 import { PrismaOrdenRepository } from "./infrastructure/prisma-work-order-repository";
 
 export type { OrdenFinalizadaEvent };
@@ -70,10 +74,12 @@ function buildCachedDeps(base: HidratacionOrdenDeps): HidratacionOrdenDeps {
 /** Fábrica principal de casos de uso del slice workorders. */
 export function makeWorkorders() {
   const repo = new PrismaOrdenRepository();
+  const evidenciasRepo = new PrismaEvidenciaRepository();
   const deps = buildDeps();
   const ids = new UuidGenerator();
   const clock = new SystemClock();
   const eventBus = getEventBus();
+  const storage = makeFileStorage();
 
   return {
     listarOrdenes: new ListarOrdenes(repo, deps, clock),
@@ -85,6 +91,8 @@ export function makeWorkorders() {
     iniciarOrden: new IniciarOrden(repo, deps, clock),
     finalizarOrden: new FinalizarOrden(repo, deps, clock, eventBus),
     cancelarOrden: new CancelarOrden(repo, deps),
+    subirEvidencia: new SubirEvidencia(repo, evidenciasRepo, deps.usuarios, storage, ids, clock),
+    listarEvidencias: new ListarEvidencias(repo, evidenciasRepo, deps.usuarios),
   };
 }
 

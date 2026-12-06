@@ -10,6 +10,7 @@ import { AccionesEstadoCita } from "./acciones-estado-cita";
 import { BadgeEstadoOrden } from "./badge-estado-orden";
 import { useCitas } from "./citas-provider";
 import { FormularioEditarCita } from "./formulario-editar-cita";
+import { GaleriaEvidenciasCita } from "./galeria-evidencias-cita";
 import { ResumenCobroCita } from "./resumen-cobro-cita";
 import { ResumenDetalleCita } from "./resumen-detalle-cita";
 import {
@@ -102,6 +103,9 @@ export function DetalleCitaSheet() {
                 />
 
                 <ResumenDetalleCita orden={citaSeleccionada} />
+
+                <Separator />
+                <GaleriaEvidenciasCita ordenId={citaSeleccionada.id} />
 
                 {mostrarCobro ? (
                   <>

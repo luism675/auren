@@ -11,6 +11,7 @@ import {
   loginSchema,
   registroSchema,
   ROLES,
+  type UsuarioDto,
 } from "./contracts";
 import { requireRole } from "./index";
 import {
@@ -23,6 +24,7 @@ import {
 import {
   crearClearCookieSesion,
   crearSetCookieSesion,
+  esClienteMovil,
   leerTokenSesion,
 } from "./session-cookie";
 
@@ -37,6 +39,8 @@ const idParamSchema = z.object({
 });
 
 const NAVEGADORES: ReadonlyArray<[RegExp, string]> = [
+  [/AurenAndroid\//i, "App móvil Android"],
+  [/okhttp\//i, "App móvil Android"],
   [/Edg(?:e)?\//, "Edge"],
   [/OPR\/|Opera/, "Opera"],
   [/SamsungBrowser\//, "Samsung Internet"],
@@ -64,7 +68,9 @@ function resumirDispositivo(userAgent: string | null): string | null {
   const navegador = NAVEGADORES.find(([re]) => re.test(limpio))?.[1];
   const sistema = SISTEMAS.find(([re]) => re.test(limpio))?.[1];
 
-  if (navegador && sistema) return `${navegador} en ${sistema}`.slice(0, 200);
+  if (navegador && sistema && !navegador.includes(sistema)) {
+    return `${navegador} en ${sistema}`.slice(0, 200);
+  }
   if (navegador) return navegador.slice(0, 200);
   return limpio.slice(0, 200);
 }
@@ -74,6 +80,24 @@ function extraerMetadataSesion(req: Request) {
     ip: extractClientIp(req),
     dispositivo: resumirDispositivo(req.headers.get("user-agent")),
   };
+}
+
+function responderConSesion(
+  req: Request,
+  sesion: { usuario: UsuarioDto; token: string; expiraEn: Date },
+  mensaje: string,
+) {
+  const payload = esClienteMovil(req)
+    ? {
+        usuario: sesion.usuario,
+        mensaje,
+        token: sesion.token,
+        expiraEn: sesion.expiraEn.toISOString(),
+      }
+    : { usuario: sesion.usuario, mensaje };
+  const res = json(payload);
+  res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
+  return res;
 }
 
 export const usuarios = {
@@ -146,9 +170,7 @@ export const authLogin = {
     const meta = extraerMetadataSesion(req);
     const sesion = await makeIdentity().iniciarSesion.ejecutar(dto, meta);
     await auditarEventoSesion("LOGIN", sesion.usuario, meta.ip);
-    const res = json({ usuario: sesion.usuario, mensaje: "Sesión iniciada" });
-    res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
-    return res;
+    return responderConSesion(req, sesion, "Sesión iniciada");
   }),
 };
 
@@ -158,9 +180,7 @@ export const authReactivate = {
     const meta = extraerMetadataSesion(req);
     const sesion = await makeIdentity().reactivarCuenta.ejecutar(dto, meta);
     await auditarEventoSesion("REACTIVAR", sesion.usuario, meta.ip);
-    const res = json({ usuario: sesion.usuario, mensaje: "Cuenta reactivada" });
-    res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
-    return res;
+    return responderConSesion(req, sesion, "Cuenta reactivada");
   }),
 };
 
@@ -200,9 +220,7 @@ export const authRefresh = {
       token,
       extraerMetadataSesion(req),
     );
-    const res = json({ usuario: sesion.usuario, mensaje: "Sesión renovada" });
-    res.headers.set("Set-Cookie", crearSetCookieSesion(sesion.token, sesion.expiraEn));
-    return res;
+    return responderConSesion(req, sesion, "Sesión renovada");
   }),
 };
 

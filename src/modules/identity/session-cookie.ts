@@ -1,8 +1,19 @@
 export const SESSION_COOKIE_NAME = "auren_session";
 export const NOMBRE_COOKIE_SESION = SESSION_COOKIE_NAME;
 
-/** Extrae el token de sesión de la cabecera Cookie sin fallar ante valores malformados. */
+const BEARER_REGEX = /^Bearer\s+(.+)$/i;
+
+/** Extrae el token de sesión desde Authorization: Bearer o, en su defecto, desde la cookie httpOnly. */
 export function leerTokenSesion(req: Request): string | null {
+  const authHeader = req.headers.get("authorization");
+  if (authHeader) {
+    const match = BEARER_REGEX.exec(authHeader.trim());
+    const bearer = match?.[1]?.trim();
+    if (bearer && bearer.length > 0) {
+      return bearer;
+    }
+  }
+
   const cookieHeader = req.headers.get("cookie");
   if (!cookieHeader) return null;
 
@@ -25,6 +36,11 @@ export function leerTokenSesion(req: Request): string | null {
   }
 
   return null;
+}
+
+/** Indica si la petición proviene de la app móvil nativa mediante la cabecera X-Client-Type. */
+export function esClienteMovil(req: Request): boolean {
+  return req.headers.get("x-client-type")?.trim().toLowerCase() === "mobile";
 }
 
 /** Construye la cabecera Set-Cookie httpOnly para iniciar o renovar sesión. */

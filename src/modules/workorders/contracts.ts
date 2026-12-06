@@ -20,6 +20,19 @@ export type MetodoPagoOrden = (typeof METODOS_PAGO_ORDEN)[number];
 export const ESTADOS_PAGO_ORDEN = ["PENDIENTE", "PARCIAL", "PAGADO"] as const;
 export type EstadoPagoOrden = (typeof ESTADOS_PAGO_ORDEN)[number];
 
+export const TIPOS_EVIDENCIA = ["ANTES", "DESPUES", "OTRA"] as const;
+export type TipoEvidencia = (typeof TIPOS_EVIDENCIA)[number];
+
+const IMAGEN_EVIDENCIA_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
+const fechaOpcionalIso = z
+  .string()
+  .trim()
+  .refine(
+    (val) => val.length > 0 && !Number.isNaN(new Date(val).getTime()),
+    "Ingresa una fecha y hora válida",
+  );
+
 const fechaOpcionalSchema = z
   .string()
   .trim()
@@ -134,8 +147,23 @@ export const actualizarOrdenSchema = z
 export const programarOrdenSchema = fechaRequeridaSchema;
 export const reprogramarOrdenSchema = fechaRequeridaSchema;
 
+export const iniciarOrdenSchema = z.object({
+  ocurridoEn: fechaOpcionalIso.optional(),
+});
+
 export const finalizarOrdenSchema = z.object({
   observacionFinal: z.string().trim().max(2000, "Máximo 2000 caracteres").optional(),
+  ocurridoEn: fechaOpcionalIso.optional(),
+});
+
+export const subirEvidenciaSchema = z.object({
+  tipo: z.enum(TIPOS_EVIDENCIA).default("OTRA"),
+  imagenDataUrl: z
+    .string()
+    .trim()
+    .max(3_000_000, "La imagen excede el tamaño máximo permitido")
+    .regex(IMAGEN_EVIDENCIA_RE, "Formato de imagen no válido (PNG, JPG o WebP en base64)"),
+  clientId: z.string().uuid("Identificador de evidencia inválido").optional(),
 });
 
 export type CrearOrdenInput = z.input<typeof crearOrdenSchema>;
@@ -146,8 +174,21 @@ export type ProgramarOrdenInput = z.input<typeof programarOrdenSchema>;
 export type ProgramarOrdenDto = z.output<typeof programarOrdenSchema>;
 export type ReprogramarOrdenInput = z.input<typeof reprogramarOrdenSchema>;
 export type ReprogramarOrdenDto = z.output<typeof reprogramarOrdenSchema>;
+export type IniciarOrdenInput = z.input<typeof iniciarOrdenSchema>;
+export type IniciarOrdenDto = z.output<typeof iniciarOrdenSchema>;
 export type FinalizarOrdenInput = z.input<typeof finalizarOrdenSchema>;
 export type FinalizarOrdenDto = z.output<typeof finalizarOrdenSchema>;
+export type SubirEvidenciaInput = z.input<typeof subirEvidenciaSchema>;
+export type SubirEvidenciaDto = z.output<typeof subirEvidenciaSchema>;
+
+export interface EvidenciaDto {
+  id: string;
+  ordenId: string;
+  tipo: TipoEvidencia;
+  ruta: string;
+  subidaPorNombre: string | null;
+  createdAt: string;
+}
 
 export interface OrdenListaDto {
   id: string;

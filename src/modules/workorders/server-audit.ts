@@ -1,6 +1,6 @@
 import { makeAuditoriaRecorder, type RegistrarAuditoriaInput } from "@/modules/audit";
 import type { Actor } from "@/shared/application/actor";
-import type { OrdenListaDto } from "./contracts";
+import type { EvidenciaDto, OrdenListaDto } from "./contracts";
 
 function snapshotOrden(o: OrdenListaDto) {
   return {
@@ -86,6 +86,32 @@ export async function auditarEstadoOrden(
     resumen: `${verbo} la cita ${etiqueta}`,
     antes: antes ? snapshotOrden(antes) : null,
     despues: snapshotOrden(actualizada),
+    ip,
+  });
+}
+
+export async function auditarEvidenciaSubida(
+  actor: Actor,
+  orden: OrdenListaDto | null,
+  evidencia: EvidenciaDto,
+  ip: string,
+) {
+  const etiqueta = orden ? `OS-${orden.numero}` : evidencia.ordenId;
+  await registrar({
+    usuarioId: actor.id,
+    usuarioRol: actor.rol,
+    accion: "ACTUALIZAR",
+    modulo: "ordenes",
+    entidadTipo: "OrdenServicio",
+    entidadId: orden?.id ?? evidencia.ordenId,
+    entidadEtiqueta: etiqueta,
+    resumen: `Subió evidencia (${evidencia.tipo}) a la cita ${etiqueta}`,
+    antes: null,
+    despues: {
+      evidenciaId: evidencia.id,
+      tipo: evidencia.tipo,
+      ruta: evidencia.ruta,
+    },
     ip,
   });
 }

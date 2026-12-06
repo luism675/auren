@@ -6,8 +6,10 @@ import { apiFetch } from "@/shared/presentation/api-client";
 import type {
   ActualizarOrdenInput,
   CrearOrdenInput,
+  EvidenciaDto,
   FiltrosOrdenes,
   FinalizarOrdenInput,
+  IniciarOrdenInput,
   OrdenListaDto,
   OrdenesListResponse,
   ProgramarOrdenInput,
@@ -70,9 +72,13 @@ export function postReprogramarOrden(
   });
 }
 
-export function postIniciarOrden(id: string): Promise<OrdenListaDto> {
+export function postIniciarOrden(
+  id: string,
+  input?: IniciarOrdenInput,
+): Promise<OrdenListaDto> {
   return apiFetch<OrdenListaDto>(`/api/ordenes/${encodeURIComponent(id)}/iniciar`, {
     method: "POST",
+    body: input,
   });
 }
 
@@ -94,6 +100,10 @@ export function postCancelarOrden(id: string): Promise<OrdenListaDto> {
 
 export function fetchCobroOrden(id: string): Promise<MovimientoCajaDto | null> {
   return apiFetch<MovimientoCajaDto | null>(`/api/ordenes/${encodeURIComponent(id)}/cobro`);
+}
+
+export function fetchEvidenciasOrden(ordenId: string): Promise<EvidenciaDto[]> {
+  return apiFetch<EvidenciaDto[]>(`/api/ordenes/${encodeURIComponent(ordenId)}/evidencias`);
 }
 
 export function fetchServiciosActivos(): Promise<ServicioDto[]> {

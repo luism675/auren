@@ -1,7 +1,7 @@
 import type { Actor } from "@/shared/application/actor";
 import type { Clock } from "@/shared/application/clock";
-import { ForbiddenError, NotFoundError } from "@/shared/domain/errors";
-import type { OrdenListaDto } from "../contracts";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/domain/errors";
+import type { IniciarOrdenDto, OrdenListaDto } from "../contracts";
 import type { OrdenRepository } from "../domain/work-order-repository";
 import { hidratarOrden, type HidratacionOrdenDeps } from "./hydrate-order";
 
@@ -13,7 +13,7 @@ export class IniciarOrden {
     private readonly clock: Clock,
   ) {}
 
-  async ejecutar(id: string, actor: Actor): Promise<OrdenListaDto> {
+  async ejecutar(id: string, actor: Actor, dto?: IniciarOrdenDto): Promise<OrdenListaDto> {
     if (actor.rol !== "ADMIN" && actor.rol !== "ASESOR" && actor.rol !== "TECNICO") {
       throw new ForbiddenError("No tienes permisos para iniciar órdenes");
     }
@@ -27,7 +27,16 @@ export class IniciarOrden {
       throw new ForbiddenError("No tienes permisos para iniciar esta orden");
     }
 
-    orden.iniciar(this.clock.ahora());
+    if (orden.estado === "EN_EJECUCION" || orden.estado === "COMPLETADA") {
+      return hidratarOrden(orden.toRecord(), this.deps);
+    }
+
+    const fechaInicio = dto?.ocurridoEn ? new Date(dto.ocurridoEn) : this.clock.ahora();
+    if (Number.isNaN(fechaInicio.getTime())) {
+      throw new ValidationError("Ingresa una fecha y hora válida");
+    }
+
+    orden.iniciar(fechaInicio);
     await this.repo.guardar(orden);
     return hidratarOrden(orden.toRecord(), this.deps);
   }
