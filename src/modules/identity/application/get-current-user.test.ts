@@ -136,4 +136,36 @@ describe("ObtenerUsuarioActual", () => {
     expect(await uc.ejecutar("inactiva")).toBeNull();
     expect((await uc.ejecutar("limite"))?.usuario.id).toBe("u-1");
   });
+
+  it("mantiene vigente una sesión móvil aunque supere 60 minutos de inactividad", async () => {
+    const usuarios = new InMemoryUsuarioRepository();
+    const sesiones = new InMemorySesionRepository();
+
+    await usuarios.guardar(
+      Usuario.crear({
+        id: "u-1",
+        nombre: "Carolina",
+        apellido: "Mejía",
+        email: "carolina@auren.co",
+        telefono: null,
+        rol: "TECNICO",
+        passwordHash: "hash",
+        createdAt: ahora,
+      }),
+    );
+
+    await sesiones.guardar(
+      Sesion.crear({
+        id: "s-movil-offline",
+        usuarioId: "u-1",
+        tokenHash: "sha:movil-offline",
+        expiraEn: new Date("2026-12-20T15:00:00.000Z"),
+        ultimaActividadEn: new Date(ahora.getTime() - INACTIVIDAD_MAX_MS * 12),
+        dispositivo: "App móvil Android",
+      }),
+    );
+
+    const uc = new ObtenerUsuarioActual(usuarios, sesiones, tokenHasher, clock);
+    expect((await uc.ejecutar("movil-offline"))?.usuario.id).toBe("u-1");
+  });
 });

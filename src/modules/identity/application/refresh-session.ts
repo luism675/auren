@@ -8,7 +8,7 @@ import type { UsuarioRepository } from "../domain/user-repository";
 import { abrirSesion, type MetadataSesion } from "./open-session";
 import type { SesionIniciada } from "./sign-in";
 
-/** Renueva una sesión vigente rotando el token y revocando la sesión anterior. */
+/** Renueva una sesión vigente (o móvil dentro de su ventana de gracia) rotando el token y revocando la anterior. */
 export class RefrescarSesion {
   constructor(
     private readonly usuarios: UsuarioRepository,
@@ -26,7 +26,7 @@ export class RefrescarSesion {
 
     const ahora = this.clock.ahora();
     const sesion = await this.sesiones.buscarPorTokenHash(this.tokenHasher.hashear(token));
-    if (!sesion || !sesion.estaVigente(ahora)) {
+    if (!sesion || !sesion.puedeRefrescar(ahora)) {
       throw new UnauthorizedError("Tu sesión ha expirado. Inicia sesión nuevamente.");
     }
 
@@ -38,6 +38,7 @@ export class RefrescarSesion {
     sesion.revocar(ahora);
     await this.sesiones.guardar(sesion);
 
+    const esMovil = Boolean(meta?.esMovil || sesion.esSesionMovil());
     const { token: nuevoToken, expiraEn } = await abrirSesion({
       sesiones: this.sesiones,
       ids: this.ids,
@@ -45,7 +46,11 @@ export class RefrescarSesion {
       tokenHasher: this.tokenHasher,
       clock: this.clock,
       usuarioId: usuario.id,
-      meta,
+      meta: {
+        ...meta,
+        esMovil,
+        dispositivo: meta?.dispositivo ?? sesion.dispositivo,
+      },
     });
 
     return { usuario: usuario.toDto(), token: nuevoToken, expiraEn };

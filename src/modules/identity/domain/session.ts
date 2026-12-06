@@ -1,6 +1,10 @@
-// 8 horas de sesión
+// 8 horas de sesión web y 60 minutos de inactividad máxima
 export const DURACION_SESION_MS = 8 * 60 * 60 * 1000;
 export const INACTIVIDAD_MAX_MS = 60 * 60 * 1000;
+// 30 días de sesión móvil offline-first y 7 días de gracia tras vencer para rotar token
+export const DURACION_SESION_MOVIL_MS = 30 * 24 * 60 * 60 * 1000;
+export const VENTANA_GRACIA_REFRESH_MOVIL_MS = 7 * 24 * 60 * 60 * 1000;
+export const PREFIJO_DISPOSITIVO_MOVIL = "App móvil";
 
 export interface SesionProps {
   id: string;
@@ -106,12 +110,23 @@ export class Sesion {
     return this.props.cerradaEn ? new Date(this.props.cerradaEn.getTime()) : null;
   }
 
+  esSesionMovil(): boolean {
+    return Boolean(this.props.dispositivo?.startsWith(PREFIJO_DISPOSITIVO_MOVIL));
+  }
+
   estaVigente(ahora: Date): boolean {
-    return (
-      !this.props.revocada &&
-      this.props.expiraEn.getTime() > ahora.getTime() &&
-      ahora.getTime() - this.props.ultimaActividadEn.getTime() <= INACTIVIDAD_MAX_MS
-    );
+    if (this.props.revocada) return false;
+    if (this.props.expiraEn.getTime() <= ahora.getTime()) return false;
+    if (this.esSesionMovil()) return true;
+    return ahora.getTime() - this.props.ultimaActividadEn.getTime() <= INACTIVIDAD_MAX_MS;
+  }
+
+  puedeRefrescar(ahora: Date): boolean {
+    if (this.props.revocada) return false;
+    if (this.esSesionMovil()) {
+      return ahora.getTime() <= this.props.expiraEn.getTime() + VENTANA_GRACIA_REFRESH_MOVIL_MS;
+    }
+    return this.estaVigente(ahora);
   }
 
   registrarActividad(ahora: Date, ruta?: string | null): void {

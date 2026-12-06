@@ -3,6 +3,11 @@ import type { Clock } from "@/shared/application/clock";
 import type { IdGenerator } from "@/shared/application/id-generator";
 import type { TokenHasher } from "@/shared/application/token-hasher";
 import { ForbiddenError, TooManyRequestsError, UnauthorizedError } from "@/shared/domain/errors";
+import {
+  DURACION_SESION_MOVIL_MS,
+  DURACION_SESION_MS,
+  PREFIJO_DISPOSITIVO_MOVIL,
+} from "../domain/session";
 import { Usuario } from "../domain/user";
 import { InMemoryLoginRateLimiter } from "../infrastructure/in-memory-login-rate-limiter";
 import { InMemoryPasswordHasher } from "../infrastructure/in-memory-password-hasher";
@@ -269,6 +274,54 @@ describe("IniciarSesion", () => {
     const sesionGuardada = await sesiones.buscarPorTokenHash("sha:token-test-1");
     expect(sesionGuardada?.ip).toBe("190.24.10.5");
     expect(sesionGuardada?.dispositivo).toBe("Chrome en Linux");
+    expect(sesionGuardada?.expiraEn.getTime()).toBe(fixedNow.getTime() + DURACION_SESION_MS);
+    expect(sesionGuardada?.esSesionMovil()).toBe(false);
     expect(sesionGuardada?.cerradaEn).toBeNull();
+  });
+
+  it("crea sesión de 30 días y normaliza dispositivo cuando esMovil es true", async () => {
+    const usuarios = new InMemoryUsuarioRepository();
+    const sesiones = new InMemorySesionRepository();
+    const hasher = new InMemoryPasswordHasher();
+    await usuarios.guardar(
+      Usuario.crear({
+        id: "u-1",
+        nombre: "Carolina",
+        apellido: "Mejía",
+        email: "carolina@auren.co",
+        telefono: null,
+        rol: "TECNICO",
+        passwordHash: await hasher.hashear("DemoAuren123"),
+        createdAt: fixedNow,
+      }),
+    );
+
+    const uc = new IniciarSesion(
+      usuarios,
+      sesiones,
+      hasher,
+      makeIds(),
+      new InMemoryTokenGenerator(),
+      tokenHasher,
+      clock,
+    );
+
+    const resConUa = await uc.ejecutar(
+      { email: "carolina@auren.co", password: "DemoAuren123" },
+      { ip: "190.24.10.5", dispositivo: "App móvil Android", esMovil: true },
+    );
+    expect(resConUa.expiraEn.getTime()).toBe(fixedNow.getTime() + DURACION_SESION_MOVIL_MS);
+    const sesionConUa = await sesiones.buscarPorTokenHash("sha:token-test-1");
+    expect(sesionConUa?.dispositivo).toBe("App móvil Android");
+    expect(sesionConUa?.esSesionMovil()).toBe(true);
+
+    const resSinUa = await uc.ejecutar(
+      { email: "carolina@auren.co", password: "DemoAuren123" },
+      { dispositivo: "ClienteDesconocido", esMovil: true },
+    );
+    expect(resSinUa.expiraEn.getTime()).toBe(fixedNow.getTime() + DURACION_SESION_MOVIL_MS);
+    const sesionSinUa = await sesiones.buscarPorTokenHash("sha:token-test-2");
+    expect(sesionSinUa?.dispositivo).toBe(PREFIJO_DISPOSITIVO_MOVIL);
+    expect(sesionSinUa?.esSesionMovil()).toBe(true);
   });
 });

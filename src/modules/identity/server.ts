@@ -79,6 +79,7 @@ function extraerMetadataSesion(req: Request) {
   return {
     ip: extractClientIp(req),
     dispositivo: resumirDispositivo(req.headers.get("user-agent")),
+    esMovil: esClienteMovil(req),
   };
 }
 
