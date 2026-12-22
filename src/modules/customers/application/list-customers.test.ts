@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { Actor } from "@/shared/application/actor";
 import { ForbiddenError } from "@/shared/domain/errors";
 import { Cliente } from "../domain/customer";
 import { InMemoryClienteRepository } from "../infrastructure/in-memory-customer-repository";
+import { ListarUbicacionesClientes } from "./list-customer-locations";
 import { ListarClientes } from "./list-customers";
 
+const asesor: Actor = { id: "asesor-1", rol: "ASESOR" };
+const pagina1 = { pagina: 1, porPagina: 25 };
 const ahora = new Date("2026-11-21T10:00:00.000Z");
 
 describe("ListarClientes", () => {
@@ -69,7 +73,8 @@ describe("ListarClientes", () => {
     const uc = new ListarClientes(repo);
     const res = await uc.ejecutar(
       { tipo: "EMPRESA", q: "Itagüí" },
-      { id: "asesor-1", rol: "ASESOR" },
+      pagina1,
+      asesor,
     );
 
     expect(res.items).toHaveLength(1);
@@ -81,37 +86,97 @@ describe("ListarClientes", () => {
       conConsentimiento: 1,
     });
 
-    const sinTildeMunicipio = await uc.ejecutar({ q: "itagui" }, { id: "asesor-1", rol: "ASESOR" });
+    const sinTildeMunicipio = await uc.ejecutar({ q: "itagui" }, pagina1, asesor);
     expect(sinTildeMunicipio.items.map((c) => c.id)).toEqual(["c-2"]);
 
-    const sinTildeBarrio = await uc.ejecutar({ q: "belen" }, { id: "asesor-1", rol: "ASESOR" });
+    const sinTildeBarrio = await uc.ejecutar({ q: "belen" }, pagina1, asesor);
     expect(sinTildeBarrio.items.map((c) => c.id)).toEqual(["c-2"]);
 
     const porMunicipio = await uc.ejecutar(
       { municipio: "itagui" },
-      { id: "asesor-1", rol: "ASESOR" },
+      pagina1,
+      asesor,
     );
     expect(porMunicipio.items.map((c) => c.id)).toEqual(["c-2"]);
-    expect(porMunicipio.ubicaciones.municipios).toEqual([
-      { nombre: "Envigado", clientes: 1 },
-      { nombre: "Itagüí", clientes: 1 },
-    ]);
-    expect(porMunicipio.ubicaciones.barrios).toEqual([
-      { nombre: "Belén", municipio: "Itagüí", clientes: 1 },
-    ]);
-
     const porMunicipioYBarrio = await uc.ejecutar(
       { municipio: "Itagüí", barrio: "belen" },
-      { id: "asesor-1", rol: "ASESOR" },
+      pagina1,
+      asesor,
     );
     expect(porMunicipioYBarrio.items.map((c) => c.id)).toEqual(["c-2"]);
 
     const combinacionInexistente = await uc.ejecutar(
       { municipio: "Envigado", barrio: "Belén" },
-      { id: "asesor-1", rol: "ASESOR" },
+      pagina1,
+      asesor,
     );
     expect(combinacionInexistente.items).toHaveLength(0);
 
-    await expect(uc.ejecutar({}, { id: "tec-1", rol: "TECNICO" })).rejects.toThrow(ForbiddenError);
+    await expect(uc.ejecutar({}, pagina1, { id: "tec-1", rol: "TECNICO" })).rejects.toThrow(ForbiddenError);
+  });
+
+  async function conVarios(cantidad: number) {
+    const repo = new InMemoryClienteRepository();
+    for (let i = 1; i <= cantidad; i++) {
+      const cliente = Cliente.crear({
+        id: `c-${i}`,
+        tipo: "PERSONA",
+        nombre: `Ana ${"ABCDE"[i - 1]}`,
+        apellido: "Muñoz",
+        razonSocial: "",
+        documento: "",
+        telefono: `300 123 00${String(i).padStart(2, "0")}`,
+        correo: "",
+        codigoReferido: `COD${i}`,
+        aceptaContacto: false,
+        notas: "",
+        ahora: new Date(ahora.getTime() + i * 1000),
+        sedeInicial: {
+          id: `s-${i}`,
+          nombre: "Principal",
+          direccion: `Calle ${i}`,
+          barrio: "Centro",
+          municipio: i % 2 ? "Itagüí" : "ITAGUI",
+          linkMaps: "",
+          tipoLugar: "",
+          contactoNombre: "",
+          contactoTelefono: "",
+          notas: "",
+        },
+      });
+      await repo.guardar(cliente);
+    }
+    return repo;
+  }
+
+  it("pagina del más reciente al más antiguo y conserva el total", async () => {
+    const uc = new ListarClientes(await conVarios(5));
+    const res = await uc.ejecutar({}, { pagina: 2, porPagina: 2 }, asesor);
+    expect(res.items.map((c) => c.id)).toEqual(["c-3", "c-2"]);
+    expect(res).toMatchObject({ total: 5, pagina: 2, porPagina: 2 });
+  });
+
+  it("fuera de rango devuelve una página vacía con el total real", async () => {
+    const uc = new ListarClientes(await conVarios(3));
+    const res = await uc.ejecutar({}, { pagina: 9, porPagina: 2 }, asesor);
+    expect(res.items).toEqual([]);
+    expect(res.total).toBe(3);
+  });
+
+  it("busca por nombre y apellido juntos y por dígitos del teléfono", async () => {
+    const uc = new ListarClientes(await conVarios(3));
+    const nombre = await uc.ejecutar({ q: "ana b munoz" }, pagina1, asesor);
+    expect(nombre.items.map((c) => c.id)).toEqual(["c-2"]);
+    const telefono = await uc.ejecutar({ q: "1230003" }, pagina1, asesor);
+    expect(telefono.items.map((c) => c.id)).toEqual(["c-3"]);
+  });
+
+  it("cuenta ubicaciones sin distinguir tildes ni mayúsculas y exige rol", async () => {
+    const uc = new ListarUbicacionesClientes(await conVarios(3));
+    expect(await uc.ejecutar(asesor)).toEqual({
+      municipios: [{ nombre: "Itagüí", clientes: 3 }],
+      barrios: [{ nombre: "Centro", municipio: "Itagüí", clientes: 3 }],
+    });
+    await expect(uc.ejecutar({ id: "t", rol: "TECNICO" })).rejects.toThrow(ForbiddenError);
   });
 });

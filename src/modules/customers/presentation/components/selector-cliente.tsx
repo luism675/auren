@@ -3,10 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Building2, Check, ChevronDown, Search, User, X } from "lucide-react";
 import type { ClienteResumenDto } from "../../contracts";
-import { useClientes } from "../hooks/use-clientes";
+import { useCliente, useClientes, useRecordarCliente } from "../hooks/use-clientes";
+import { useValorDiferido } from "../hooks/use-valor-diferido";
+import { ApiError } from "@/shared/presentation/api-client";
 import { Input } from "@/shared/presentation/ui/input";
 import { Skeleton } from "@/shared/presentation/ui/skeleton";
 import { cn } from "@/shared/presentation/ui/utils";
+
+const MAX_RESULTADOS = 20;
 
 export interface SelectorClienteProps {
   value: string;
@@ -22,25 +26,19 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
   const [abierto, setAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState("");
 
-  const { data, isLoading, isError, refetch } = useClientes({});
-
+  const termino = useValorDiferido(busqueda.trim());
+  const { data, isLoading, isFetching, isError, refetch } = useClientes(
+    { q: termino || undefined, porPagina: MAX_RESULTADOS },
+    { enabled: abierto },
+  );
   const clientes = data?.items ?? [];
-  const seleccionado = clientes.find((c) => c.id === value) ?? null;
+  const ocultos = (data?.total ?? 0) - clientes.length;
 
-  const termino = busqueda.trim().toLowerCase();
-  const filtrados = termino
-    ? clientes.filter((c) => {
-        const nombreCompleto = `${c.nombre} ${c.apellido ?? ""}`.toLowerCase();
-        const razon = (c.razonSocial ?? "").toLowerCase();
-        const doc = (c.documento ?? "").toLowerCase();
-        return (
-          nombreCompleto.includes(termino) ||
-          razon.includes(termino) ||
-          doc.includes(termino) ||
-          c.telefono.includes(termino.replace(/\D/g, ""))
-        );
-      })
-    : clientes;
+  const recordarCliente = useRecordarCliente();
+  const elegido = useCliente(value);
+  const seleccionado = value ? (elegido.data ?? null) : null;
+  const falloElegido =
+    elegido.isError && !(elegido.error instanceof ApiError && elegido.error.status === 404);
 
   useEffect(() => {
     function onClickOutside(event: MouseEvent) {
@@ -113,11 +111,14 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
             </button>
           </div>
         </div>
+      ) : value && elegido.isLoading ? (
+        <Skeleton className="h-14 w-full rounded-xl" />
       ) : (
         <button
           id={controlId}
           type="button"
           onClick={() => setAbierto((prev) => !prev)}
+          aria-haspopup="listbox"
           aria-expanded={abierto}
           data-invalid={Boolean(error)}
           className={cn(
@@ -137,6 +138,19 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
         </button>
       )}
 
+      {value && !seleccionado && falloElegido ? (
+        <p role="alert" className="text-xs text-destructive">
+          No pudimos cargar el cliente elegido.{" "}
+          <button
+            type="button"
+            onClick={() => void elegido.refetch()}
+            className="font-semibold underline"
+          >
+            Reintentar
+          </button>
+        </p>
+      ) : null}
+
       {abierto ? (
         <div
           className={cn(
@@ -152,6 +166,7 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Filtrar por nombre, teléfono o NIT/cédula..."
+              aria-label="Buscar cliente"
               className="h-9 pl-9 text-sm"
             />
           </div>
@@ -173,13 +188,21 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
                 Reintentar
               </button>
             </div>
-          ) : filtrados.length === 0 ? (
+          ) : clientes.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
               No encontramos clientes con ese criterio.
             </p>
           ) : (
-            <ul role="listbox" className="max-h-60 space-y-1 overflow-y-auto pr-0.5">
-              {filtrados.map((cliente) => {
+            <ul
+              role="listbox"
+              aria-label="Clientes"
+              aria-busy={isFetching}
+              className={cn(
+                "max-h-60 space-y-1 overflow-y-auto pr-0.5 transition-opacity duration-150",
+                isFetching && "opacity-75",
+              )}
+            >
+              {clientes.map((cliente) => {
                 const isSelected = cliente.id === value;
                 const sedePrincipal = cliente.sedes[0];
                 return (
@@ -189,6 +212,7 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
                       role="option"
                       aria-selected={isSelected}
                       onClick={() => {
+                        recordarCliente(cliente);
                         onChange(cliente);
                         setAbierto(false);
                         setBusqueda("");
@@ -216,6 +240,11 @@ export function SelectorCliente({ value, onChange, error, id }: SelectorClienteP
               })}
             </ul>
           )}
+          {!isError && ocultos > 0 ? (
+            <p className="px-3 pt-2 text-xs text-muted-foreground">
+              Hay {ocultos.toLocaleString("es-CO")} más. Escribe para acotar la búsqueda.
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

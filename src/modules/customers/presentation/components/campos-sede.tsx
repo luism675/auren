@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { TIPOS_LUGAR } from "../../contracts";
 import { normalizarClaveTexto } from "../../domain/colombia-locations";
-import { useClientes } from "../hooks/use-clientes";
+import { useUbicacionesClientes } from "../hooks/use-clientes";
 import { Input } from "@/shared/presentation/ui/input";
 import { Select } from "@/shared/presentation/ui/select";
 import { Textarea } from "@/shared/presentation/ui/textarea";
@@ -65,7 +65,7 @@ interface CamposSedeProps {
 /** Campos de una sede dentro de un FormProvider; reutilizable para sede inicial y lista de sedes. */
 export function CamposSede({ prefijo, idBase, compacto = false }: CamposSedeProps) {
   const { register, control, setValue, getFieldState, formState } = useFormContext();
-  const { data: clientesData } = useClientes({});
+  const { data: ubicaciones } = useUbicacionesClientes();
   const [verOpcionales, setVerOpcionales] = useState(false);
   const municipioRaw = useWatch({ control, name: `${prefijo}.municipio` });
   const municipioActual = typeof municipioRaw === "string" ? municipioRaw : "";
@@ -73,16 +73,10 @@ export function CamposSede({ prefijo, idBase, compacto = false }: CamposSedeProp
   const barriosExistentes = useMemo(() => {
     const claveMun = normalizarClaveTexto(municipioActual);
     if (!claveMun) return [];
-    const encontrados: string[] = [];
-    for (const cliente of clientesData?.items ?? []) {
-      for (const sede of cliente.sedes) {
-        if (sede.barrio && normalizarClaveTexto(sede.municipio) === claveMun) {
-          encontrados.push(sede.barrio);
-        }
-      }
-    }
-    return encontrados;
-  }, [clientesData, municipioActual]);
+    return (ubicaciones?.barrios ?? [])
+      .filter((b) => normalizarClaveTexto(b.municipio) === claveMun)
+      .map((b) => b.nombre);
+  }, [ubicaciones, municipioActual]);
 
   const error = (campo: string) => getFieldState(`${prefijo}.${campo}`, formState).error?.message;
   const tipoError = error("tipoLugar");

@@ -9,9 +9,8 @@ import {
   type ActualizarClienteInput,
   type ClienteResumenDto,
 } from "../../contracts";
-import { useActualizarCliente, useClientes } from "../hooks/use-clientes";
+import { useActualizarCliente, useTelefonoDuplicado } from "../hooks/use-clientes";
 import { ApiError } from "@/shared/presentation/api-client";
-import { normalizarTelefono } from "@/shared/presentation/format";
 import { Button } from "@/shared/presentation/ui/button";
 import {
   Card,
@@ -38,7 +37,6 @@ export function FormularioEditarClienteSplit({
   onGuardado,
 }: FormularioEditarClienteSplitProps) {
   const actualizar = useActualizarCliente(cliente.id);
-  const { data: clientesData } = useClientes({});
   const [sedesAbiertas, setSedesAbiertas] = useState<Record<string, boolean>>({});
 
   const methods = useForm<ActualizarClienteInput>({
@@ -58,12 +56,8 @@ export function FormularioEditarClienteSplit({
     keyName: "fieldKey",
   });
 
-  const telefonoDigitos = normalizarTelefono(useWatch({ control, name: "telefono" }) ?? "");
-  const telefonoDuplicado =
-    telefonoDigitos.length >= 7 &&
-    (clientesData?.items ?? []).some(
-      (c) => c.id !== cliente.id && normalizarTelefono(c.telefono) === telefonoDigitos,
-    );
+  const telefonoActual = useWatch({ control, name: "telefono" }) ?? "";
+  const telefonoDuplicado = useTelefonoDuplicado(telefonoActual, cliente.id);
   const errorSedes = errors.sedes?.root?.message ?? errors.sedes?.message;
 
   function toggleSede(fieldKey: string, defaultOpen: boolean) {

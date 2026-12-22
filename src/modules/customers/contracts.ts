@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ListaPaginada, Paginacion } from "@/shared/application/pagination";
 
 export const TIPOS_CLIENTE = ["PERSONA", "EMPRESA"] as const;
 export type TipoCliente = (typeof TIPOS_CLIENTE)[number];
@@ -151,19 +152,24 @@ export interface UbicacionBarrioConteo {
   clientes: number;
 }
 
-export interface ClientesListResponse {
-  items: ClienteResumenDto[];
-  total: number;
+/** Página del directorio; `total` cuenta lo filtrado y `resumen` es de todos los clientes. */
+export interface ClientesListResponse extends ListaPaginada<ClienteResumenDto> {
   resumen: {
     total: number;
     personas: number;
     empresas: number;
     conConsentimiento: number;
   };
-  ubicaciones: {
-    municipios: UbicacionMunicipioConteo[];
-    barrios: UbicacionBarrioConteo[];
-  };
+}
+
+/** Municipios y barrios con clientes, de mayor a menor cantidad. */
+export interface UbicacionesClientesDto {
+  municipios: UbicacionMunicipioConteo[];
+  barrios: UbicacionBarrioConteo[];
+}
+
+export interface TelefonoDuplicadoDto {
+  duplicado: boolean;
 }
 
 export interface FiltrosClientes {
@@ -173,3 +179,5 @@ export interface FiltrosClientes {
   municipio?: string;
   barrio?: string;
 }
+
+export type ConsultaClientes = FiltrosClientes & Partial<Paginacion>;

@@ -60,7 +60,7 @@ function ClientesPageContenido() {
         </Link>
       </header>
 
-      {state.isLoading || !state.resumen ? (
+      {!state.resumen ? (
         <KpiCardsSkeleton />
       ) : (
         <ResumenKpisClientes resumen={state.resumen} />

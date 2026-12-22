@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { FormProvider, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { crearClienteSchema, type CrearClienteInput } from "../../contracts";
-import { useClientes, useCrearCliente } from "../hooks/use-clientes";
+import { useCrearCliente, useTelefonoDuplicado } from "../hooks/use-clientes";
 import { ApiError } from "@/shared/presentation/api-client";
-import { normalizarTelefono } from "@/shared/presentation/format";
 import { Button, buttonVariants } from "@/shared/presentation/ui/button";
 import {
   Card,
@@ -49,7 +48,6 @@ const DEFAULT_VALUES: CrearClienteInput = {
 export function FormularioCliente() {
   const router = useRouter();
   const crearCliente = useCrearCliente();
-  const { data: clientesData } = useClientes({});
 
   const methods = useForm<CrearClienteInput>({
     resolver: zodResolver(crearClienteSchema),
@@ -59,10 +57,7 @@ export function FormularioCliente() {
   const { handleSubmit, control, setError } = methods;
 
   const telefonoActual = useWatch({ control, name: "telefono", defaultValue: "" });
-  const telefonoDigitos = normalizarTelefono(telefonoActual);
-  const telefonoDuplicado =
-    telefonoDigitos.length >= 7 &&
-    (clientesData?.items ?? []).some((c) => normalizarTelefono(c.telefono) === telefonoDigitos);
+  const telefonoDuplicado = useTelefonoDuplicado(telefonoActual);
 
   async function onSubmit(values: CrearClienteInput) {
     try {

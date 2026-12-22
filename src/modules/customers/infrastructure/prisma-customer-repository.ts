@@ -1,7 +1,20 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
 import type { Sede, SedeSnapshot } from "../domain/branch";
 import { Cliente, type ClienteSnapshot, type TipoClienteDominio } from "../domain/customer";
-import type { ClienteRepository } from "../domain/customer-repository";
+import type {
+  ClienteRepository,
+  ConteoUbicaciones,
+  CriterioClientes,
+  ResumenClientes,
+} from "../domain/customer-repository";
+import {
+  SQL_BARRIOS,
+  SQL_MUNICIPIOS,
+  SQL_RESUMEN,
+  sqlExisteTelefono,
+  sqlIdsDePagina,
+  sqlTotal,
+} from "./customer-list-sql";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -167,23 +180,47 @@ export class PrismaClienteRepository implements ClienteRepository {
     return sede ? { cliente, sede } : null;
   }
 
-  async listarTodos(): Promise<Cliente[]> {
+  async listarPagina(
+    criterio: CriterioClientes,
+    rango: { skip: number; take: number },
+  ): Promise<{ clientes: Cliente[]; total: number }> {
+    const ids = await prisma.$queryRaw<{ id: number; total: number }[]>(
+      sqlIdsDePagina(criterio, rango),
+    );
+    if (ids.length === 0) {
+      if (rango.skip === 0) return { clientes: [], total: 0 };
+      const [conteo] = await prisma.$queryRaw<{ total: number }[]>(sqlTotal(criterio));
+      return { clientes: [], total: conteo?.total ?? 0 };
+    }
     const filas = await prisma.cliente.findMany({
-      where: { deletedAt: null },
+      where: { id: { in: ids.map((f) => f.id) } },
       include: { sedes: { orderBy: { id: "asc" } } },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
-    return filas.map(aEntidad);
+    return { clientes: filas.map(aEntidad), total: ids[0]?.total ?? 0 };
   }
 
-  async existePorTelefono(telefono: string): Promise<boolean> {
-    const digits = telefono.replace(/\D/g, "");
-    if (!digits) return false;
-    const match = await prisma.cliente.findFirst({
-      where: { telefono: digits, deletedAt: null },
-      select: { id: true },
-    });
-    return match !== null;
+  async resumir(): Promise<ResumenClientes> {
+    const [fila] = await prisma.$queryRaw<ResumenClientes[]>(SQL_RESUMEN);
+    return fila ?? { total: 0, personas: 0, empresas: 0, conConsentimiento: 0 };
+  }
+
+  async contarPorUbicacion(): Promise<ConteoUbicaciones> {
+    const [municipios, barrios] = await Promise.all([
+      prisma.$queryRaw<ConteoUbicaciones["municipios"]>(SQL_MUNICIPIOS),
+      prisma.$queryRaw<ConteoUbicaciones["barrios"]>(SQL_BARRIOS),
+    ]);
+    return { municipios, barrios };
+  }
+
+  async existePorTelefono(telefono: string, excluirId?: string): Promise<boolean> {
+    const digitos = telefono.replace(/\D/g, "");
+    if (!digitos) return false;
+    const excluir = excluirId && esUuidValido(excluirId) ? excluirId : null;
+    const [fila] = await prisma.$queryRaw<{ existe: boolean }[]>(
+      sqlExisteTelefono(digitos, excluir),
+    );
+    return fila?.existe ?? false;
   }
 
   async listarCodigosReferido(): Promise<string[]> {

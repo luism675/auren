@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { makeAuditoriaRecorder } from "@/modules/audit";
 import { requireRole } from "@/modules/identity";
+import { paginacionSchema } from "@/shared/presentation/pagination-schema";
 import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
 import { makeCustomers } from "./composition";
 import {
@@ -47,7 +48,7 @@ function snapshotCliente(c: ClienteResumenDto): Record<string, string | number |
   return snapshot;
 }
 
-const filtrosQuerySchema = z.object({
+const filtrosQuerySchema = paginacionSchema.extend({
   q: z.string().optional(),
   tipo: z
     .enum([...TIPOS_CLIENTE, "TODOS"])
@@ -58,31 +59,20 @@ const filtrosQuerySchema = z.object({
   barrio: z.string().optional(),
 });
 
+const telefonoQuerySchema = z.object({
+  telefono: z.string().trim().min(1).max(40),
+  excluirId: z.string().optional(),
+});
+
 const idParamSchema = z.object({ id: z.string().min(1) });
 
 export const clientes = {
   GET: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
-    const url = new URL(req.url);
-    const parsed = filtrosQuerySchema.parse({
-      q: url.searchParams.get("q") ?? undefined,
-      tipo: url.searchParams.get("tipo") ?? undefined,
-      consentimiento: url.searchParams.get("consentimiento") ?? undefined,
-      municipio: url.searchParams.get("municipio") ?? undefined,
-      barrio: url.searchParams.get("barrio") ?? undefined,
-    });
-
+    const params = Object.fromEntries(new URL(req.url).searchParams);
+    const { pagina, porPagina, ...filtros } = filtrosQuerySchema.parse(params);
     return json(
-      await makeCustomers().listarClientes.ejecutar(
-        {
-          q: parsed.q,
-          tipo: parsed.tipo ?? "TODOS",
-          consentimiento: parsed.consentimiento ?? "TODOS",
-          municipio: parsed.municipio,
-          barrio: parsed.barrio,
-        },
-        actor,
-      ),
+      await makeCustomers().listarClientes.ejecutar(filtros, { pagina, porPagina }, actor),
     );
   }),
 
@@ -105,6 +95,22 @@ export const clientes = {
       ip: extractClientIp(req),
     });
     return json(creado, 201);
+  }),
+};
+
+export const ubicacionesClientes = {
+  GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    return json(await makeCustomers().listarUbicaciones.ejecutar(actor));
+  }),
+};
+
+export const telefonoCliente = {
+  GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const params = Object.fromEntries(new URL(req.url).searchParams);
+    const { telefono, excluirId } = telefonoQuerySchema.parse(params);
+    return json(await makeCustomers().verificarTelefono.ejecutar(telefono, excluirId, actor));
   }),
 };
 

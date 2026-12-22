@@ -2,7 +2,9 @@
 
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/shared/presentation/ui/card";
+import { Paginacion } from "@/shared/presentation/ui/paginacion";
 import { cn } from "@/shared/presentation/ui/utils";
+import { CLIENTES_POR_PAGINA } from "../lib/clientes-context";
 import { getClienteMeta } from "../lib/formato-clientes";
 import {
   Ley1581Estado,
@@ -11,10 +13,18 @@ import {
   WhatsAppEnlaceInline,
 } from "./celdas-cliente";
 import { useClientesContext } from "./clientes-provider";
-import { PaginacionClientes } from "./paginacion-clientes";
 
 export function TablaClientes() {
   const { state, actions } = useClientesContext();
+  const paginacion = (
+    <Paginacion
+      pagina={state.pagina}
+      porPagina={CLIENTES_POR_PAGINA}
+      total={state.totalFiltrados}
+      onPaginaChange={actions.setPagina}
+      etiqueta="Paginación de clientes"
+    />
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -44,7 +54,7 @@ export function TablaClientes() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {state.clientesPaginados.map((cliente) => {
+              {state.clientes.map((cliente) => {
                 const seleccionado =
                   state.clienteSeleccionado?.id === cliente.id;
                 const meta = getClienteMeta(cliente);
@@ -122,11 +132,11 @@ export function TablaClientes() {
             </tbody>
           </table>
         </div>
-        <PaginacionClientes />
+        {paginacion}
       </Card>
 
       <Card className="divide-y divide-border overflow-hidden md:hidden">
-        {state.clientesPaginados.map((cliente) => {
+        {state.clientes.map((cliente) => {
           const meta = getClienteMeta(cliente);
 
           return (
@@ -170,7 +180,7 @@ export function TablaClientes() {
             </div>
           );
         })}
-        <PaginacionClientes />
+        {paginacion}
       </Card>
     </div>
   );

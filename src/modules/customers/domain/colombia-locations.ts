@@ -1,3 +1,4 @@
+import { normalizarBusqueda } from "@/shared/domain/search-text";
 import {
   BARRIOS_BASE_POR_MUNICIPIO,
   CORREGIMIENTOS_COLOMBIA,
@@ -17,14 +18,7 @@ export {
 const CONECTORES = new Set(["de", "del", "la", "las", "el", "los", "y", "en", "a"]);
 
 /** Clave comparable sin tildes, minúsculas y con espacios colapsados. */
-export function normalizarClaveTexto(valor: string): string {
-  return valor
-    .trim()
-    .replace(/\s+/g, " ")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
+export const normalizarClaveTexto = normalizarBusqueda;
 
 /** Limpia espacios y convierte a Title Case en español si venía todo en minúsculas o mayúsculas. */
 export function normalizarNombreLugar(valor: string): string {

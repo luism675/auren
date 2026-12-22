@@ -3,13 +3,14 @@
 import type { ReactNode } from "react";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ClienteResumenDto, FiltrosClientes } from "../../contracts";
-import { useCliente, useClientes } from "../hooks/use-clientes";
+import type { ClienteResumenDto, ConsultaClientes } from "../../contracts";
+import { ajustarPagina } from "../../domain/page-range";
+import { useCliente, useClientes, useUbicacionesClientes } from "../hooks/use-clientes";
 import {
+  CLIENTES_POR_PAGINA,
   ClientesContext,
   type ClientesContextValue,
   type ModoSheetCliente,
-  paginarClientes,
 } from "../lib/clientes-context";
 import type { FiltroTipoCliente } from "../lib/formato-clientes";
 import type { FiltroUbicacionValor } from "./lista-ubicaciones-filtro";
@@ -59,42 +60,49 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setBusquedaDebounced(busqueda.trim());
-    }, 200);
+      setPagina(1);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [busqueda]);
 
-  const filtros: FiltrosClientes = useMemo(
+  const consulta: ConsultaClientes = useMemo(
     () => ({
       q: busquedaDebounced || undefined,
       tipo: tipo === "todos" ? undefined : tipo,
       consentimiento: soloConsentimiento ? "SI" : undefined,
       municipio: ubicacion?.municipio,
       barrio: ubicacion?.barrio,
+      pagina,
+      porPagina: CLIENTES_POR_PAGINA,
     }),
-    [busquedaDebounced, soloConsentimiento, tipo, ubicacion]
+    [busquedaDebounced, pagina, soloConsentimiento, tipo, ubicacion]
   );
 
-  const { data, isLoading, isFetching, isError, error, refetch } =
-    useClientes(filtros);
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } =
+    useClientes(consulta);
+  const { data: ubicaciones } = useUbicacionesClientes();
 
   const clientes = useMemo(() => data?.items ?? [], [data?.items]);
-  const {
-    totalPaginas,
-    paginaSegura,
-    items: clientesPaginados,
-  } = useMemo(() => paginarClientes(clientes, pagina), [clientes, pagina]);
+  const total = data?.total ?? 0;
+
+  if (data && !isPlaceholderData) {
+    const paginaValida = ajustarPagina(pagina, total, CLIENTES_POR_PAGINA);
+    if (paginaValida !== pagina) setPagina(paginaValida);
+  }
+
+  // Una página vacía provisional no significa que no haya clientes.
+  const cargandoLista =
+    isLoading || (clientes.length === 0 && (isPlaceholderData || total > 0));
 
   const clienteEnLista = useMemo(
     () => clientes.find((item) => item.id === clienteIdLocal) ?? null,
     [clientes, clienteIdLocal]
   );
 
-  const clienteDetalleQuery = useCliente(
-    clienteIdLocal && !clienteEnLista ? clienteIdLocal : ""
-  );
+  const clienteDetalleQuery = useCliente(clienteIdLocal ?? "");
 
   const clienteSeleccionado =
-    clienteEnLista ?? clienteDetalleQuery.data ?? null;
+    clienteDetalleQuery.data ?? clienteEnLista;
 
   const cargandoDetalle = Boolean(
     clienteIdLocal &&
@@ -112,7 +120,6 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
 
   const setBusqueda = useCallback((valor: string) => {
     setBusquedaState(valor);
-    setPagina(1);
   }, []);
 
   const setTipo = useCallback((valor: FiltroTipoCliente) => {
@@ -172,14 +179,12 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
         ubicacion,
         soloConsentimiento,
         hayFiltrosActivos,
-        pagina: paginaSegura,
-        totalPaginas,
+        pagina,
         clientes,
-        clientesPaginados,
-        totalFiltrados: data?.total ?? clientes.length,
+        totalFiltrados: total,
         resumen: data?.resumen,
-        ubicaciones: data?.ubicaciones ?? { municipios: [], barrios: [] },
-        isLoading,
+        ubicaciones: ubicaciones ?? { municipios: [], barrios: [] },
+        isLoading: cargandoLista,
         isFetching,
         isError,
         error,
@@ -215,21 +220,18 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
       cerrarArchivar,
       cerrarDetalle,
       clienteSeleccionado,
+      cargandoLista,
       clientes,
-      clientesPaginados,
       data?.resumen,
-      data?.total,
-      data?.ubicaciones,
       error,
       hayFiltrosActivos,
       isError,
       isFetching,
-      isLoading,
       limpiarFiltros,
       modoSheet,
       abrirArchivar,
       abrirDetalle,
-      paginaSegura,
+      pagina,
       refetch,
       setBusqueda,
       setTipo,
@@ -237,8 +239,9 @@ export function ClientesProvider({ children }: { children: ReactNode }) {
       soloConsentimiento,
       tipo,
       toggleSoloConsentimiento,
-      totalPaginas,
+      total,
       ubicacion,
+      ubicaciones,
     ]
   );
 

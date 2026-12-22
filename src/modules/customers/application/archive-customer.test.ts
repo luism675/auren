@@ -67,7 +67,7 @@ describe("ArchivarCliente", () => {
     await uc.ejecutar(cliente.id, { id: "admin-1", rol: "ADMIN" });
 
     expect(await repo.buscarPorId(cliente.id)).toBeNull();
-    expect(await repo.listarTodos()).toHaveLength(0);
+    expect((await repo.resumir()).total).toBe(0);
     expect(await repo.existePorTelefono(cliente.telefono)).toBe(false);
     await expect(uc.ejecutar(cliente.id, asesor)).rejects.toBeInstanceOf(NotFoundError);
   });

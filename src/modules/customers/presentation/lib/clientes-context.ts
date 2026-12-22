@@ -2,6 +2,7 @@ import { createContext } from "react";
 import type {
   ClienteResumenDto,
   ClientesListResponse,
+  UbicacionesClientesDto,
 } from "../../contracts";
 import type { FiltroUbicacionValor } from "../components/lista-ubicaciones-filtro";
 import type { FiltroTipoCliente } from "./formato-clientes";
@@ -18,12 +19,10 @@ export interface ClientesState {
   soloConsentimiento: boolean;
   hayFiltrosActivos: boolean;
   pagina: number;
-  totalPaginas: number;
   clientes: ClienteResumenDto[];
-  clientesPaginados: ClienteResumenDto[];
   totalFiltrados: number;
   resumen: ClientesListResponse["resumen"] | undefined;
-  ubicaciones: ClientesListResponse["ubicaciones"];
+  ubicaciones: UbicacionesClientesDto;
   isLoading: boolean;
   isFetching: boolean;
   isError: boolean;
@@ -60,22 +59,3 @@ export interface ClientesContextValue {
 }
 
 export const ClientesContext = createContext<ClientesContextValue | null>(null);
-
-export function paginarClientes(
-  clientes: ClienteResumenDto[],
-  pagina: number,
-  porPagina = CLIENTES_POR_PAGINA
-): {
-  totalPaginas: number;
-  paginaSegura: number;
-  items: ClienteResumenDto[];
-} {
-  const totalPaginas = Math.max(1, Math.ceil(clientes.length / porPagina));
-  const paginaSegura = Math.min(Math.max(1, pagina), totalPaginas);
-  const inicio = (paginaSegura - 1) * porPagina;
-  return {
-    totalPaginas,
-    paginaSegura,
-    items: clientes.slice(inicio, inicio + porPagina),
-  };
-}

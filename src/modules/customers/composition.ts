@@ -4,6 +4,8 @@ import { ArchivarCliente } from "./application/archive-customer";
 import { CrearCliente } from "./application/create-customer";
 import { ActualizarCliente } from "./application/update-customer";
 import { ObtenerCliente } from "./application/get-customer";
+import { VerificarTelefonoCliente } from "./application/check-customer-phone";
+import { ListarUbicacionesClientes } from "./application/list-customer-locations";
 import { ListarClientes } from "./application/list-customers";
 import type { ClienteResumenDto, SedeDto } from "./contracts";
 import { CryptoCodigoReferidoGenerator } from "./infrastructure/crypto-referral-code-generator";
@@ -25,6 +27,8 @@ export function makeCustomers() {
 
   return {
     listarClientes: new ListarClientes(repo),
+    listarUbicaciones: new ListarUbicacionesClientes(repo),
+    verificarTelefono: new VerificarTelefonoCliente(repo),
     crearCliente: new CrearCliente(repo, codigos, ids, clock),
     obtenerCliente: new ObtenerCliente(repo),
     actualizarCliente: new ActualizarCliente(repo, ids, clock),
