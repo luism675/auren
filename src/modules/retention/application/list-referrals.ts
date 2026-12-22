@@ -1,29 +1,19 @@
 import type { Actor } from "@/shared/application/actor";
+import type { Paginacion } from "@/shared/application/pagination";
 import type { FiltrosReferidos, ReferidosResponse } from "../contracts";
-import type { ClientePorVencerRepository } from "../domain/expiring-client-repository";
-import type { ValoracionRepository } from "../domain/rating-repository";
 import type { ReferidoRepository } from "../domain/referral-repository";
-import { assertCanManageRetention, obtenerResumenRetencion } from "./get-retention-summary";
+import { assertCanManageRetention } from "./get-retention-summary";
 
 export class ListarReferidos {
-  constructor(
-    private readonly referidosRepo: ReferidoRepository,
-    private readonly porVencerRepo: ClientePorVencerRepository,
-    private readonly valoracionesRepo: ValoracionRepository,
-  ) {}
+  constructor(private readonly repo: ReferidoRepository) {}
 
-  async ejecutar(filtros: FiltrosReferidos, actor: Actor): Promise<ReferidosResponse> {
+  async ejecutar(
+    { pagina, porPagina, ...filtros }: FiltrosReferidos & Paginacion,
+    actor: Actor,
+  ): Promise<ReferidosResponse> {
     assertCanManageRetention(actor);
 
-    const [items, resumen] = await Promise.all([
-      this.referidosRepo.listar(filtros),
-      obtenerResumenRetencion(this.porVencerRepo, this.valoracionesRepo, this.referidosRepo),
-    ]);
-
-    return {
-      items: items.map((item) => item.toDto()),
-      total: items.length,
-      resumen,
-    };
+    const { items, total } = await this.repo.listar(filtros, { pagina, porPagina });
+    return { items: items.map((item) => item.toDto()), total, pagina, porPagina };
   }
 }

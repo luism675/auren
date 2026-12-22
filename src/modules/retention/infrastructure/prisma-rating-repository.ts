@@ -1,7 +1,13 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
+import { Prisma } from "@/shared/infrastructure/prisma/generated/client";
+import type { PaginaDe, PaginaSolicitada } from "../domain/page";
 import { Valoracion, type ValoracionSnapshot } from "../domain/rating";
-import type { CriteriosBusquedaValoraciones, ValoracionRepository } from "../domain/rating-repository";
-import { filterRatings } from "./retention-filters";
+import type {
+  CriteriosBusquedaValoraciones,
+  ValoracionRepository,
+} from "../domain/rating-repository";
+import { condicionBusqueda, NOMBRE_CLIENTE, VALORACION_INCONFORME } from "./retention-sql";
+import { consultarPagina, ordenarPorIds } from "./page-sql";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -62,6 +68,24 @@ function aSnapshot(fila: FilaValoracionPrisma): ValoracionSnapshot {
   };
 }
 
+function condicionFiltro({ q, filtro }: CriteriosBusquedaValoraciones): Prisma.Sql {
+  const estado =
+    filtro === "SIN_ATENDER"
+      ? Prisma.sql`AND v."atendidaEn" IS NULL`
+      : filtro === "ATENDIDAS"
+        ? Prisma.sql`AND v."atendidaEn" IS NOT NULL`
+        : filtro === "INCONFORMES"
+          ? Prisma.sql`AND ${VALORACION_INCONFORME}`
+          : Prisma.empty;
+  const busqueda = condicionBusqueda(q, {
+    textos: [NOMBRE_CLIENTE, Prisma.sql`v.comentario`],
+    numero: Prisma.sql`o.numero`,
+    servicioId: Prisma.sql`o."servicioId"`,
+    tecnicoId: Prisma.sql`o."tecnicoId"`,
+  });
+  return Prisma.sql`${estado} ${busqueda}`;
+}
+
 /** Adaptador Prisma de persistencia para valoraciones posservicio. */
 export class PrismaValoracionRepository implements ValoracionRepository {
   async guardar(valoracion: Valoracion): Promise<void> {
@@ -117,22 +141,28 @@ export class PrismaValoracionRepository implements ValoracionRepository {
     return fila ? Valoracion.restaurar(aSnapshot(fila)) : null;
   }
 
-  async listar(filtros: CriteriosBusquedaValoraciones = {}): Promise<Valoracion[]> {
+  async listar(
+    filtros: CriteriosBusquedaValoraciones,
+    pagina: PaginaSolicitada,
+  ): Promise<PaginaDe<Valoracion>> {
+    const { ids, total } = await consultarPagina(
+      {
+        id: Prisma.sql`v.id`,
+        desde: Prisma.sql`valoraciones v
+          JOIN ordenes_servicio o ON o.id = v."ordenId"
+          JOIN clientes c ON c.id = o."clienteId"`,
+        donde: Prisma.sql`o."deletedAt" IS NULL ${condicionFiltro(filtros)}`,
+        orden: Prisma.sql`v."createdAt" DESC, v.id DESC`,
+      },
+      pagina,
+    );
     const filas = await prisma.valoracion.findMany({
-      where: { orden: { deletedAt: null } },
+      where: { id: { in: ids } },
       include: INCLUDE_VALORACION,
-      orderBy: { createdAt: "desc" },
     });
-    const filtrados = filterRatings(filas.map(aSnapshot), filtros);
-    return filtrados.map((item) => Valoracion.restaurar(item));
-  }
-
-  async listarTodas(): Promise<Valoracion[]> {
-    const filas = await prisma.valoracion.findMany({
-      where: { orden: { deletedAt: null } },
-      include: INCLUDE_VALORACION,
-      orderBy: { createdAt: "desc" },
-    });
-    return filas.map((fila) => Valoracion.restaurar(aSnapshot(fila)));
+    return {
+      items: ordenarPorIds(filas, ids).map((fila) => Valoracion.restaurar(aSnapshot(fila))),
+      total,
+    };
   }
 }

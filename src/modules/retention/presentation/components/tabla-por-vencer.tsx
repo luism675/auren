@@ -5,13 +5,13 @@ import { CalendarClock, ChevronRight, MapPin, Wrench } from "lucide-react";
 import { formatFecha } from "@/shared/presentation/format";
 import { buttonVariants } from "@/shared/presentation/ui/button";
 import { Card } from "@/shared/presentation/ui/card";
+import { Paginacion } from "@/shared/presentation/ui/paginacion";
 import { cn } from "@/shared/presentation/ui/utils";
 import {
   BadgeUrgenciaPorVencer,
   ContactoWhatsAppRetencion,
   MetaFilaMovil,
 } from "./celdas-retencion";
-import { PaginacionRetencion } from "./paginacion-retencion";
 import { useRetencion } from "./retencion-provider";
 
 export { TablaPorVencerSkeleton } from "./tablas-retencion-skeleton";
@@ -48,7 +48,7 @@ function TablaPorVencerHead() {
 
 export function TablaPorVencer() {
   const {
-    state: { porVencerPagina, porVencerTotal, paginaActual, selectedPorVencer },
+    state: { porVencerPagina, porVencerTotal, pagina, selectedPorVencer },
     actions: { setPagina, abrirPorVencer },
     meta: { porPagina },
   } = useRetencion();
@@ -68,7 +68,7 @@ export function TablaPorVencer() {
                 return (
                   <tr
                     key={item.id}
-                    onClick={() => abrirPorVencer(item.id)}
+                    onClick={() => abrirPorVencer(item)}
                     className={cn(
                       "cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
                       seleccionado
@@ -83,7 +83,7 @@ export function TablaPorVencer() {
                           dir="auto"
                           onClick={(event) => {
                             event.stopPropagation();
-                            abrirPorVencer(item.id);
+                            abrirPorVencer(item);
                           }}
                           aria-expanded={seleccionado}
                           aria-haspopup="dialog"
@@ -116,16 +116,12 @@ export function TablaPorVencer() {
                       </p>
                       <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
                         <span className="font-mono">#{item.ordenNumero}</span>
-                        <time dateTime={item.ultimaVisita}>
-                          {formatFecha(item.ultimaVisita)}
-                        </time>
+                        <time dateTime={item.ultimaVisita}>{formatFecha(item.ultimaVisita)}</time>
                       </p>
                     </td>
 
                     <td className="px-4 py-3.5 align-top whitespace-nowrap text-foreground tabular-nums">
-                      <time dateTime={item.proximaVisita}>
-                        {formatFecha(item.proximaVisita)}
-                      </time>
+                      <time dateTime={item.proximaVisita}>{formatFecha(item.proximaVisita)}</time>
                     </td>
 
                     <td className="px-4 py-3.5 align-top whitespace-nowrap">
@@ -154,8 +150,9 @@ export function TablaPorVencer() {
           </table>
         </div>
 
-        <PaginacionRetencion
-          pagina={paginaActual}
+        <Paginacion
+          etiqueta="Paginación de refuerzos por vencer"
+          pagina={pagina}
           porPagina={porPagina}
           total={porVencerTotal}
           onPaginaChange={setPagina}
@@ -168,7 +165,7 @@ export function TablaPorVencer() {
             <div className="flex items-start justify-between gap-2">
               <button
                 type="button"
-                onClick={() => abrirPorVencer(item.id)}
+                onClick={() => abrirPorVencer(item)}
                 aria-haspopup="dialog"
                 className="flex min-w-0 flex-1 cursor-pointer items-start justify-between gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -232,7 +229,10 @@ export function TablaPorVencer() {
             <div className="flex justify-end border-t border-border pt-3">
               <Link
                 href={`/citas/nueva?refuerzoDe=${encodeURIComponent(item.ordenId)}`}
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full sm:w-auto")}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "w-full sm:w-auto",
+                )}
               >
                 Agendar refuerzo
               </Link>
@@ -240,8 +240,9 @@ export function TablaPorVencer() {
           </div>
         ))}
 
-        <PaginacionRetencion
-          pagina={paginaActual}
+        <Paginacion
+          etiqueta="Paginación de refuerzos por vencer"
+          pagina={pagina}
           porPagina={porPagina}
           total={porVencerTotal}
           onPaginaChange={setPagina}

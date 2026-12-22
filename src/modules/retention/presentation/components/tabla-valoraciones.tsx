@@ -3,6 +3,7 @@
 import { ChevronRight, User, Wrench } from "lucide-react";
 import { formatFechaHora } from "@/shared/presentation/format";
 import { Card } from "@/shared/presentation/ui/card";
+import { Paginacion } from "@/shared/presentation/ui/paginacion";
 import { cn } from "@/shared/presentation/ui/utils";
 import {
   BotonAtenderValoracion,
@@ -11,7 +12,6 @@ import {
   MetaFilaMovil,
   SeguimientoValoracion,
 } from "./celdas-retencion";
-import { PaginacionRetencion } from "./paginacion-retencion";
 import { useRetencion } from "./retencion-provider";
 
 export { TablaValoracionesSkeleton } from "./tablas-retencion-skeleton";
@@ -49,13 +49,7 @@ function TablaValoracionesHead() {
 
 export function TablaValoraciones() {
   const {
-    state: {
-      valoracionesPagina,
-      valoracionesTotal,
-      paginaActual,
-      atendiendoId,
-      selectedValoracion,
-    },
+    state: { valoracionesPagina, valoracionesTotal, pagina, atendiendoId, selectedValoracion },
     actions: { setPagina, abrirValoracion, atenderValoracion },
     meta: { porPagina },
   } = useRetencion();
@@ -73,7 +67,7 @@ export function TablaValoraciones() {
                 return (
                   <tr
                     key={v.id}
-                    onClick={() => abrirValoracion(v.id)}
+                    onClick={() => abrirValoracion(v)}
                     className={cn(
                       "cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
                       seleccionado
@@ -92,7 +86,7 @@ export function TablaValoraciones() {
                           dir="auto"
                           onClick={(event) => {
                             event.stopPropagation();
-                            abrirValoracion(v.id);
+                            abrirValoracion(v);
                           }}
                           aria-expanded={seleccionado}
                           aria-haspopup="dialog"
@@ -165,8 +159,9 @@ export function TablaValoraciones() {
           </table>
         </div>
 
-        <PaginacionRetencion
-          pagina={paginaActual}
+        <Paginacion
+          etiqueta="Paginación de valoraciones"
+          pagina={pagina}
           porPagina={porPagina}
           total={valoracionesTotal}
           onPaginaChange={setPagina}
@@ -187,7 +182,7 @@ export function TablaValoraciones() {
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <button
                   type="button"
-                  onClick={() => abrirValoracion(v.id)}
+                  onClick={() => abrirValoracion(v)}
                   aria-haspopup="dialog"
                   className="flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -199,10 +194,7 @@ export function TablaValoraciones() {
                     aria-hidden="true"
                   />
                 </button>
-                <ContactoWhatsAppRetencion
-                  nombre={v.clienteNombre}
-                  telefono={v.clienteTelefono}
-                />
+                <ContactoWhatsAppRetencion nombre={v.clienteNombre} telefono={v.clienteTelefono} />
               </div>
               <CalificacionValoracion conforme={v.conforme} puntaje={v.puntaje} />
             </div>
@@ -261,8 +253,9 @@ export function TablaValoraciones() {
           </div>
         ))}
 
-        <PaginacionRetencion
-          pagina={paginaActual}
+        <Paginacion
+          etiqueta="Paginación de valoraciones"
+          pagina={pagina}
           porPagina={porPagina}
           total={valoracionesTotal}
           onPaginaChange={setPagina}

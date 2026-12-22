@@ -32,7 +32,8 @@ describe("AtenderValoracion", () => {
     const { repo, uc } = buildUseCase();
     const res = await uc.ejecutar("val-1", admin);
 
-    expect(res.atendidaEn).toBe("2026-03-01T15:30:00.000Z");
+    expect(res.despues.atendidaEn).toBe("2026-03-01T15:30:00.000Z");
+    expect(res.antes.atendidaEn).toBeNull();
     const guardada = await repo.buscarPorId("val-1");
     expect(guardada?.toDto().atendidaEn).toBe("2026-03-01T15:30:00.000Z");
   });
@@ -62,7 +63,7 @@ describe("AtenderValoracion", () => {
     );
 
     const res = await segundoIntento.ejecutar("val-2", admin);
-    expect(res.atendidaEn).toBe("2026-02-10T08:00:00.000Z");
+    expect(res.despues.atendidaEn).toBe("2026-02-10T08:00:00.000Z");
   });
 
   it("lanza NotFoundError si la valoración no existe", async () => {

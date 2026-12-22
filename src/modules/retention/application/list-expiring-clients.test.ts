@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ClientePorVencer } from "../domain/expiring-client";
-import { Valoracion } from "../domain/rating";
-import { Referido } from "../domain/referral";
-import {
-  InMemoryClientePorVencerRepository,
-  InMemoryReferidoRepository,
-  InMemoryValoracionRepository,
-} from "../infrastructure/in-memory-retention-repository";
+import { InMemoryClientePorVencerRepository } from "../infrastructure/in-memory-retention-repository";
 import { ListarClientesPorVencer } from "./list-expiring-clients";
 
 const asesor = { id: "u1", rol: "ASESOR" as const };
 const tecnico = { id: "u2", rol: "TECNICO" as const };
+const pagina = { pagina: 1, porPagina: 25 };
 
 function buildUseCase() {
   const porVencerRepo = new InMemoryClientePorVencerRepository([
@@ -61,73 +56,43 @@ function buildUseCase() {
     }),
   ]);
 
-  const valoracionesRepo = new InMemoryValoracionRepository([
-    Valoracion.restaurar({
-      id: "val-1",
-      ordenId: "ord-1",
-      ordenNumero: 101,
-      clienteNombre: "Restaurante La Fogata",
-      clienteTelefono: "3005148899",
-      servicioNombre: "Fumigación comercial",
-      tecnicoNombre: "Carlos",
-      conforme: false,
-      puntaje: 2,
-      comentario: "Actividad pendiente",
-      atendidaEn: null,
-      createdAt: "2026-02-01T10:00:00.000Z",
-    }),
-  ]);
-
-  const referidosRepo = new InMemoryReferidoRepository([
-    Referido.restaurar({
-      id: "ref-1",
-      referidorId: "cli-1",
-      referidorNombre: "Restaurante La Fogata",
-      referidorTelefono: "3005148899",
-      referidorCodigo: "FOGATA01",
-      nombre: "Asados El Patio",
-      telefono: "3018765432",
-      estado: "PENDIENTE",
-      recompensaEntregada: false,
-      notas: null,
-      createdAt: "2026-02-01T10:00:00.000Z",
-    }),
-  ]);
-
-  return new ListarClientesPorVencer(porVencerRepo, valoracionesRepo, referidosRepo);
+  return new ListarClientesPorVencer(porVencerRepo);
 }
 
 describe("ListarClientesPorVencer", () => {
-  it("lista clientes ordenados por días restantes y calcula el resumen", async () => {
-    const res = await buildUseCase().ejecutar({}, asesor);
+  it("lista clientes ordenados por días restantes", async () => {
+    const res = await buildUseCase().ejecutar({ ...pagina }, asesor);
 
     expect(res.total).toBe(3);
     expect(res.items.map((item) => item.id)).toEqual(["pv-1", "pv-2", "pv-3"]);
-    expect(res.resumen).toEqual({
-      porVencerTotal: 3,
-      vencidosCount: 1,
-      inconformesSinAtender: 1,
-      puntajePromedio: 2,
-      referidosActivos: 1,
-      referidosConvertidos: 0,
-    });
   });
 
   it("filtra por ventana y búsqueda de texto", async () => {
     const uc = buildUseCase();
 
-    const vencidos = await uc.ejecutar({ ventana: "VENCIDOS" }, asesor);
+    const vencidos = await uc.ejecutar({ ventana: "VENCIDOS", ...pagina }, asesor);
     expect(vencidos.items.map((item) => item.id)).toEqual(["pv-1"]);
 
-    const sieteDias = await uc.ejecutar({ ventana: "7_DIAS" }, asesor);
+    const sieteDias = await uc.ejecutar({ ventana: "7_DIAS", ...pagina }, asesor);
     expect(sieteDias.items.map((item) => item.id)).toEqual(["pv-2"]);
 
-    const porMunicipio = await uc.ejecutar({ q: "envigado" }, asesor);
+    const porMunicipio = await uc.ejecutar({ q: "envigado", ...pagina }, asesor);
     expect(porMunicipio.items.map((item) => item.id)).toEqual(["pv-2"]);
   });
 
+  it("recorta la página, cuenta todo lo filtrado y deja vacía la que está fuera de rango", async () => {
+    const uc = buildUseCase();
+
+    const ultima = await uc.ejecutar({ pagina: 3, porPagina: 1 }, asesor);
+    expect(ultima).toMatchObject({ total: 3, pagina: 3, porPagina: 1 });
+    expect(ultima.items.map((item) => item.id)).toEqual(["pv-3"]);
+
+    const fuera = await uc.ejecutar({ pagina: 9, porPagina: 25 }, asesor);
+    expect(fuera).toEqual({ items: [], total: 3, pagina: 9, porPagina: 25 });
+  });
+
   it("rechaza roles no autorizados", async () => {
-    await expect(buildUseCase().ejecutar({}, tecnico)).rejects.toMatchObject({
+    await expect(buildUseCase().ejecutar({ ...pagina }, tecnico)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
   });

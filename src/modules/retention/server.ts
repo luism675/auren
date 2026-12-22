@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { makeAuditoriaRecorder, type RegistrarAuditoriaInput } from "@/modules/audit";
 import { requireRole } from "@/modules/identity";
+import { paginacionSchema } from "@/shared/presentation/pagination-schema";
 import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
 import { makeRetention } from "./composition";
 import { actualizarReferidoSchema, ESTADOS_REFERIDO } from "./contracts";
@@ -9,20 +10,17 @@ const idParamSchema = z.object({
   id: z.string().trim().min(1, "Identificador requerido"),
 });
 
-const porVencerQuerySchema = z.object({
+const porVencerQuerySchema = paginacionSchema.extend({
   q: z.string().optional(),
   ventana: z.enum(["TODOS", "VENCIDOS", "7_DIAS", "30_DIAS"]).optional().catch("TODOS"),
 });
 
-const valoracionesQuerySchema = z.object({
+const valoracionesQuerySchema = paginacionSchema.extend({
   q: z.string().optional(),
-  filtro: z
-    .enum(["TODAS", "SIN_ATENDER", "INCONFORMES", "ATENDIDAS"])
-    .optional()
-    .catch("TODAS"),
+  filtro: z.enum(["TODAS", "SIN_ATENDER", "INCONFORMES", "ATENDIDAS"]).optional().catch("TODAS"),
 });
 
-const referidosQuerySchema = z.object({
+const referidosQuerySchema = paginacionSchema.extend({
   q: z.string().optional(),
   estado: z
     .enum([...ESTADOS_REFERIDO, "TODOS"])
@@ -32,14 +30,17 @@ const referidosQuerySchema = z.object({
 
 const MODULO_RETENCION: RegistrarAuditoriaInput["modulo"] = "retencion";
 
+export const retencionResumen = {
+  GET: handle(async (req) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    return json(await makeRetention().obtenerResumen.ejecutar(actor));
+  }),
+};
+
 export const retencionPorVencer = {
   GET: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
-    const url = new URL(req.url);
-    const filtros = porVencerQuerySchema.parse({
-      q: url.searchParams.get("q") ?? undefined,
-      ventana: url.searchParams.get("ventana") ?? undefined,
-    });
+    const filtros = porVencerQuerySchema.parse(Object.fromEntries(new URL(req.url).searchParams));
     return json(await makeRetention().listarPorVencer.ejecutar(filtros, actor));
   }),
 };
@@ -47,11 +48,9 @@ export const retencionPorVencer = {
 export const retencionValoraciones = {
   GET: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
-    const url = new URL(req.url);
-    const filtros = valoracionesQuerySchema.parse({
-      q: url.searchParams.get("q") ?? undefined,
-      filtro: url.searchParams.get("filtro") ?? undefined,
-    });
+    const filtros = valoracionesQuerySchema.parse(
+      Object.fromEntries(new URL(req.url).searchParams),
+    );
     return json(await makeRetention().listarValoraciones.ejecutar(filtros, actor));
   }),
 };
@@ -60,12 +59,10 @@ export const valoracionAtender = {
   PATCH: handle(async (req, ctx) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const { id } = idParamSchema.parse(await ctx.params);
-    const app = makeRetention();
-    const antes = await app.listarValoraciones
-      .ejecutar({ filtro: "TODAS" }, actor)
-      .then((res) => res.items.find((item) => item.id === id) ?? null)
-      .catch(() => null);
-    const actualizada = await app.atenderValoracion.ejecutar(id, actor);
+    const { antes, despues: actualizada } = await makeRetention().atenderValoracion.ejecutar(
+      id,
+      actor,
+    );
     const etiqueta = `OS-${actualizada.ordenNumero} · ${actualizada.clienteNombre}`;
     await makeAuditoriaRecorder().registrar({
       usuarioId: actor.id,
@@ -76,13 +73,11 @@ export const valoracionAtender = {
       entidadId: actualizada.id,
       entidadEtiqueta: etiqueta,
       resumen: `Marcó como atendida la valoración de ${etiqueta}`,
-      antes: antes
-        ? {
-            atendidaEn: antes.atendidaEn,
-            conforme: antes.conforme,
-            puntaje: antes.puntaje,
-          }
-        : null,
+      antes: {
+        atendidaEn: antes.atendidaEn,
+        conforme: antes.conforme,
+        puntaje: antes.puntaje,
+      },
       despues: {
         atendidaEn: actualizada.atendidaEn,
         conforme: actualizada.conforme,
@@ -97,11 +92,7 @@ export const valoracionAtender = {
 export const referidos = {
   GET: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
-    const url = new URL(req.url);
-    const filtros = referidosQuerySchema.parse({
-      q: url.searchParams.get("q") ?? undefined,
-      estado: url.searchParams.get("estado") ?? undefined,
-    });
+    const filtros = referidosQuerySchema.parse(Object.fromEntries(new URL(req.url).searchParams));
     return json(await makeRetention().listarReferidos.ejecutar(filtros, actor));
   }),
 };
@@ -111,12 +102,11 @@ export const referidoPorId = {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const { id } = idParamSchema.parse(await ctx.params);
     const dto = actualizarReferidoSchema.parse(await readJson(req));
-    const app = makeRetention();
-    const antes = await app.listarReferidos
-      .ejecutar({ estado: "TODOS" }, actor)
-      .then((res) => res.items.find((item) => item.id === id) ?? null)
-      .catch(() => null);
-    const actualizado = await app.actualizarReferido.ejecutar(id, dto, actor);
+    const { antes, despues: actualizado } = await makeRetention().actualizarReferido.ejecutar(
+      id,
+      dto,
+      actor,
+    );
     const etiqueta = `${actualizado.nombre} (${actualizado.telefono})`;
     await makeAuditoriaRecorder().registrar({
       usuarioId: actor.id,
@@ -127,13 +117,11 @@ export const referidoPorId = {
       entidadId: actualizado.id,
       entidadEtiqueta: etiqueta,
       resumen: `Actualizó el referido ${actualizado.nombre} a ${actualizado.estado}`,
-      antes: antes
-        ? {
-            estado: antes.estado,
-            recompensaEntregada: antes.recompensaEntregada,
-            notas: antes.notas,
-          }
-        : null,
+      antes: {
+        estado: antes.estado,
+        recompensaEntregada: antes.recompensaEntregada,
+        notas: antes.notas,
+      },
       despues: {
         estado: actualizado.estado,
         recompensaEntregada: actualizado.recompensaEntregada,

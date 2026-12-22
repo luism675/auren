@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Paginacion } from "@/shared/application/pagination";
 import type {
   ActualizarReferidoInput,
   FiltrosPorVencer,
@@ -10,32 +11,38 @@ import type {
 import {
   fetchPorVencer,
   fetchReferidos,
+  fetchResumenRetencion,
   fetchValoraciones,
   patchActualizarReferido,
   patchAtenderValoracion,
 } from "../api-client";
 
+/** Indicadores del módulo; no dependen de la pestaña, los filtros ni la página. */
+export function useResumenRetencion() {
+  return useQuery({ queryKey: ["retencion", "resumen"], queryFn: fetchResumenRetencion });
+}
+
 export function usePorVencer(
-  filtros: FiltrosPorVencer = {},
-  options: { enabled?: boolean } = {},
+  filtros: FiltrosPorVencer & Paginacion,
+  options: { enabled: boolean },
 ) {
   return useQuery({
     queryKey: ["retencion", "por-vencer", filtros],
     queryFn: () => fetchPorVencer(filtros),
     placeholderData: keepPreviousData,
-    enabled: options.enabled ?? true,
+    enabled: options.enabled,
   });
 }
 
 export function useValoraciones(
-  filtros: FiltrosValoraciones = {},
-  options: { enabled?: boolean } = {},
+  filtros: FiltrosValoraciones & Paginacion,
+  options: { enabled: boolean },
 ) {
   return useQuery({
     queryKey: ["retencion", "valoraciones", filtros],
     queryFn: () => fetchValoraciones(filtros),
     placeholderData: keepPreviousData,
-    enabled: options.enabled ?? true,
+    enabled: options.enabled,
   });
 }
 
@@ -50,14 +57,14 @@ export function useMarcarValoracionAtendida() {
 }
 
 export function useReferidos(
-  filtros: FiltrosReferidos = {},
-  options: { enabled?: boolean } = {},
+  filtros: FiltrosReferidos & Paginacion,
+  options: { enabled: boolean },
 ) {
   return useQuery({
     queryKey: ["retencion", "referidos", filtros],
     queryFn: () => fetchReferidos(filtros),
     placeholderData: keepPreviousData,
-    enabled: options.enabled ?? true,
+    enabled: options.enabled,
   });
 }
 

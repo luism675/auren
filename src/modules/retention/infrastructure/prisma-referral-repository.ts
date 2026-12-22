@@ -1,7 +1,10 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
+import { Prisma } from "@/shared/infrastructure/prisma/generated/client";
+import type { PaginaDe, PaginaSolicitada } from "../domain/page";
 import { Referido, type EstadoReferidoDominio, type ReferidoSnapshot } from "../domain/referral";
 import type { CriteriosBusquedaReferidos, ReferidoRepository } from "../domain/referral-repository";
-import { filterReferrals } from "./retention-filters";
+import { consultarPagina, ordenarPorIds } from "./page-sql";
+import { condicionBusqueda, NOMBRE_CLIENTE } from "./retention-sql";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -103,20 +106,34 @@ export class PrismaReferidoRepository implements ReferidoRepository {
     return fila ? Referido.restaurar(aSnapshot(fila)) : null;
   }
 
-  async listar(filtros: CriteriosBusquedaReferidos = {}): Promise<Referido[]> {
-    const filas = await prisma.referido.findMany({
-      include: INCLUDE_REFERIDO,
-      orderBy: { createdAt: "desc" },
+  async listar(
+    { q, estado }: CriteriosBusquedaReferidos,
+    pagina: PaginaSolicitada,
+  ): Promise<PaginaDe<Referido>> {
+    const porEstado =
+      estado && estado !== "TODOS"
+        ? Prisma.sql`AND r.estado = ${estado}::"EstadoReferido"`
+        : Prisma.empty;
+    const busqueda = condicionBusqueda(q, {
+      textos: [Prisma.sql`r.nombre`, NOMBRE_CLIENTE, Prisma.sql`c."codigoReferido"`],
+      telefono: Prisma.sql`r.telefono`,
     });
-    const filtrados = filterReferrals(filas.map(aSnapshot), filtros);
-    return filtrados.map((item) => Referido.restaurar(item));
-  }
-
-  async listarTodos(): Promise<Referido[]> {
+    const { ids, total } = await consultarPagina(
+      {
+        id: Prisma.sql`r.id`,
+        desde: Prisma.sql`referidos r JOIN clientes c ON c.id = r."referidorId"`,
+        donde: Prisma.sql`TRUE ${porEstado} ${busqueda}`,
+        orden: Prisma.sql`r."createdAt" DESC, r.id DESC`,
+      },
+      pagina,
+    );
     const filas = await prisma.referido.findMany({
+      where: { id: { in: ids } },
       include: INCLUDE_REFERIDO,
-      orderBy: { createdAt: "desc" },
     });
-    return filas.map((fila) => Referido.restaurar(aSnapshot(fila)));
+    return {
+      items: ordenarPorIds(filas, ids).map((fila) => Referido.restaurar(aSnapshot(fila))),
+      total,
+    };
   }
 }

@@ -13,10 +13,7 @@ import {
 import { RetencionProvider, useRetencion } from "../components/retencion-provider";
 import { TablaPorVencer, TablaPorVencerSkeleton } from "../components/tabla-por-vencer";
 import { TablaReferidos, TablaReferidosSkeleton } from "../components/tabla-referidos";
-import {
-  TablaValoraciones,
-  TablaValoracionesSkeleton,
-} from "../components/tabla-valoraciones";
+import { TablaValoraciones, TablaValoracionesSkeleton } from "../components/tabla-valoraciones";
 import {
   ActionButton,
   Empty,
@@ -31,10 +28,7 @@ import { TABS_RETENCION, type TabRetencion } from "../lib/formato-retencion";
 import { EstadoError } from "@/shared/presentation/ui/estado-error";
 import { cn } from "@/shared/presentation/ui/utils";
 
-const EMPTY_META: Record<
-  TabRetencion,
-  { icon: ReactNode; titulo: string; descripcion: string }
-> = {
+const EMPTY_META: Record<TabRetencion, { icon: ReactNode; titulo: string; descripcion: string }> = {
   "por-vencer": {
     icon: <CalendarClock aria-hidden="true" />,
     titulo: "No hay refuerzos próximos a vencer",
@@ -50,8 +44,7 @@ const EMPTY_META: Record<
   referidos: {
     icon: <Gift aria-hidden="true" />,
     titulo: "Aún no hay referidos registrados",
-    descripcion:
-      "Cuando un cliente recomiende un contacto desde su portal aparecerá aquí.",
+    descripcion: "Cuando un cliente recomiende un contacto desde su portal aparecerá aquí.",
   },
 };
 
@@ -65,12 +58,13 @@ function ContenidoRetencion() {
       valoracionesTotal,
       referidosTotal,
       isLoadingResumen,
+      isErrorResumen,
       isLoadingTabla,
       isPlaceholderData,
       isError,
       errorMensaje,
     },
-    actions: { setTab, limpiarFiltros, reintentar },
+    actions: { setTab, limpiarFiltros, reintentar, reintentarResumen },
   } = useRetencion();
 
   const itemsVisiblesCount =
@@ -108,6 +102,11 @@ function ContenidoRetencion() {
           <KpiCardsRetencionSkeleton />
         ) : resumen ? (
           <ResumenKpisRetencion resumen={resumen} />
+        ) : isErrorResumen ? (
+          <EstadoError
+            mensaje="No pudimos cargar los indicadores de retención."
+            onReintentar={reintentarResumen}
+          />
         ) : null}
 
         <BarraFiltrosRetencion />

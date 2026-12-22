@@ -1,11 +1,7 @@
 import { z } from "zod";
+import type { ListaPaginada } from "@/shared/application/pagination";
 
-export const ESTADOS_REFERIDO = [
-  "PENDIENTE",
-  "CONTACTADO",
-  "CONVERTIDO",
-  "DESCARTADO",
-] as const;
+export const ESTADOS_REFERIDO = ["PENDIENTE", "CONTACTADO", "CONVERTIDO", "DESCARTADO"] as const;
 
 export type EstadoReferido = (typeof ESTADOS_REFERIDO)[number];
 
@@ -63,23 +59,9 @@ export interface RetencionResumenDto {
   referidosConvertidos: number;
 }
 
-export interface PorVencerResponse {
-  items: ClientePorVencerDto[];
-  total: number;
-  resumen: RetencionResumenDto;
-}
-
-export interface ValoracionesResponse {
-  items: ValoracionDto[];
-  total: number;
-  resumen: RetencionResumenDto;
-}
-
-export interface ReferidosResponse {
-  items: ReferidoDto[];
-  total: number;
-  resumen: RetencionResumenDto;
-}
+export type PorVencerResponse = ListaPaginada<ClientePorVencerDto>;
+export type ValoracionesResponse = ListaPaginada<ValoracionDto>;
+export type ReferidosResponse = ListaPaginada<ReferidoDto>;
 
 export const actualizarReferidoSchema = z.object({
   estado: z.enum(ESTADOS_REFERIDO),

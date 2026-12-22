@@ -3,6 +3,7 @@
 import { Calendar, ChevronRight, Gift, UserCheck } from "lucide-react";
 import { formatFecha } from "@/shared/presentation/format";
 import { Card } from "@/shared/presentation/ui/card";
+import { Paginacion } from "@/shared/presentation/ui/paginacion";
 import { cn } from "@/shared/presentation/ui/utils";
 import { BadgeEstadoReferido } from "./badge-estado-referido";
 import {
@@ -10,7 +11,6 @@ import {
   ContactoWhatsAppRetencion,
   MetaFilaMovil,
 } from "./celdas-retencion";
-import { PaginacionRetencion } from "./paginacion-retencion";
 import { useRetencion } from "./retencion-provider";
 import { ActionButton } from "./ui-primitivos-retencion";
 
@@ -48,7 +48,7 @@ function TablaReferidosHead() {
 
 export function TablaReferidos() {
   const {
-    state: { referidosPagina, referidosTotal, paginaActual, selectedReferido },
+    state: { referidosPagina, referidosTotal, pagina, selectedReferido },
     actions: { setPagina, abrirReferido },
     meta: { porPagina },
   } = useRetencion();
@@ -66,7 +66,7 @@ export function TablaReferidos() {
                 return (
                   <tr
                     key={r.id}
-                    onClick={() => abrirReferido(r.id)}
+                    onClick={() => abrirReferido(r)}
                     className={cn(
                       "cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
                       seleccionado
@@ -81,7 +81,7 @@ export function TablaReferidos() {
                           dir="auto"
                           onClick={(event) => {
                             event.stopPropagation();
-                            abrirReferido(r.id);
+                            abrirReferido(r);
                           }}
                           aria-expanded={seleccionado}
                           aria-haspopup="dialog"
@@ -123,7 +123,7 @@ export function TablaReferidos() {
                           size="sm"
                           onClick={(event) => {
                             event.stopPropagation();
-                            abrirReferido(r.id);
+                            abrirReferido(r);
                           }}
                         >
                           Gestionar
@@ -141,8 +141,9 @@ export function TablaReferidos() {
           </table>
         </div>
 
-        <PaginacionRetencion
-          pagina={paginaActual}
+        <Paginacion
+          etiqueta="Paginación de referidos"
+          pagina={pagina}
           porPagina={porPagina}
           total={referidosTotal}
           onPaginaChange={setPagina}
@@ -156,7 +157,7 @@ export function TablaReferidos() {
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <button
                   type="button"
-                  onClick={() => abrirReferido(r.id)}
+                  onClick={() => abrirReferido(r)}
                   aria-haspopup="dialog"
                   className="flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -182,7 +183,10 @@ export function TablaReferidos() {
                   </>
                 }
               >
-                <span dir="auto" className="inline-flex flex-wrap items-center justify-end gap-1.5 wrap-anywhere">
+                <span
+                  dir="auto"
+                  className="inline-flex flex-wrap items-center justify-end gap-1.5 wrap-anywhere"
+                >
                   <span>{r.referidorNombre}</span>
                   <span className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                     {r.referidorCodigo}
@@ -218,7 +222,7 @@ export function TablaReferidos() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => abrirReferido(r.id)}
+                onClick={() => abrirReferido(r)}
                 className="w-full sm:w-auto"
               >
                 Gestionar
@@ -227,8 +231,9 @@ export function TablaReferidos() {
           </div>
         ))}
 
-        <PaginacionRetencion
-          pagina={paginaActual}
+        <Paginacion
+          etiqueta="Paginación de referidos"
+          pagina={pagina}
           porPagina={porPagina}
           total={referidosTotal}
           onPaginaChange={setPagina}

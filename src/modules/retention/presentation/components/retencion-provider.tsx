@@ -1,16 +1,12 @@
 "use client";
 
-import { createContext, use, useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import type {
-  FiltrosPorVencer,
-  FiltrosReferidos,
-  FiltrosValoraciones,
-  ValoracionDto,
-} from "../../contracts";
+import { createContext, use, useEffect, useId, useState, type ReactNode } from "react";
+import type { ClientePorVencerDto, ReferidoDto, ValoracionDto } from "../../contracts";
 import {
   useMarcarValoracionAtendida,
   usePorVencer,
   useReferidos,
+  useResumenRetencion,
   useValoraciones,
 } from "../hooks/use-retencion";
 import type {
@@ -19,15 +15,17 @@ import type {
   TabRetencion,
   VentanaPorVencer,
 } from "../lib/formato-retencion";
-import {
-  paginarListaRetencion,
-  RETENCION_POR_PAGINA,
-  type RetencionContextValue,
-} from "../lib/retencion-context";
+import type { RetencionContextValue } from "../lib/retencion-context";
+import { POR_PAGINA_DEFECTO } from "@/shared/application/pagination";
 import { ApiError } from "@/shared/presentation/api-client";
 import { toast } from "@/shared/presentation/ui/toast";
 
 const RetencionContext = createContext<RetencionContextValue | null>(null);
+
+/** Prefiere la fila recién cargada; si ya no está en la página, conserva la que se abrió. */
+function masReciente<T extends { id: string }>(abierto: T | null, filas: T[]): T | null {
+  return abierto && (filas.find((fila) => fila.id === abierto.id) ?? abierto);
+}
 
 export function useRetencion(): RetencionContextValue {
   const ctx = use(RetencionContext);
@@ -48,34 +46,35 @@ export function RetencionProvider({ children }: { children: ReactNode }) {
   const [estadoReferido, setEstadoReferidoState] = useState<FiltroEstadoReferido>("TODOS");
   const [pagina, setPagina] = useState(1);
   const [atendiendoId, setAtendiendoId] = useState<string | null>(null);
-  const [selectedPorVencerId, setSelectedPorVencerId] = useState<string | null>(null);
-  const [selectedValoracionId, setSelectedValoracionId] = useState<string | null>(null);
-  const [selectedReferidoId, setSelectedReferidoId] = useState<string | null>(null);
+  // Se guarda el registro completo: el detalle sigue abierto aunque su fila salga de la página.
+  const [porVencerAbierto, setPorVencerAbierto] = useState<ClientePorVencerDto | null>(null);
+  const [valoracionAbierta, setValoracionAbierta] = useState<ValoracionDto | null>(null);
+  const [referidoAbierto, setReferidoAbierto] = useState<ReferidoDto | null>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => setBusquedaDebounced(busqueda), 200);
+    if (busqueda === busquedaDebounced) return;
+    const timer = setTimeout(() => {
+      setBusquedaDebounced(busqueda);
+      setPagina(1);
+    }, 300);
     return () => clearTimeout(timer);
-  }, [busqueda]);
+  }, [busqueda, busquedaDebounced]);
 
-  const qActivo = busquedaDebounced.trim() || undefined;
-  const filtrosPorVencer = useMemo<FiltrosPorVencer>(
-    () => ({ q: tab === "por-vencer" ? qActivo : undefined, ventana }),
-    [tab, qActivo, ventana],
+  const comunes = {
+    q: busquedaDebounced.trim() || undefined,
+    pagina,
+    porPagina: POR_PAGINA_DEFECTO,
+  };
+  const resumenQuery = useResumenRetencion();
+  const porVencerQuery = usePorVencer({ ...comunes, ventana }, { enabled: tab === "por-vencer" });
+  const valoracionesQuery = useValoraciones(
+    { ...comunes, filtro: filtroValoracion },
+    { enabled: tab === "valoraciones" },
   );
-  const filtrosValoraciones = useMemo<FiltrosValoraciones>(
-    () => ({ q: tab === "valoraciones" ? qActivo : undefined, filtro: filtroValoracion }),
-    [tab, qActivo, filtroValoracion],
+  const referidosQuery = useReferidos(
+    { ...comunes, estado: estadoReferido },
+    { enabled: tab === "referidos" },
   );
-  const filtrosReferidos = useMemo<FiltrosReferidos>(
-    () => ({ q: tab === "referidos" ? qActivo : undefined, estado: estadoReferido }),
-    [tab, qActivo, estadoReferido],
-  );
-
-  const porVencerQuery = usePorVencer(filtrosPorVencer, { enabled: tab === "por-vencer" });
-  const valoracionesQuery = useValoraciones(filtrosValoraciones, {
-    enabled: tab === "valoraciones",
-  });
-  const referidosQuery = useReferidos(filtrosReferidos, { enabled: tab === "referidos" });
   const marcarAtendida = useMarcarValoracionAtendida();
 
   const activeQuery =
@@ -85,66 +84,15 @@ export function RetencionProvider({ children }: { children: ReactNode }) {
         ? valoracionesQuery
         : referidosQuery;
 
-  const resumen =
-    activeQuery.data?.resumen ??
-    porVencerQuery.data?.resumen ??
-    valoracionesQuery.data?.resumen ??
-    referidosQuery.data?.resumen;
+  // Si la página quedó fuera de rango (p. ej. al atender la última fila), vuelve a la última válida.
+  const ultimaPagina = Math.max(1, Math.ceil((activeQuery.data?.total ?? 0) / POR_PAGINA_DEFECTO));
+  const fueraDeRango =
+    activeQuery.isSuccess && !activeQuery.isPlaceholderData && pagina > ultimaPagina;
+  if (fueraDeRango) setPagina(ultimaPagina);
 
-  const porVencerItems = useMemo(
-    () => porVencerQuery.data?.items ?? [],
-    [porVencerQuery.data?.items],
-  );
-  const valoracionesItems = useMemo(
-    () => valoracionesQuery.data?.items ?? [],
-    [valoracionesQuery.data?.items],
-  );
-  const referidosItems = useMemo(
-    () => referidosQuery.data?.items ?? [],
-    [referidosQuery.data?.items],
-  );
-
-  const { paginaActual: paginaPorVencer, itemsPagina: porVencerPagina } = useMemo(
-    () => paginarListaRetencion(porVencerItems, pagina),
-    [porVencerItems, pagina],
-  );
-  const { paginaActual: paginaValoraciones, itemsPagina: valoracionesPagina } = useMemo(
-    () => paginarListaRetencion(valoracionesItems, pagina),
-    [valoracionesItems, pagina],
-  );
-  const { paginaActual: paginaReferidos, itemsPagina: referidosPagina } = useMemo(
-    () => paginarListaRetencion(referidosItems, pagina),
-    [referidosItems, pagina],
-  );
-
-  const paginaActual =
-    tab === "por-vencer"
-      ? paginaPorVencer
-      : tab === "valoraciones"
-        ? paginaValoraciones
-        : paginaReferidos;
-
-  const selectedPorVencer = useMemo(
-    () =>
-      selectedPorVencerId
-        ? (porVencerItems.find((item) => item.id === selectedPorVencerId) ?? null)
-        : null,
-    [porVencerItems, selectedPorVencerId],
-  );
-  const selectedValoracion = useMemo(
-    () =>
-      selectedValoracionId
-        ? (valoracionesItems.find((item) => item.id === selectedValoracionId) ?? null)
-        : null,
-    [valoracionesItems, selectedValoracionId],
-  );
-  const selectedReferido = useMemo(
-    () =>
-      selectedReferidoId
-        ? (referidosItems.find((item) => item.id === selectedReferidoId) ?? null)
-        : null,
-    [referidosItems, selectedReferidoId],
-  );
+  const porVencerPagina = porVencerQuery.data?.items ?? [];
+  const valoracionesPagina = valoracionesQuery.data?.items ?? [];
+  const referidosPagina = referidosQuery.data?.items ?? [];
 
   const hayFiltros =
     tab === "por-vencer"
@@ -161,7 +109,8 @@ export function RetencionProvider({ children }: { children: ReactNode }) {
   async function atenderValoracion(valoracion: ValoracionDto) {
     setAtendiendoId(valoracion.id);
     try {
-      await marcarAtendida.mutateAsync(valoracion.id);
+      const atendida = await marcarAtendida.mutateAsync(valoracion.id);
+      setValoracionAbierta((abierta) => (abierta?.id === atendida.id ? atendida : abierta));
       toast.success("Valoración marcada como atendida");
     } catch (error) {
       toast.error(
@@ -181,21 +130,24 @@ export function RetencionProvider({ children }: { children: ReactNode }) {
       ventana,
       filtroValoracion,
       estadoReferido,
-      paginaActual,
+      pagina,
       hayFiltros,
-      resumen,
-      porVencerTotal: porVencerItems.length,
+      resumen: resumenQuery.data,
+      porVencerTotal: porVencerQuery.data?.total ?? 0,
       porVencerPagina,
-      valoracionesTotal: valoracionesItems.length,
+      valoracionesTotal: valoracionesQuery.data?.total ?? 0,
       valoracionesPagina,
-      referidosTotal: referidosItems.length,
+      referidosTotal: referidosQuery.data?.total ?? 0,
       referidosPagina,
-      selectedPorVencer,
-      selectedValoracion,
-      selectedReferido,
+      selectedPorVencer: masReciente(porVencerAbierto, porVencerPagina),
+      selectedValoracion: masReciente(valoracionAbierta, valoracionesPagina),
+      selectedReferido: masReciente(referidoAbierto, referidosPagina),
       atendiendoId,
-      isLoadingResumen: !resumen && activeQuery.isLoading,
-      isLoadingTabla: activeQuery.isLoading,
+      isLoadingResumen: resumenQuery.isLoading,
+      isErrorResumen: resumenQuery.isError,
+      isLoadingTabla:
+        activeQuery.isLoading ||
+        (activeQuery.isPlaceholderData && activeQuery.data?.items.length === 0),
       isPlaceholderData: activeQuery.isPlaceholderData,
       isError: activeQuery.isError,
       errorMensaje,
@@ -206,13 +158,12 @@ export function RetencionProvider({ children }: { children: ReactNode }) {
         setBusquedaState("");
         setBusquedaDebounced("");
         setPagina(1);
-        setSelectedPorVencerId(null);
-        setSelectedValoracionId(null);
-        setSelectedReferidoId(null);
+        setPorVencerAbierto(null);
+        setValoracionAbierta(null);
+        setReferidoAbierto(null);
       },
       setBusqueda(next) {
         setBusquedaState(next);
-        setPagina(1);
       },
       limpiarBusqueda() {
         setBusquedaState("");
@@ -242,31 +193,34 @@ export function RetencionProvider({ children }: { children: ReactNode }) {
         else if (tab === "valoraciones") setFiltroValoracionState("TODAS");
         else setEstadoReferidoState("TODOS");
       },
-      abrirPorVencer(id) {
-        setSelectedPorVencerId(id);
+      abrirPorVencer(item) {
+        setPorVencerAbierto(item);
       },
       cerrarPorVencer() {
-        setSelectedPorVencerId(null);
+        setPorVencerAbierto(null);
       },
-      abrirValoracion(id) {
-        setSelectedValoracionId(id);
+      abrirValoracion(valoracion) {
+        setValoracionAbierta(valoracion);
       },
       cerrarValoracion() {
-        setSelectedValoracionId(null);
+        setValoracionAbierta(null);
       },
-      abrirReferido(id) {
-        setSelectedReferidoId(id);
+      abrirReferido(referido) {
+        setReferidoAbierto(referido);
       },
       cerrarReferido() {
-        setSelectedReferidoId(null);
+        setReferidoAbierto(null);
       },
       atenderValoracion,
       reintentar() {
         void activeQuery.refetch();
       },
+      reintentarResumen() {
+        void resumenQuery.refetch();
+      },
     },
     meta: {
-      porPagina: RETENCION_POR_PAGINA,
+      porPagina: POR_PAGINA_DEFECTO,
       searchInputId,
     },
   };

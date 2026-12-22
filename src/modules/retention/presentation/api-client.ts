@@ -1,4 +1,5 @@
 import { apiFetch } from "@/shared/presentation/api-client";
+import type { Paginacion } from "@/shared/application/pagination";
 import type {
   ActualizarReferidoInput,
   FiltrosPorVencer,
@@ -7,42 +8,43 @@ import type {
   PorVencerResponse,
   ReferidoDto,
   ReferidosResponse,
+  RetencionResumenDto,
   ValoracionDto,
   ValoracionesResponse,
 } from "../contracts";
 
-export function fetchPorVencer(filtros: FiltrosPorVencer = {}): Promise<PorVencerResponse> {
-  const params = new URLSearchParams();
-  if (filtros.q?.trim()) params.set("q", filtros.q.trim());
+function paramsLista({ q, pagina, porPagina }: { q?: string } & Paginacion): URLSearchParams {
+  const params = new URLSearchParams({ pagina: String(pagina), porPagina: String(porPagina) });
+  if (q?.trim()) params.set("q", q.trim());
+  return params;
+}
+
+export function fetchResumenRetencion(): Promise<RetencionResumenDto> {
+  return apiFetch<RetencionResumenDto>("/api/retencion/resumen");
+}
+
+export function fetchPorVencer(filtros: FiltrosPorVencer & Paginacion): Promise<PorVencerResponse> {
+  const params = paramsLista(filtros);
   if (filtros.ventana && filtros.ventana !== "TODOS") params.set("ventana", filtros.ventana);
-  const qs = params.toString();
-  return apiFetch<PorVencerResponse>(
-    qs ? `/api/retencion/por-vencer?${qs}` : "/api/retencion/por-vencer",
-  );
+  return apiFetch<PorVencerResponse>(`/api/retencion/por-vencer?${params}`);
 }
 
 export function fetchValoraciones(
-  filtros: FiltrosValoraciones = {},
+  filtros: FiltrosValoraciones & Paginacion,
 ): Promise<ValoracionesResponse> {
-  const params = new URLSearchParams();
-  if (filtros.q?.trim()) params.set("q", filtros.q.trim());
+  const params = paramsLista(filtros);
   if (filtros.filtro && filtros.filtro !== "TODAS") params.set("filtro", filtros.filtro);
-  const qs = params.toString();
-  return apiFetch<ValoracionesResponse>(
-    qs ? `/api/retencion/valoraciones?${qs}` : "/api/retencion/valoraciones",
-  );
+  return apiFetch<ValoracionesResponse>(`/api/retencion/valoraciones?${params}`);
 }
 
 export function patchAtenderValoracion(id: string): Promise<ValoracionDto> {
   return apiFetch<ValoracionDto>(`/api/valoraciones/${id}/atender`, { method: "PATCH" });
 }
 
-export function fetchReferidos(filtros: FiltrosReferidos = {}): Promise<ReferidosResponse> {
-  const params = new URLSearchParams();
-  if (filtros.q?.trim()) params.set("q", filtros.q.trim());
+export function fetchReferidos(filtros: FiltrosReferidos & Paginacion): Promise<ReferidosResponse> {
+  const params = paramsLista(filtros);
   if (filtros.estado && filtros.estado !== "TODOS") params.set("estado", filtros.estado);
-  const qs = params.toString();
-  return apiFetch<ReferidosResponse>(qs ? `/api/referidos?${qs}` : "/api/referidos");
+  return apiFetch<ReferidosResponse>(`/api/referidos?${params}`);
 }
 
 export function patchActualizarReferido(

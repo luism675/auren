@@ -1,15 +1,9 @@
 import { SystemClock } from "@/shared/application/clock";
 import { UuidGenerator } from "@/shared/application/id-generator";
 import { AtenderValoracion } from "./application/attend-rating";
-import {
-  RegistrarValoracion,
-  type RegistrarValoracionInput,
-} from "./application/create-rating";
-import {
-  RegistrarReferido,
-  type RegistrarReferidoInput,
-} from "./application/create-referral";
-import { obtenerResumenRetencion } from "./application/get-retention-summary";
+import { RegistrarValoracion, type RegistrarValoracionInput } from "./application/create-rating";
+import { RegistrarReferido, type RegistrarReferidoInput } from "./application/create-referral";
+import { ObtenerResumenRetencion } from "./application/get-retention-summary";
 import { ListarClientesPorVencer } from "./application/list-expiring-clients";
 import { ListarValoraciones } from "./application/list-ratings";
 import { ListarReferidos } from "./application/list-referrals";
@@ -18,6 +12,7 @@ import type { ReferidoDto, RetencionResumenDto, ValoracionDto } from "./contract
 import { PrismaClientePorVencerRepository } from "./infrastructure/prisma-expiring-client-repository";
 import { PrismaValoracionRepository } from "./infrastructure/prisma-rating-repository";
 import { PrismaReferidoRepository } from "./infrastructure/prisma-referral-repository";
+import { PrismaRetencionResumenRepository } from "./infrastructure/prisma-retention-summary-repository";
 
 export type { RegistrarReferidoInput, RegistrarValoracionInput };
 
@@ -35,15 +30,15 @@ export interface RetencionComandos {
 /** Fábrica principal de casos de uso del slice retention. */
 export function makeRetention() {
   const clock = new SystemClock();
-  const porVencerRepo = new PrismaClientePorVencerRepository(clock);
   const valoracionesRepo = new PrismaValoracionRepository();
   const referidosRepo = new PrismaReferidoRepository();
 
   return {
-    listarPorVencer: new ListarClientesPorVencer(porVencerRepo, valoracionesRepo, referidosRepo),
-    listarValoraciones: new ListarValoraciones(valoracionesRepo, porVencerRepo, referidosRepo),
+    obtenerResumen: new ObtenerResumenRetencion(new PrismaRetencionResumenRepository(clock)),
+    listarPorVencer: new ListarClientesPorVencer(new PrismaClientePorVencerRepository(clock)),
+    listarValoraciones: new ListarValoraciones(valoracionesRepo),
     atenderValoracion: new AtenderValoracion(valoracionesRepo, clock),
-    listarReferidos: new ListarReferidos(referidosRepo, porVencerRepo, valoracionesRepo),
+    listarReferidos: new ListarReferidos(referidosRepo),
     actualizarReferido: new ActualizarReferido(referidosRepo),
   };
 }
@@ -51,13 +46,11 @@ export function makeRetention() {
 /** Fábrica del puerto de consulta del resumen de retención para otros slices. */
 export function makeRetencionResumenQuery(): RetencionResumenQuery {
   const clock = new SystemClock();
-  const porVencerRepo = new PrismaClientePorVencerRepository(clock);
-  const valoracionesRepo = new PrismaValoracionRepository();
-  const referidosRepo = new PrismaReferidoRepository();
+  const repo = new PrismaRetencionResumenRepository(clock);
 
   return {
     obtenerResumen() {
-      return obtenerResumenRetencion(porVencerRepo, valoracionesRepo, referidosRepo);
+      return repo.obtener();
     },
   };
 }

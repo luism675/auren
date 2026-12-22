@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Referido } from "../domain/referral";
-import {
-  InMemoryClientePorVencerRepository,
-  InMemoryReferidoRepository,
-  InMemoryValoracionRepository,
-} from "../infrastructure/in-memory-retention-repository";
+import { InMemoryReferidoRepository } from "../infrastructure/in-memory-retention-repository";
 import { ListarReferidos } from "./list-referrals";
 
 const asesor = { id: "u1", rol: "ASESOR" as const };
 const tecnico = { id: "u2", rol: "TECNICO" as const };
+const pagina = { pagina: 1, porPagina: 25 };
 
 function buildUseCase() {
   const referidosRepo = new InMemoryReferidoRepository([
@@ -40,34 +37,39 @@ function buildUseCase() {
     }),
   ]);
 
-  return new ListarReferidos(
-    referidosRepo,
-    new InMemoryClientePorVencerRepository(),
-    new InMemoryValoracionRepository(),
-  );
+  return new ListarReferidos(referidosRepo);
 }
 
 describe("ListarReferidos", () => {
-  it("lista referidos ordenados por fecha descendente y calcula el resumen", async () => {
-    const res = await buildUseCase().ejecutar({}, asesor);
+  it("lista referidos ordenados por fecha descendente", async () => {
+    const res = await buildUseCase().ejecutar({ ...pagina }, asesor);
     expect(res.total).toBe(2);
     expect(res.items.map((item) => item.id)).toEqual(["ref-1", "ref-2"]);
-    expect(res.resumen.referidosActivos).toBe(1);
-    expect(res.resumen.referidosConvertidos).toBe(1);
   });
 
   it("filtra por estado y búsqueda por código o nombre", async () => {
     const uc = buildUseCase();
 
-    const convertidos = await uc.ejecutar({ estado: "CONVERTIDO" }, asesor);
+    const convertidos = await uc.ejecutar({ estado: "CONVERTIDO", ...pagina }, asesor);
     expect(convertidos.items.map((item) => item.id)).toEqual(["ref-2"]);
 
-    const porCodigo = await uc.ejecutar({ q: "fogata01" }, asesor);
+    const porCodigo = await uc.ejecutar({ q: "fogata01", ...pagina }, asesor);
     expect(porCodigo.items.map((item) => item.id)).toEqual(["ref-1"]);
   });
 
+  it("recorta la página, cuenta todo lo filtrado y deja vacía la que está fuera de rango", async () => {
+    const uc = buildUseCase();
+
+    const ultima = await uc.ejecutar({ pagina: 2, porPagina: 1 }, asesor);
+    expect(ultima).toMatchObject({ total: 2, pagina: 2, porPagina: 1 });
+    expect(ultima.items.map((item) => item.id)).toEqual(["ref-2"]);
+
+    const fuera = await uc.ejecutar({ pagina: 9, porPagina: 25 }, asesor);
+    expect(fuera).toEqual({ items: [], total: 2, pagina: 9, porPagina: 25 });
+  });
+
   it("rechaza roles no autorizados", async () => {
-    await expect(buildUseCase().ejecutar({}, tecnico)).rejects.toMatchObject({
+    await expect(buildUseCase().ejecutar({ ...pagina }, tecnico)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
   });

@@ -1,4 +1,5 @@
 import type { ClientePorVencer } from "./expiring-client";
+import type { PaginaDe, PaginaSolicitada } from "./page";
 
 export interface CriteriosBusquedaPorVencer {
   q?: string;
@@ -7,6 +8,8 @@ export interface CriteriosBusquedaPorVencer {
 
 /** Puerto de lectura para clientes con refuerzo próximo a vencer o vencido. */
 export interface ClientePorVencerRepository {
-  listar(filtros: CriteriosBusquedaPorVencer): Promise<ClientePorVencer[]>;
-  listarTodos(): Promise<ClientePorVencer[]>;
+  listar(
+    filtros: CriteriosBusquedaPorVencer,
+    pagina: PaginaSolicitada,
+  ): Promise<PaginaDe<ClientePorVencer>>;
 }

@@ -11,15 +11,13 @@ import type {
   VentanaPorVencer,
 } from "../lib/formato-retencion";
 
-export const RETENCION_POR_PAGINA = 25;
-
 export interface RetencionState {
   tab: TabRetencion;
   busqueda: string;
   ventana: VentanaPorVencer;
   filtroValoracion: FiltroValoracion;
   estadoReferido: FiltroEstadoReferido;
-  paginaActual: number;
+  pagina: number;
   hayFiltros: boolean;
   resumen: RetencionResumenDto | undefined;
   porVencerTotal: number;
@@ -33,6 +31,7 @@ export interface RetencionState {
   selectedReferido: ReferidoDto | null;
   atendiendoId: string | null;
   isLoadingResumen: boolean;
+  isErrorResumen: boolean;
   isLoadingTabla: boolean;
   isPlaceholderData: boolean;
   isError: boolean;
@@ -48,14 +47,15 @@ export interface RetencionActions {
   setEstadoReferido: (next: FiltroEstadoReferido) => void;
   setPagina: (next: number) => void;
   limpiarFiltros: () => void;
-  abrirPorVencer: (id: string) => void;
+  abrirPorVencer: (item: ClientePorVencerDto) => void;
   cerrarPorVencer: () => void;
-  abrirValoracion: (id: string) => void;
+  abrirValoracion: (valoracion: ValoracionDto) => void;
   cerrarValoracion: () => void;
-  abrirReferido: (id: string) => void;
+  abrirReferido: (referido: ReferidoDto) => void;
   cerrarReferido: () => void;
   atenderValoracion: (valoracion: ValoracionDto) => Promise<void>;
   reintentar: () => void;
+  reintentarResumen: () => void;
 }
 
 export interface RetencionMeta {
@@ -67,17 +67,4 @@ export interface RetencionContextValue {
   state: RetencionState;
   actions: RetencionActions;
   meta: RetencionMeta;
-}
-
-export function paginarListaRetencion<T>(items: ReadonlyArray<T>, pagina: number): {
-  paginaActual: number;
-  itemsPagina: T[];
-} {
-  const totalPaginas = Math.max(1, Math.ceil(items.length / RETENCION_POR_PAGINA));
-  const paginaActual = Math.min(Math.max(1, pagina), totalPaginas);
-  const inicio = (paginaActual - 1) * RETENCION_POR_PAGINA;
-  return {
-    paginaActual,
-    itemsPagina: items.slice(inicio, inicio + RETENCION_POR_PAGINA),
-  };
 }

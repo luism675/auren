@@ -35,8 +35,9 @@ describe("ActualizarReferido", () => {
       notas: "   ",
     });
 
-    const actualizado = await uc.ejecutar("ref-1", dto, asesor);
-    expect(actualizado).toMatchObject({
+    const { antes, despues } = await uc.ejecutar("ref-1", dto, asesor);
+    expect(antes.estado).not.toBe(despues.estado);
+    expect(despues).toMatchObject({
       id: "ref-1",
       estado: "CONVERTIDO",
       recompensaEntregada: true,

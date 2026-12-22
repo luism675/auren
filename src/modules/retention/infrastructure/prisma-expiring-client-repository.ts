@@ -1,18 +1,23 @@
 import { SystemClock, type Clock } from "@/shared/application/clock";
-import { diferenciaDiasBogota, sumarDias } from "@/shared/domain/bogota-date";
+import { diferenciaDiasBogota } from "@/shared/domain/bogota-date";
 import { prisma } from "@/shared/infrastructure/prisma/client";
-import { ClientePorVencer, type ClientePorVencerSnapshot } from "../domain/expiring-client";
+import { Prisma } from "@/shared/infrastructure/prisma/generated/client";
+import { ClientePorVencer } from "../domain/expiring-client";
 import type {
   ClientePorVencerRepository,
   CriteriosBusquedaPorVencer,
 } from "../domain/expiring-client-repository";
-import { filterExpiringClients } from "./retention-filters";
+import type { PaginaDe, PaginaSolicitada } from "../domain/page";
+import { consultarPagina, ordenarPorIds } from "./page-sql";
+import {
+  condicionBusqueda,
+  enVentana,
+  esPorVencer,
+  NOMBRE_CLIENTE,
+  ORDENES_CON_CLIENTE,
+} from "./retention-sql";
 
-function nombreCliente(cliente: {
-  tipo: string;
-  nombre: string;
-  apellido: string | null;
-}): string {
+function nombreCliente(cliente: { tipo: string; nombre: string; apellido: string | null }): string {
   if (cliente.tipo === "EMPRESA") return cliente.nombre.trim();
   return `${cliente.nombre} ${cliente.apellido ?? ""}`.trim();
 }
@@ -21,16 +26,28 @@ function nombreCliente(cliente: {
 export class PrismaClientePorVencerRepository implements ClientePorVencerRepository {
   constructor(private readonly clock: Clock = new SystemClock()) {}
 
-  private async cargarTodos(): Promise<ClientePorVencerSnapshot[]> {
+  async listar(
+    { q, ventana }: CriteriosBusquedaPorVencer,
+    pagina: PaginaSolicitada,
+  ): Promise<PaginaDe<ClientePorVencer>> {
     const ahora = this.clock.ahora();
-    const filas = await prisma.ordenServicio.findMany({
-      where: {
-        deletedAt: null,
-        estado: { not: "CANCELADA" },
-        proximaVisita: { not: null, lte: sumarDias(ahora, 30) },
-        cliente: { deletedAt: null },
-        refuerzos: { none: { deletedAt: null, estado: { not: "CANCELADA" } } },
+    const busqueda = condicionBusqueda(q, {
+      textos: [NOMBRE_CLIENTE, Prisma.sql`d.municipio`],
+      numero: Prisma.sql`o.numero`,
+      servicioId: Prisma.sql`o."servicioId"`,
+      telefono: Prisma.sql`c.telefono`,
+    });
+    const { ids, total } = await consultarPagina(
+      {
+        id: Prisma.sql`o.id`,
+        desde: Prisma.sql`${ORDENES_CON_CLIENTE} JOIN sedes d ON d.id = o."sedeId"`,
+        donde: Prisma.sql`${esPorVencer(ahora)} AND ${enVentana(ventana, ahora)} ${busqueda}`,
+        orden: Prisma.sql`o."proximaVisita" ASC, o.id ASC`,
       },
+      pagina,
+    );
+    const filas = await prisma.ordenServicio.findMany({
+      where: { id: { in: ids } },
       include: {
         cliente: {
           select: {
@@ -45,39 +62,31 @@ export class PrismaClientePorVencerRepository implements ClientePorVencerReposit
         sede: { select: { direccion: true, municipio: true } },
         servicio: { select: { nombre: true } },
       },
-      orderBy: { proximaVisita: "asc" },
     });
 
-    return filas.flatMap((fila): ClientePorVencerSnapshot[] => {
-      if (!fila.proximaVisita) return [];
-      const ultimaVisita = (fila.finReal ?? fila.fechaProgramada ?? fila.createdAt).toISOString();
-      return [
-        {
-          id: fila.publicId,
-          ordenId: fila.publicId,
-          ordenNumero: fila.numero,
-          clienteId: fila.cliente.publicId,
-          clienteNombre: nombreCliente(fila.cliente),
-          clienteTelefono: fila.cliente.telefono,
-          aceptaContacto: fila.cliente.aceptaContacto,
-          sedeDireccion: fila.sede.direccion,
-          municipio: fila.sede.municipio,
-          servicioNombre: fila.servicio.nombre,
-          ultimaVisita,
-          proximaVisita: fila.proximaVisita.toISOString(),
-          diasRestantes: diferenciaDiasBogota(fila.proximaVisita, ahora),
-        },
-      ];
-    });
-  }
-
-  async listar(filtros: CriteriosBusquedaPorVencer = {}): Promise<ClientePorVencer[]> {
-    const items = await this.cargarTodos();
-    return filterExpiringClients(items, filtros).map((item) => ClientePorVencer.restaurar(item));
-  }
-
-  async listarTodos(): Promise<ClientePorVencer[]> {
-    const items = await this.cargarTodos();
-    return items.map((item) => ClientePorVencer.restaurar(item));
+    return {
+      items: ordenarPorIds(filas, ids).flatMap((fila) => {
+        if (!fila.proximaVisita) return [];
+        const ultimaVisita = fila.finReal ?? fila.fechaProgramada ?? fila.createdAt;
+        return [
+          ClientePorVencer.restaurar({
+            id: fila.publicId,
+            ordenId: fila.publicId,
+            ordenNumero: fila.numero,
+            clienteId: fila.cliente.publicId,
+            clienteNombre: nombreCliente(fila.cliente),
+            clienteTelefono: fila.cliente.telefono,
+            aceptaContacto: fila.cliente.aceptaContacto,
+            sedeDireccion: fila.sede.direccion,
+            municipio: fila.sede.municipio,
+            servicioNombre: fila.servicio.nombre,
+            ultimaVisita: ultimaVisita.toISOString(),
+            proximaVisita: fila.proximaVisita.toISOString(),
+            diasRestantes: diferenciaDiasBogota(fila.proximaVisita, ahora),
+          }),
+        ];
+      }),
+      total,
+    };
   }
 }
