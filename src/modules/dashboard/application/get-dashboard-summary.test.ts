@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Clock } from "@/shared/application/clock";
 import { ForbiddenError } from "@/shared/domain/errors";
 import type {
-  DashboardCobroItem,
+  DashboardCobros,
   DashboardCobrosQuery,
+  DashboardOrdenes,
   DashboardOrdenItem,
   DashboardOrdenesQuery,
   DashboardRetencionQuery,
@@ -11,17 +12,39 @@ import type {
 } from "../domain/dashboard-ports";
 import { ObtenerResumenDashboard } from "./get-dashboard-summary";
 
+const SIN_ORDENES: DashboardOrdenes = {
+  agenda: [],
+  porEstado: [],
+  clientesAtendidos: 0,
+  ticket: { suma: 0, cantidad: 0 },
+  porServicio: [],
+  activasSinTecnico: 0,
+};
+const SIN_COBROS: DashboardCobros = {
+  cobrado: 0,
+  cobradoEnRango: 0,
+  porCobrar: 0,
+  porCobrarCantidad: 0,
+};
+
 function crearUseCase(params: {
-  ordenes?: DashboardOrdenItem[];
-  cobros?: DashboardCobroItem[];
+  ordenes?: DashboardOrdenes;
+  cobros?: DashboardCobros;
+  rangos?: { desde: Date; hasta: Date }[];
   retencion?: DashboardRetencionResumen;
   ahora?: Date;
 }) {
   const ordenesQuery: DashboardOrdenesQuery = {
-    listarTodas: async () => params.ordenes ?? [],
+    obtenerEstadisticas: async (rango) => {
+      params.rangos?.push(rango);
+      return params.ordenes ?? SIN_ORDENES;
+    },
   };
   const cobrosQuery: DashboardCobrosQuery = {
-    listarMovimientos: async () => params.cobros ?? [],
+    obtenerTotales: async (rango) => {
+      params.rangos?.push(rango);
+      return params.cobros ?? SIN_COBROS;
+    },
   };
   const retencionQuery: DashboardRetencionQuery = {
     obtenerResumen: async () =>
@@ -42,19 +65,7 @@ describe("ObtenerResumenDashboard", () => {
   it("calcula el resumen del día, acumulado histórico y alertas en orden", async () => {
     const ahora = new Date("2026-11-26T18:00:00.000Z"); // 13:00 en Bogotá
 
-    const ordenes: DashboardOrdenItem[] = [
-      {
-        id: "ord-1",
-        numero: 101,
-        estado: "CONFIRMADA",
-        fechaProgramada: "2026-11-26T19:30:00.000Z", // 14:30 Bogotá (hoy)
-        valorCotizado: 250000,
-        descuentoValor: 50000,
-        cliente: { id: "cli-1", nombre: "Restaurante El Sol" },
-        sede: { municipio: "Medellín" },
-        servicio: { id: "srv-1", nombre: "Fumigación comercial" },
-        tecnico: null,
-      },
+    const agenda: DashboardOrdenItem[] = [
       {
         id: "ord-2",
         numero: 102,
@@ -68,6 +79,18 @@ describe("ObtenerResumenDashboard", () => {
         tecnico: { nombre: "Carlos Ramírez" },
       },
       {
+        id: "ord-1",
+        numero: 101,
+        estado: "CONFIRMADA",
+        fechaProgramada: "2026-11-26T19:30:00.000Z", // 14:30 Bogotá (hoy)
+        valorCotizado: 250000,
+        descuentoValor: 50000,
+        cliente: { id: "cli-1", nombre: "Restaurante El Sol" },
+        sede: { municipio: "Medellín" },
+        servicio: { id: "srv-1", nombre: "Fumigación comercial" },
+        tecnico: null,
+      },
+      {
         id: "ord-3",
         numero: 103,
         estado: "CANCELADA",
@@ -79,40 +102,29 @@ describe("ObtenerResumenDashboard", () => {
         servicio: { id: "srv-3", nombre: "Control de roedores" },
         tecnico: null,
       },
-      {
-        id: "ord-4",
-        numero: 104,
-        estado: "COMPLETADA",
-        fechaProgramada: "2026-11-20T15:00:00.000Z", // fecha anterior
-        valorCotizado: 400000,
-        descuentoValor: 0,
-        cliente: { id: "cli-2", nombre: "Panadería La Espiga" }, // cliente repetido
-        sede: { municipio: "Bello" },
-        servicio: { id: "srv-1", nombre: "Fumigación comercial" },
-        tecnico: { nombre: "Julián Herrera" },
-      },
     ];
-
-    const cobros: DashboardCobroItem[] = [
-      {
-        ordenId: "ord-2",
-        ordenEstado: "COMPLETADA",
-        estadoCaja: "PAGADO",
-        valor: 180000,
-        valorPagado: 180000,
-        saldoPendiente: 0,
-        pagadoEn: "2026-11-26T14:00:00.000Z", // pagado hoy en Bogotá
-      },
-      {
-        ordenId: "ord-4",
-        ordenEstado: "COMPLETADA",
-        estadoCaja: "PARCIAL",
-        valor: 400000,
-        valorPagado: 150000,
-        saldoPendiente: 250000,
-        pagadoEn: "2026-11-20T16:00:00.000Z",
-      },
-    ];
+    const ordenes: DashboardOrdenes = {
+      agenda,
+      porEstado: [
+        { estado: "CANCELADA", cantidad: 1, valor: 300000 },
+        { estado: "COMPLETADA", cantidad: 2, valor: 580000 },
+        { estado: "CONFIRMADA", cantidad: 1, valor: 200000 },
+      ],
+      clientesAtendidos: 1,
+      ticket: { suma: 780000, cantidad: 3 },
+      porServicio: [
+        { servicioId: "srv-1", nombre: "Fumigación comercial", ordenes: 2, valor: 600000 },
+        { servicioId: "srv-2", nombre: "Desinfección de tanques", ordenes: 1, valor: 180000 },
+      ],
+      activasSinTecnico: 1,
+    };
+    const cobros: DashboardCobros = {
+      cobrado: 330000,
+      cobradoEnRango: 180000,
+      porCobrar: 250000,
+      porCobrarCantidad: 1,
+    };
+    const rangos: { desde: Date; hasta: Date }[] = [];
 
     const retencion: DashboardRetencionResumen = {
       porVencerTotal: 5,
@@ -120,8 +132,15 @@ describe("ObtenerResumenDashboard", () => {
       inconformesSinAtender: 1,
     };
 
-    const uc = crearUseCase({ ordenes, cobros, retencion, ahora });
+    const uc = crearUseCase({ ordenes, cobros, retencion, ahora, rangos });
     const res = await uc.ejecutar({ id: "admin-1", rol: "ADMIN" });
+
+    // El día de Bogotá va de 05:00 UTC a 05:00 UTC del día siguiente.
+    const dia = {
+      desde: new Date("2026-11-26T05:00:00.000Z"),
+      hasta: new Date("2026-11-27T05:00:00.000Z"),
+    };
+    expect(rangos).toEqual([dia, dia]);
 
     expect(res.hoy.fecha).toBe("2026-11-26T17:00:00.000Z");
     expect(res.hoy.total).toBe(3);

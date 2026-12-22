@@ -41,6 +41,8 @@ export interface CitasContextValue {
     hayFiltros: boolean;
     items: OrdenListaDto[];
     total: number;
+    pagina: number;
+    porPagina: number;
     resumen: OrdenesListResponse["resumen"] | null;
     tecnicos: TecnicoActivoOpcion[];
     citaSeleccionada: OrdenListaDto | null;
@@ -55,6 +57,7 @@ export interface CitasContextValue {
     setTecnicoId: (valor: string) => void;
     toggleSoloHoy: () => void;
     limpiarFiltros: () => void;
+    setPagina: (pagina: number) => void;
     abrirDetalle: (orden: OrdenListaDto) => void;
     cerrarDetalle: () => void;
     reintentar: () => void;

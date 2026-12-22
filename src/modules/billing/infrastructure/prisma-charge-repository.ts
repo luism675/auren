@@ -14,7 +14,7 @@ function esUuidValido(valor: string): boolean {
   return UUID_REGEX.test(valor);
 }
 
-const INCLUDE_ORDEN = {
+export const INCLUDE_ORDEN = {
   cliente: { select: { tipo: true, nombre: true, apellido: true, telefono: true } },
   servicio: { select: { nombre: true } },
   cobro: {
@@ -73,7 +73,8 @@ function nombreCliente(c: FilaOrdenConCobro["cliente"]): string {
   return c.tipo === "PERSONA" ? `${c.nombre} ${c.apellido ?? ""}`.trim() : c.nombre;
 }
 
-function desdeOrdenConCobro(orden: FilaOrdenConCobro): Cobro | null {
+/** Deriva el movimiento de caja de una orden; su equivalente en SQL es `MOVIMIENTOS`. */
+export function desdeOrdenConCobro(orden: FilaOrdenConCobro): Cobro | null {
   const cliente = nombreCliente(orden.cliente);
   const fechaServicio = orden.fechaProgramada ? orden.fechaProgramada.toISOString() : null;
 

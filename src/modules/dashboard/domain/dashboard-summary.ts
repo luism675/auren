@@ -1,18 +1,17 @@
 import { bogotaDayKey } from "@/shared/domain/bogota-date";
 import type {
-  DashboardCobroItem,
+  DashboardCobros,
+  DashboardOrdenes,
   DashboardOrdenItem,
   DashboardRetencionResumen,
 } from "./dashboard-ports";
 import type {
   AlertaResumenDominio,
-  ConteoEstadoDominio,
   EstadoOrdenDashboard,
   OrdenDelDiaDominio,
   ResumenDashboardDominio,
   ResumenDiaDominio,
   ResumenTotalDominio,
-  ServicioDestacadoDominio,
 } from "./dashboard-types";
 
 const HORA_BOGOTA = new Intl.DateTimeFormat("es-CO", {
@@ -31,39 +30,22 @@ const ESTADOS_FIJOS: readonly EstadoOrdenDashboard[] = [
   "REPROGRAMADA",
 ];
 
-function parsearFechaValida(raw: string | null): Date | null {
-  if (!raw) return null;
-  const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
 function valorNetoOrden(orden: DashboardOrdenItem): number {
   return Math.max(0, (orden.valorCotizado ?? 0) - orden.descuentoValor);
 }
 
 function construirResumenDia(
-  ordenes: readonly DashboardOrdenItem[],
-  cobros: readonly DashboardCobroItem[],
+  ordenes: DashboardOrdenes,
+  cobros: DashboardCobros,
   hoyClave: string,
 ): ResumenDiaDominio {
-  const ordenesConFechaHoy: Array<{ orden: DashboardOrdenItem; fecha: Date }> = [];
-
-  for (const orden of ordenes) {
-    const fecha = parsearFechaValida(orden.fechaProgramada);
-    if (fecha && bogotaDayKey(fecha) === hoyClave) {
-      ordenesConFechaHoy.push({ orden, fecha });
-    }
-  }
-
-  ordenesConFechaHoy.sort((a, b) => a.fecha.getTime() - b.fecha.getTime());
-
   let pendientes = 0;
   let enProceso = 0;
   let finalizadas = 0;
   let canceladas = 0;
   let valor = 0;
 
-  const agenda: OrdenDelDiaDominio[] = ordenesConFechaHoy.map(({ orden, fecha }) => {
+  const agenda: OrdenDelDiaDominio[] = ordenes.agenda.map((orden) => {
     if (
       orden.estado === "POR_CONFIRMAR" ||
       orden.estado === "CONFIRMADA" ||
@@ -85,7 +67,7 @@ function construirResumenDia(
     return {
       id: orden.id,
       numero: orden.numero,
-      hora: HORA_BOGOTA.format(fecha),
+      hora: orden.fechaProgramada ? HORA_BOGOTA.format(new Date(orden.fechaProgramada)) : "",
       estado: orden.estado,
       clienteNombre: orden.cliente.nombre,
       servicioNombre: orden.servicio.nombre,
@@ -93,14 +75,6 @@ function construirResumenDia(
       tecnicoNombre: orden.tecnico ? orden.tecnico.nombre : null,
     };
   });
-
-  const cobrado = cobros.reduce((acc, cobro) => {
-    const fechaPago = parsearFechaValida(cobro.pagadoEn);
-    if (fechaPago && bogotaDayKey(fechaPago) === hoyClave) {
-      return acc + cobro.valorPagado;
-    }
-    return acc;
-  }, 0);
 
   return {
     fecha: new Date(`${hoyClave}T12:00:00-05:00`).toISOString(),
@@ -110,113 +84,61 @@ function construirResumenDia(
     finalizadas,
     canceladas,
     valor,
-    cobrado,
+    cobrado: cobros.cobradoEnRango,
     agenda,
   };
 }
 
 function construirResumenTotal(
-  ordenes: readonly DashboardOrdenItem[],
-  cobros: readonly DashboardCobroItem[],
+  ordenes: DashboardOrdenes,
+  cobros: DashboardCobros,
 ): ResumenTotalDominio {
-  let finalizadas = 0;
-  let canceladas = 0;
-  let valorCotizado = 0;
-  let sumaTicket = 0;
-  let conteoTicket = 0;
-  const clientesCompletados = new Set<string>();
-
-  const mapaEstados = new Map<EstadoOrdenDashboard, ConteoEstadoDominio>(
-    ESTADOS_FIJOS.map((estado) => [estado, { estado, cantidad: 0, valor: 0 }]),
+  const porEstado = ESTADOS_FIJOS.map(
+    (estado) =>
+      ordenes.porEstado.find((e) => e.estado === estado) ?? { estado, cantidad: 0, valor: 0 },
   );
-  const mapaServicios = new Map<string, ServicioDestacadoDominio>();
+  const cantidadDe = (estado: EstadoOrdenDashboard) =>
+    porEstado.find((e) => e.estado === estado)?.cantidad ?? 0;
 
-  for (const orden of ordenes) {
-    const neto = valorNetoOrden(orden);
-    const bucketEstado = mapaEstados.get(orden.estado);
-    if (bucketEstado) {
-      bucketEstado.cantidad += 1;
-      if (orden.valorCotizado !== null) {
-        bucketEstado.valor += neto;
-      }
-    }
-
-    if (orden.estado === "COMPLETADA") {
-      finalizadas += 1;
-      clientesCompletados.add(orden.cliente.id);
-    } else if (orden.estado === "CANCELADA") {
-      canceladas += 1;
-      continue;
-    }
-
-    if (orden.valorCotizado !== null) {
-      valorCotizado += neto;
-    }
-    if (neto > 0) {
-      sumaTicket += neto;
-      conteoTicket += 1;
-    }
-
-    const actualServicio = mapaServicios.get(orden.servicio.id);
-    if (actualServicio) {
-      actualServicio.ordenes += 1;
-      actualServicio.valor += neto;
-    } else {
-      mapaServicios.set(orden.servicio.id, {
-        servicioId: orden.servicio.id,
-        nombre: orden.servicio.nombre,
-        ordenes: 1,
-        valor: neto,
-      });
-    }
-  }
-
-  const cobrado = cobros.reduce((acc, c) => acc + c.valorPagado, 0);
-  const porCobrar = cobros
-    .filter((c) => c.estadoCaja === "PENDIENTE" || c.estadoCaja === "PARCIAL")
-    .reduce((acc, c) => acc + c.saldoPendiente, 0);
-
-  const porServicio = Array.from(mapaServicios.values())
-    .sort((a, b) => b.valor - a.valor)
-    .slice(0, 5);
+  const total = porEstado.reduce((acc, e) => acc + e.cantidad, 0);
+  const finalizadas = cantidadDe("COMPLETADA");
+  const { suma, cantidad } = ordenes.ticket;
 
   return {
-    ordenes: ordenes.length,
+    ordenes: total,
     finalizadas,
-    canceladas,
-    valorCotizado,
-    cobrado,
-    porCobrar,
-    clientesAtendidos: clientesCompletados.size,
-    ticketPromedio: conteoTicket > 0 ? Math.round(sumaTicket / conteoTicket) : 0,
-    tasaFinalizacion: ordenes.length > 0 ? Math.round((finalizadas / ordenes.length) * 100) : 0,
-    porEstado: ESTADOS_FIJOS.map((estado) => mapaEstados.get(estado)!),
-    porServicio,
+    canceladas: cantidadDe("CANCELADA"),
+    valorCotizado: porEstado
+      .filter((e) => e.estado !== "CANCELADA")
+      .reduce((acc, e) => acc + e.valor, 0),
+    cobrado: cobros.cobrado,
+    porCobrar: cobros.porCobrar,
+    clientesAtendidos: ordenes.clientesAtendidos,
+    ticketPromedio: cantidad > 0 ? Math.round(suma / cantidad) : 0,
+    tasaFinalizacion: total > 0 ? Math.round((finalizadas / total) * 100) : 0,
+    porEstado,
+    porServicio: ordenes.porServicio,
   };
 }
 
 function construirAlertas(
-  ordenes: readonly DashboardOrdenItem[],
-  cobros: readonly DashboardCobroItem[],
+  ordenes: DashboardOrdenes,
+  cobros: DashboardCobros,
   retencion: DashboardRetencionResumen,
 ): AlertaResumenDominio[] {
   const alertas: AlertaResumenDominio[] = [];
 
-  const cobrosPendientes = cobros.filter(
-    (c) => c.estadoCaja === "PENDIENTE" || c.estadoCaja === "PARCIAL",
-  );
-  if (cobrosPendientes.length > 0) {
-    const totalPendiente = cobrosPendientes.reduce((acc, c) => acc + c.saldoPendiente, 0);
+  if (cobros.porCobrarCantidad > 0) {
     alertas.push({
       id: "cobros",
       tono: "warning",
       titulo: "Cobros pendientes",
       detalle:
-        cobrosPendientes.length === 1
+        cobros.porCobrarCantidad === 1
           ? "1 servicio con saldo pendiente por cobrar"
-          : `${cobrosPendientes.length} servicios con saldo pendiente por cobrar`,
-      cantidad: cobrosPendientes.length,
-      monto: totalPendiente,
+          : `${cobros.porCobrarCantidad} servicios con saldo pendiente por cobrar`,
+      cantidad: cobros.porCobrarCantidad,
+      monto: cobros.porCobrar,
       href: "/contabilidad",
       accion: "Ver caja",
     });
@@ -255,13 +177,7 @@ function construirAlertas(
     });
   }
 
-  const sinTecnicoCount = ordenes.filter(
-    (o) =>
-      o.tecnico === null &&
-      (o.estado === "POR_CONFIRMAR" ||
-        o.estado === "CONFIRMADA" ||
-        o.estado === "REPROGRAMADA"),
-  ).length;
+  const sinTecnicoCount = ordenes.activasSinTecnico;
   if (sinTecnicoCount > 0) {
     alertas.push({
       id: "sin-tecnico",
@@ -288,8 +204,8 @@ export function construirResumenDashboard({
   retencion,
   ahora,
 }: {
-  ordenes: readonly DashboardOrdenItem[];
-  cobros: readonly DashboardCobroItem[];
+  ordenes: DashboardOrdenes;
+  cobros: DashboardCobros;
   retencion: DashboardRetencionResumen;
   ahora: Date;
 }): ResumenDashboardDominio {

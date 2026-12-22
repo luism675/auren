@@ -5,8 +5,6 @@ import type {
 } from "../../contracts";
 import type { FiltroEstadoCaja } from "../lib/formato-contabilidad";
 
-export const CAJA_POR_PAGINA = 25;
-
 export type ModoSheetCaja = "view" | "pay";
 export type OrigenSheetCaja = "detail" | "pay";
 
@@ -53,20 +51,4 @@ export interface ContabilidadContextValue {
   state: ContabilidadState;
   actions: ContabilidadActions;
   meta: ContabilidadMeta;
-}
-
-export function paginarMovimientosCaja(
-  items: ReadonlyArray<MovimientoCajaDto>,
-  pagina: number,
-): {
-  paginaActual: number;
-  itemsPagina: MovimientoCajaDto[];
-} {
-  const totalPaginas = Math.max(1, Math.ceil(items.length / CAJA_POR_PAGINA));
-  const paginaActual = Math.min(Math.max(1, pagina), totalPaginas);
-  const inicio = (paginaActual - 1) * CAJA_POR_PAGINA;
-  return {
-    paginaActual,
-    itemsPagina: items.slice(inicio, inicio + CAJA_POR_PAGINA),
-  };
 }

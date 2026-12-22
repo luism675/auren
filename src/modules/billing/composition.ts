@@ -5,21 +5,23 @@ import { getEventBus } from "@/shared/infrastructure/events/in-memory-event-bus"
 import { makeFileStorage } from "@/shared/infrastructure/storage/file-storage-factory";
 import { aMovimientoCajaDto } from "./application/charge-mapper";
 import { CrearCobroAlFinalizarOrden } from "./application/create-charge-on-order-finished";
+import { ObtenerMovimientoCaja } from "./application/get-charge";
 import { ObtenerCobroPorOrden } from "./application/get-charge-by-order";
 import { ListarMovimientosCaja } from "./application/list-cashflow";
 import { RegistrarPago } from "./application/record-payment";
 import { EliminarFacturaFoto } from "./application/remove-invoice-photo";
 import { ActualizarNumeroFactura } from "./application/update-invoice";
 import { SubirFacturaFoto } from "./application/upload-invoice-photo";
-import type { MovimientoCajaDto } from "./contracts";
+import type { MovimientoCajaDto, TotalesCobros } from "./contracts";
 import type { CobroRepository } from "./domain/charge-repository";
 import { PrismaCobroRepository } from "./infrastructure/prisma-charge-repository";
+import { PrismaCajaQuery } from "./infrastructure/prisma-cashflow-query";
 
 /** Puerto de solo lectura para consultar totales y cobros desde otros slices. */
 export interface CobrosQuery {
-  totalPendiente(): Promise<number>;
+  /** Totales de caja; el rango incluye `desde` y excluye `hasta`. */
+  obtenerTotales(rango: { desde: Date; hasta: Date }): Promise<TotalesCobros>;
   obtenerPorOrden(ordenId: string): Promise<MovimientoCajaDto | null>;
-  listarMovimientos(): Promise<MovimientoCajaDto[]>;
 }
 
 function registrarSuscripciones(repo: CobroRepository): void {
@@ -43,7 +45,8 @@ export function makeBilling() {
   registrarSuscripciones(repo);
 
   return {
-    listarMovimientosCaja: new ListarMovimientosCaja(repo),
+    listarMovimientosCaja: new ListarMovimientosCaja(new PrismaCajaQuery()),
+    obtenerMovimientoCaja: new ObtenerMovimientoCaja(repo),
     obtenerCobroPorOrden: new ObtenerCobroPorOrden(repo),
     registrarPago: new RegistrarPago(repo, clock),
     actualizarNumeroFactura: new ActualizarNumeroFactura(repo),
@@ -58,18 +61,10 @@ export function makeCobrosQuery(): CobrosQuery {
   registrarSuscripciones(repo);
 
   return {
-    async totalPendiente() {
-      const todos = await repo.listarTodos();
-      return todos
-        .filter((c) => c.estadoCaja === "PENDIENTE" || c.estadoCaja === "PARCIAL")
-        .reduce((acc, c) => acc + c.saldoPendiente, 0);
-    },
+    obtenerTotales: (rango) => new PrismaCajaQuery().obtenerTotales(rango),
     async obtenerPorOrden(ordenId: string) {
       const cobro = await repo.buscarPorOrdenId(ordenId);
       return cobro ? aMovimientoCajaDto(cobro.toDto()) : null;
-    },
-    async listarMovimientos() {
-      return (await repo.listarTodos()).map((c) => aMovimientoCajaDto(c.toDto()));
     },
   };
 }

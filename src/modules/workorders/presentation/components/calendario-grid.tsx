@@ -41,7 +41,7 @@ export function getWeekStartBogota(date: Date): Date {
   return dateFromBogotaParts(year, month, day - ((new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7));
 }
 
-function buildCalendarDays(vista: "semana" | "mes", refDate: Date, hoyKey: string) {
+export function buildCalendarDays(vista: "semana" | "mes", refDate: Date, hoyKey: string) {
   const ref = parseBogotaDayKey(getBogotaDayKey(refDate));
   const toDay = (date: Date) => {
     const key = getBogotaDayKey(date);

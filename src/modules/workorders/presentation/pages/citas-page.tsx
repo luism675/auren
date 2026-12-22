@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Calendar, CalendarCheck, Plus, SearchX } from "lucide-react";
 import { buttonVariants } from "@/shared/presentation/ui/button";
 import { EstadoError } from "@/shared/presentation/ui/estado-error";
+import { Paginacion } from "@/shared/presentation/ui/paginacion";
 import { cn } from "@/shared/presentation/ui/utils";
 import { BarraFiltrosCitas } from "../components/barra-filtros-citas";
 import { CitasProvider, useCitas } from "../components/citas-provider";
@@ -31,13 +32,15 @@ function ContenidoCitas() {
       hayFiltros,
       items,
       total,
+      pagina,
+      porPagina,
       resumen,
       isLoading,
       isFetching,
       isError,
       errorMensaje,
     },
-    actions: { toggleSoloHoy, limpiarFiltros, reintentar },
+    actions: { toggleSoloHoy, limpiarFiltros, setPagina, reintentar },
   } = useCitas();
 
   const subtitulo = isLoading
@@ -45,7 +48,7 @@ function ContenidoCitas() {
     : !isError && resumen
       ? hayFiltros
         ? `${total} ${total === 1 ? "cita coincide" : "citas coinciden"} con los filtros`
-        : `${total} ${total === 1 ? "cita registrada" : "citas registradas"}`
+        : `${total.toLocaleString("es-CO")} ${total === 1 ? "cita registrada" : "citas registradas"}`
       : "Agenda operativa";
 
   return (
@@ -102,7 +105,7 @@ function ContenidoCitas() {
           isFetching && !isLoading && "opacity-65",
         )}
       >
-        {isLoading ? (
+        {isLoading || (!isError && items.length === 0 && total > 0) ? (
           <TablaCitasSkeleton />
         ) : isError ? (
           <EstadoError mensaje={errorMensaje} onReintentar={reintentar} />
@@ -158,6 +161,16 @@ function ContenidoCitas() {
           <TablaCitas />
         )}
       </div>
+
+      {!isLoading && !isError ? (
+        <Paginacion
+          pagina={pagina}
+          porPagina={porPagina}
+          total={total}
+          onPaginaChange={setPagina}
+          etiqueta="Paginación de citas"
+        />
+      ) : null}
 
       <DetalleCitaSheet />
     </section>

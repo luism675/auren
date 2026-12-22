@@ -2,14 +2,13 @@
 
 import { useId } from "react";
 import Link from "next/link";
-import { Calendar, ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
 import type { EstadoOrden } from "../../contracts";
 import { CalendarioRoot, useCalendarioContext, type VistaCalendario } from "./calendario-context";
 import { CalendarioGrid, CalendarioSkeleton, ESTADO_META } from "./calendario-grid";
 import { ModalDetalleCita } from "./modal-detalle-cita";
 import { Button, buttonVariants } from "@/shared/presentation/ui/button";
 import { EstadoError } from "@/shared/presentation/ui/estado-error";
-import { EstadoVacio } from "@/shared/presentation/ui/estado-vacio";
 import { GrupoPills, type OpcionPill } from "@/shared/presentation/ui/grupo-pills";
 import { Select } from "@/shared/presentation/ui/select";
 import { cn } from "@/shared/presentation/ui/utils";
@@ -202,39 +201,32 @@ function CalendarioContenido() {
     );
   }
 
-  if (state.ordenesFiltradas.length === 0) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {hayFiltrosActivos ? (
-          <EstadoVacio
-            icon={<Calendar className="size-5" aria-hidden="true" />}
-            titulo="Sin citas con estos filtros"
-            descripcion="No hay citas registradas para el técnico o estado seleccionado. Limpia los filtros para ver toda la agenda."
-            accion={
-              <Button variant="outline" onClick={actions.limpiarFiltros}>
-                Limpiar filtros
-              </Button>
-            }
-          />
-        ) : (
-          <EstadoVacio
-            icon={<Calendar className="size-5" aria-hidden="true" />}
-            titulo="Aún no hay citas"
-            descripcion="Agenda la primera visita de fumigación para comenzar a organizar el calendario."
-            accion={
-              <Link href="/citas/nueva" className={buttonVariants({ variant: "primary" })}>
-                <Plus data-icon="inline-start" aria-hidden="true" />
-                <span>Nueva cita</span>
-              </Link>
-            }
-          />
-        )}
-      </div>
-    );
-  }
+  const sinCitas = !state.isActualizando && state.ordenesFiltradas.length === 0;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden transition-opacity duration-150",
+        state.isActualizando && "opacity-65",
+      )}
+    >
+      {sinCitas ? (
+        <div
+          role="status"
+          className="flex shrink-0 flex-wrap items-center gap-2 text-sm text-muted-foreground"
+        >
+          <span>
+            {hayFiltrosActivos
+              ? "No hay citas con estos filtros en este período."
+              : "No hay citas programadas en este período."}
+          </span>
+          {hayFiltrosActivos ? (
+            <Button variant="outline" size="sm" onClick={actions.limpiarFiltros}>
+              Limpiar filtros
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <CalendarioGrid
         vista={state.vista}
         fechaReferencia={state.fechaReferencia}

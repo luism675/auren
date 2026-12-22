@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireRole } from "@/modules/identity";
 import type { Actor } from "@/shared/application/actor";
+import { paginacionSchema } from "@/shared/presentation/pagination-schema";
 import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
 import { makeWorkorders } from "./composition";
 import {
@@ -21,7 +22,13 @@ import {
   auditarOrdenCreada,
 } from "./server-audit";
 
-const filtrosQuerySchema = z.object({
+const instanteSchema = z.iso
+  .datetime({ offset: true, error: "Ingresa una fecha con hora y zona horaria" })
+  .transform((valor) => new Date(valor));
+
+const filtrosQuerySchema = paginacionSchema.extend({
+  desde: instanteSchema.optional(),
+  hasta: instanteSchema.optional(),
   q: z.string().optional(),
   estado: z.enum([...ESTADOS_ORDEN, "TODOS"]).optional().catch("TODOS"),
   tecnicoId: z.string().optional(),
@@ -62,25 +69,16 @@ async function obtenerSnapshotPrevio(
 export const ordenes = {
   GET: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
-    const url = new URL(req.url);
-    const parsed = filtrosQuerySchema.parse({
-      q: url.searchParams.get("q") ?? undefined,
-      estado: url.searchParams.get("estado") ?? undefined,
-      tecnicoId: url.searchParams.get("tecnicoId") ?? undefined,
-      soloHoy: url.searchParams.get("soloHoy") ?? undefined,
-    });
-
-    return json(
-      await makeWorkorders().listarOrdenes.ejecutar(
-        {
-          q: parsed.q,
-          estado: parsed.estado ?? "TODOS",
-          tecnicoId: parsed.tecnicoId,
-          soloHoy: parsed.soloHoy === "true",
-        },
-        actor,
-      ),
+    const { desde, hasta, pagina, porPagina, ...parsed } = filtrosQuerySchema.parse(
+      Object.fromEntries(new URL(req.url).searchParams),
     );
+    const filtros = { ...parsed, soloHoy: parsed.soloHoy === "true" };
+    const app = makeWorkorders();
+
+    if (desde || hasta) {
+      return json(await app.listarOrdenesCalendario.ejecutar({ ...filtros, desde, hasta }, actor));
+    }
+    return json(await app.listarOrdenes.ejecutar({ ...filtros, pagina, porPagina }, actor));
   }),
 
   POST: handle(async (req) => {
@@ -198,6 +196,7 @@ export const ordenEvidenciaDetalle = {
   }),
 };
 
+/** La app Android borra de su base local lo que no venga aquí: esta respuesta nunca se pagina. */
 export const misOrdenes = {
   GET: handle(async (req) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
@@ -208,12 +207,8 @@ export const misOrdenes = {
     });
 
     return json(
-      await makeWorkorders().listarOrdenes.ejecutar(
-        {
-          estado: parsed.estado ?? "TODOS",
-          soloHoy: parsed.soloHoy === "true",
-          tecnicoId: actor.id,
-        },
+      await makeWorkorders().listarMisOrdenes.ejecutar(
+        { estado: parsed.estado, soloHoy: parsed.soloHoy === "true" },
         actor,
       ),
     );

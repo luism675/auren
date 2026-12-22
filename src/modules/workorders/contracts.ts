@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Paginacion } from "@/shared/application/pagination";
 
 export const ESTADOS_ORDEN = [
   "POR_CONFIRMAR",
@@ -260,6 +261,32 @@ export interface OrdenesListResponse {
     enEjecucion: number;
     valorCotizadoTotal: number;
   };
+}
+
+/** Página de órdenes; `total` cuenta lo filtrado y `resumen` todo lo visible para el actor. */
+export interface OrdenesPaginadasResponse extends OrdenesListResponse, Paginacion {}
+
+/** Órdenes programadas dentro de un rango, sin paginar. */
+export interface OrdenesCalendarioResponse {
+  items: OrdenListaDto[];
+  total: number;
+  /** Órdenes con los mismos filtros que aún no tienen fecha. */
+  sinProgramar: number;
+}
+
+/** Amplitud máxima del rango que acepta el calendario. */
+export const DIAS_MAXIMOS_CALENDARIO = 45;
+
+/** Estadísticas de órdenes para el panel de inicio; todo valor es neto (cotizado menos descuento). */
+export interface EstadisticasOrdenes {
+  /** Órdenes programadas dentro del rango pedido, por fecha ascendente. */
+  agenda: OrdenListaDto[];
+  /** Un elemento por cada estado, aunque no tenga órdenes. */
+  porEstado: { estado: EstadoOrden; cantidad: number; valor: number }[];
+  clientesAtendidos: number;
+  ticket: { suma: number; cantidad: number };
+  porServicio: { servicioId: string; nombre: string; ordenes: number; valor: number }[];
+  activasSinTecnico: number;
 }
 
 export interface FiltrosOrdenes {

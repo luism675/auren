@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EstadoOrden } from "@/modules/workorders/contracts";
+import type { ListaPaginada } from "@/shared/application/pagination";
 
 export const METODOS_PAGO = ["EFECTIVO", "TRANSFERENCIA", "TARJETA", "OTRO"] as const;
 export type MetodoPago = (typeof METODOS_PAGO)[number];
@@ -63,10 +64,19 @@ export interface CajaResumenDto {
   porMetodo: DesgloseMetodoPagoDto[];
 }
 
-export interface CajaListResponse {
-  items: MovimientoCajaDto[];
-  total: number;
+/** Página de movimientos; `resumen` es global y no depende de los filtros. */
+export interface CajaListResponse extends ListaPaginada<MovimientoCajaDto> {
   resumen: CajaResumenDto;
+}
+
+export interface TotalesCobros {
+  /** Suma de lo pagado en todos los movimientos. */
+  cobrado: number;
+  /** Suma de lo pagado en los movimientos cuya fecha de pago cae en el rango. */
+  cobradoEnRango: number;
+  /** Saldo de los movimientos PENDIENTE y PARCIAL. */
+  porCobrar: number;
+  porCobrarCantidad: number;
 }
 
 const DATA_URL_IMAGEN_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i;

@@ -1,14 +1,13 @@
 "use client";
 
 import { createContext, use, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { POR_PAGINA_DEFECTO } from "@/shared/application/pagination";
 import type { FiltrosCaja, MetodoPago } from "../../contracts";
-import { useCobros } from "../hooks/use-cobros";
-import {
-  CAJA_POR_PAGINA,
-  paginarMovimientosCaja,
-  type ContabilidadContextValue,
-  type ModoSheetCaja,
-  type OrigenSheetCaja,
+import { useCobro, useCobros } from "../hooks/use-cobros";
+import type {
+  ContabilidadContextValue,
+  ModoSheetCaja,
+  OrigenSheetCaja,
 } from "../lib/contabilidad-context";
 import type { FiltroEstadoCaja } from "../lib/formato-contabilidad";
 
@@ -36,31 +35,37 @@ export function ContabilidadProvider({ children }: { children: ReactNode }) {
   const [sheetOrigin, setSheetOrigin] = useState<OrigenSheetCaja>("detail");
 
   useEffect(() => {
-    const timer = setTimeout(() => setBusquedaDebounced(busqueda), 200);
+    const siguiente = busqueda.trim();
+    if (siguiente === busquedaDebounced) return;
+    const timer = setTimeout(() => {
+      setBusquedaDebounced(siguiente);
+      setPagina(1);
+    }, 300);
     return () => clearTimeout(timer);
-  }, [busqueda]);
+  }, [busqueda, busquedaDebounced]);
 
   const filtros = useMemo<FiltrosCaja>(
     () => ({
-      q: busquedaDebounced.trim() || undefined,
+      q: busquedaDebounced || undefined,
       estadoCaja,
       metodo,
     }),
     [busquedaDebounced, estadoCaja, metodo],
   );
 
-  const { data, isLoading, isPlaceholderData, isError, error, refetch } = useCobros(filtros);
+  const { data, isLoading, isPlaceholderData, isError, error, refetch } = useCobros(filtros, {
+    pagina,
+    porPagina: POR_PAGINA_DEFECTO,
+  });
 
-  const items = useMemo(() => data?.items ?? [], [data?.items]);
-  const { paginaActual, itemsPagina } = useMemo(
-    () => paginarMovimientosCaja(items, pagina),
-    [items, pagina],
-  );
+  // Si la página ya no existe (por ejemplo, tras registrar un pago), vuelve a la última válida.
+  const ultimaPagina = Math.max(1, Math.ceil((data?.total ?? 0) / POR_PAGINA_DEFECTO));
+  if (data && !isPlaceholderData && pagina > ultimaPagina) setPagina(ultimaPagina);
 
-  const selectedMovimiento = useMemo(
-    () => (selectedId ? (items.find((item) => item.id === selectedId) ?? null) : null),
-    [items, selectedId],
-  );
+  const itemsPagina = data?.items ?? [];
+  const enPagina = itemsPagina.find((item) => item.id === selectedId);
+  const detalle = useCobro(selectedId, enPagina);
+  const selectedMovimiento = selectedId ? (detalle.data ?? enPagina ?? null) : null;
 
   const hayFiltros = Boolean(
     busqueda.trim() || estadoCaja !== "TODOS" || metodo !== "TODOS",
@@ -76,10 +81,10 @@ export function ContabilidadProvider({ children }: { children: ReactNode }) {
       busqueda,
       estadoCaja,
       metodo,
-      paginaActual,
+      paginaActual: pagina,
       hayFiltros,
       resumen: data?.resumen,
-      itemsTotal: items.length,
+      itemsTotal: data?.total ?? 0,
       itemsPagina,
       selectedMovimiento,
       sheetMode,
@@ -92,7 +97,6 @@ export function ContabilidadProvider({ children }: { children: ReactNode }) {
     actions: {
       setBusqueda(next) {
         setBusquedaState(next);
-        setPagina(1);
       },
       limpiarBusqueda() {
         setBusquedaState("");
@@ -147,7 +151,7 @@ export function ContabilidadProvider({ children }: { children: ReactNode }) {
       },
     },
     meta: {
-      porPagina: CAJA_POR_PAGINA,
+      porPagina: POR_PAGINA_DEFECTO,
       searchInputId,
       metodoSelectId,
     },

@@ -1,11 +1,7 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
-import type {
-  EstadoOrdenDominio,
-  EstadoPagoOrdenDominio,
-  MetodoPagoOrdenDominio,
-} from "../domain/order-status";
-import { OrdenServicio, type OrdenRecord } from "../domain/work-order";
+import { OrdenServicio } from "../domain/work-order";
 import type { OrdenRepository } from "../domain/work-order-repository";
+import { aOrdenRecord } from "./prisma-work-order-mapper";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -20,71 +16,6 @@ const INCLUDE_RELACIONES = {
   tecnico: { select: { publicId: true } },
   ordenOrigen: { select: { publicId: true } },
 } as const;
-
-interface FilaOrdenPrisma {
-  publicId: string;
-  numero: number;
-  estado: string;
-  fechaProgramada: Date | null;
-  inicioReal: Date | null;
-  finReal: Date | null;
-  inicioLat: number | null;
-  inicioLng: number | null;
-  inicioPrecisionM: number | null;
-  finLat: number | null;
-  finLng: number | null;
-  finPrecisionM: number | null;
-  valorCotizado: { toNumber(): number } | null;
-  descuentoValor: { toNumber(): number };
-  cuponCodigo: string | null;
-  metodoPagoAcordado: string | null;
-  estadoPago: string;
-  valorPagado: { toNumber(): number };
-  observaciones: string | null;
-  observacionFinal: string | null;
-  notaPago: string | null;
-  proximaVisita: Date | null;
-  createdAt: Date;
-  cliente: { publicId: string };
-  sede: { publicId: string };
-  servicio: { publicId: string };
-  tecnico: { publicId: string } | null;
-  ordenOrigen: { publicId: string } | null;
-}
-
-function aEntidad(fila: FilaOrdenPrisma): OrdenServicio {
-  const record: OrdenRecord = {
-    id: fila.publicId,
-    numero: fila.numero,
-    clienteId: fila.cliente.publicId,
-    sedeId: fila.sede.publicId,
-    servicioId: fila.servicio.publicId,
-    tecnicoId: fila.tecnico?.publicId ?? null,
-    estado: fila.estado as EstadoOrdenDominio,
-    fechaProgramada: fila.fechaProgramada ? fila.fechaProgramada.toISOString() : null,
-    inicioReal: fila.inicioReal ? fila.inicioReal.toISOString() : null,
-    finReal: fila.finReal ? fila.finReal.toISOString() : null,
-    inicioLat: fila.inicioLat ?? null,
-    inicioLng: fila.inicioLng ?? null,
-    inicioPrecisionM: fila.inicioPrecisionM ?? null,
-    finLat: fila.finLat ?? null,
-    finLng: fila.finLng ?? null,
-    finPrecisionM: fila.finPrecisionM ?? null,
-    valorCotizado: fila.valorCotizado ? fila.valorCotizado.toNumber() : null,
-    descuentoValor: fila.descuentoValor.toNumber(),
-    cuponCodigo: fila.cuponCodigo,
-    metodoPagoAcordado: (fila.metodoPagoAcordado as MetodoPagoOrdenDominio | null) ?? null,
-    estadoPago: fila.estadoPago as EstadoPagoOrdenDominio,
-    valorPagado: fila.valorPagado.toNumber(),
-    observaciones: fila.observaciones,
-    observacionFinal: fila.observacionFinal,
-    notaPago: fila.notaPago ?? null,
-    proximaVisita: fila.proximaVisita ? fila.proximaVisita.toISOString() : null,
-    ordenOrigenId: fila.ordenOrigen?.publicId ?? null,
-    createdAt: fila.createdAt.toISOString(),
-  };
-  return OrdenServicio.restaurar(record);
-}
 
 /** Adaptador de persistencia de órdenes de servicio en PostgreSQL vía Prisma. */
 export class PrismaOrdenRepository implements OrdenRepository {
@@ -161,16 +92,7 @@ export class PrismaOrdenRepository implements OrdenRepository {
       where: { publicId: id, deletedAt: null },
       include: INCLUDE_RELACIONES,
     });
-    return fila ? aEntidad(fila) : null;
-  }
-
-  async listarTodas(): Promise<OrdenServicio[]> {
-    const filas = await prisma.ordenServicio.findMany({
-      where: { deletedAt: null },
-      include: INCLUDE_RELACIONES,
-      orderBy: { numero: "desc" },
-    });
-    return filas.map(aEntidad);
+    return fila ? OrdenServicio.restaurar(aOrdenRecord(fila)) : null;
   }
 
   async siguienteNumero(): Promise<number> {

@@ -2,7 +2,7 @@
 
 import { createContext, use, useMemo, useState, type ReactNode } from "react";
 import type { TecnicoResumenDto } from "@/modules/identity/contracts";
-import type { EstadoOrden, OrdenListaDto, OrdenesListResponse } from "../../contracts";
+import type { EstadoOrden, OrdenListaDto, OrdenesCalendarioResponse } from "../../contracts";
 import {
   dateFromBogotaParts,
   getBogotaDayKey,
@@ -45,6 +45,8 @@ export interface CalendarioContextValue {
     estadoFiltro: EstadoOrden | null;
     ordenSeleccionada: OrdenListaDto | null;
     isLoading: boolean;
+    /** Se muestran datos del período anterior mientras llegan los nuevos. */
+    isActualizando: boolean;
     isError: boolean;
     errorMensaje: string;
     ordenesFiltradas: OrdenListaDto[];
@@ -81,9 +83,10 @@ export interface CalendarioRootProps {
   onFechaReferenciaChange: (fecha: Date) => void;
   tecnicoId: string;
   onTecnicoIdChange: (id: string) => void;
-  data: OrdenesListResponse | undefined;
+  data: OrdenesCalendarioResponse | undefined;
   tecnicos: TecnicoResumenDto[];
   isLoading: boolean;
+  isActualizando: boolean;
   isError: boolean;
   error: unknown;
   onReintentar: () => void;
@@ -100,6 +103,7 @@ export function CalendarioRoot({
   data,
   tecnicos,
   isLoading,
+  isActualizando,
   isError,
   error,
   onReintentar,
@@ -113,11 +117,6 @@ export function CalendarioRoot({
     if (!estadoFiltro) return items;
     return items.filter((o) => o.estado === estadoFiltro);
   }, [items, estadoFiltro]);
-
-  const sinProgramarCount = useMemo(
-    () => items.filter((o) => o.fechaProgramada === null).length,
-    [items],
-  );
 
   function moverPeriodo(delta: -1 | 1) {
     const { year, month, day } = parseBogotaDayKey(getBogotaDayKey(fechaReferencia));
@@ -145,10 +144,11 @@ export function CalendarioRoot({
       estadoFiltro,
       ordenSeleccionada,
       isLoading,
+      isActualizando,
       isError,
       errorMensaje,
       ordenesFiltradas,
-      sinProgramarCount,
+      sinProgramarCount: data?.sinProgramar ?? 0,
       tecnicos,
       periodoLabel: formatPeriodoLabel(vista, fechaReferencia),
     },

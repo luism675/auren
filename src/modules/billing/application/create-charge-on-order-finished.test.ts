@@ -44,20 +44,13 @@ function crearDetalleOrden(overrides: Partial<OrdenListaDto> = {}): OrdenListaDt
 }
 
 function crearOrdenesQuery(detalles: Record<string, OrdenListaDto>): OrdenesQuery {
-  return {
+  // El caso de uso solo consulta el detalle de la orden.
+  const query: Pick<OrdenesQuery, "obtenerDetalle"> = {
     async obtenerDetalle(id) {
       return detalles[id] ?? null;
     },
-    async listarPorCliente() {
-      return [];
-    },
-    async listarProximasVisitas() {
-      return [];
-    },
-    async listarTodas() {
-      return [];
-    },
   };
+  return query as OrdenesQuery;
 }
 
 describe("CrearCobroAlFinalizarOrden", () => {

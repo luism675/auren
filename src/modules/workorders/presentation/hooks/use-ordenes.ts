@@ -1,6 +1,7 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Paginacion } from "@/shared/application/pagination";
 import type {
   ActualizarOrdenInput,
   CrearOrdenInput,
@@ -16,6 +17,7 @@ import {
   fetchEvidenciasOrden,
   fetchOrden,
   fetchOrdenes,
+  fetchOrdenesCalendario,
   fetchServiciosActivos,
   fetchTecnicosActivos,
   patchActualizarOrden,
@@ -25,6 +27,7 @@ import {
   postIniciarOrden,
   postProgramarOrden,
   postReprogramarOrden,
+  type FiltrosCalendario,
 } from "../api-client";
 
 function invalidarQueriesRelacionadas(qc: ReturnType<typeof useQueryClient>) {
@@ -34,10 +37,19 @@ function invalidarQueriesRelacionadas(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: ["dashboard"] });
 }
 
-export function useOrdenes(filtros: FiltrosOrdenes = {}) {
+export function useOrdenes(filtros: FiltrosOrdenes & Paginacion) {
   return useQuery({
     queryKey: ["ordenes", "list", filtros],
     queryFn: () => fetchOrdenes(filtros),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useOrdenesCalendario(filtros: FiltrosCalendario) {
+  return useQuery({
+    queryKey: ["ordenes", "calendario", filtros],
+    queryFn: () => fetchOrdenesCalendario(filtros),
+    placeholderData: keepPreviousData,
   });
 }
 

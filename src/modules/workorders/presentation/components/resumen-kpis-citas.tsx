@@ -74,7 +74,7 @@ export function ResumenKpisCitas({
             {formatCop(resumen.valorCotizadoTotal)}
           </dd>
           <dd className="text-xs text-muted-foreground">
-            Total en resultados visibles
+            Sin contar las canceladas
           </dd>
         </div>
       </dl>

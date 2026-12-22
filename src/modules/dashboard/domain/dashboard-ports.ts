@@ -1,4 +1,8 @@
-import type { EstadoOrdenDashboard } from "./dashboard-types";
+import type {
+  ConteoEstadoDominio,
+  EstadoOrdenDashboard,
+  ServicioDestacadoDominio,
+} from "./dashboard-types";
 
 export interface DashboardOrdenItem {
   id: string;
@@ -13,14 +17,22 @@ export interface DashboardOrdenItem {
   tecnico: { nombre: string } | null;
 }
 
-export interface DashboardCobroItem {
-  ordenId: string;
-  ordenEstado: EstadoOrdenDashboard;
-  estadoCaja: "COTIZADO" | "PENDIENTE" | "PARCIAL" | "PAGADO";
-  valor: number;
-  valorPagado: number;
-  saldoPendiente: number;
-  pagadoEn: string | null;
+/** Agregados de órdenes; todo valor es neto (cotizado menos descuento). */
+export interface DashboardOrdenes {
+  /** Órdenes del rango pedido, por fecha ascendente. */
+  agenda: DashboardOrdenItem[];
+  porEstado: ConteoEstadoDominio[];
+  clientesAtendidos: number;
+  ticket: { suma: number; cantidad: number };
+  porServicio: ServicioDestacadoDominio[];
+  activasSinTecnico: number;
+}
+
+export interface DashboardCobros {
+  cobrado: number;
+  cobradoEnRango: number;
+  porCobrar: number;
+  porCobrarCantidad: number;
 }
 
 export interface DashboardRetencionResumen {
@@ -30,11 +42,11 @@ export interface DashboardRetencionResumen {
 }
 
 export interface DashboardOrdenesQuery {
-  listarTodas(): Promise<DashboardOrdenItem[]>;
+  obtenerEstadisticas(rango: { desde: Date; hasta: Date }): Promise<DashboardOrdenes>;
 }
 
 export interface DashboardCobrosQuery {
-  listarMovimientos(): Promise<DashboardCobroItem[]>;
+  obtenerTotales(rango: { desde: Date; hasta: Date }): Promise<DashboardCobros>;
 }
 
 export interface DashboardRetencionQuery {

@@ -4,11 +4,11 @@ import { Calendar, ChevronRight, CreditCard, Receipt } from "lucide-react";
 import { BadgeEstadoOrden } from "@/modules/workorders/ui";
 import { formatCop, formatFechaHora } from "@/shared/presentation/format";
 import { Card } from "@/shared/presentation/ui/card";
+import { Paginacion } from "@/shared/presentation/ui/paginacion";
 import { cn } from "@/shared/presentation/ui/utils";
 import { BadgeEstadoCobro, etiquetaMetodoPago } from "./badge-estado-cobro";
 import { AccionPagoTabla, MetaFilaCaja, ResumenImporteCaja } from "./celdas-caja";
 import { useContabilidad } from "./contabilidad-provider";
-import { PaginacionCaja } from "./paginacion-caja";
 import { TablaCajaHead } from "./tabla-caja-skeleton";
 import { ActionButton } from "./ui-primitivos-contabilidad";
 
@@ -134,7 +134,8 @@ export function TablaCaja() {
           </table>
         </div>
 
-        <PaginacionCaja
+        <Paginacion
+          etiqueta="Paginación de movimientos de caja"
           pagina={paginaActual}
           porPagina={porPagina}
           total={itemsTotal}
@@ -265,7 +266,8 @@ export function TablaCaja() {
           );
         })}
 
-        <PaginacionCaja
+        <Paginacion
+          etiqueta="Paginación de movimientos de caja"
           pagina={paginaActual}
           porPagina={porPagina}
           total={itemsTotal}

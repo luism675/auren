@@ -3,6 +3,7 @@ import { makeAuditoriaRecorder } from "@/modules/audit";
 import { requireRole } from "@/modules/identity";
 import type { Actor } from "@/shared/application/actor";
 import { extractClientIp, handle, json, readJson } from "@/shared/presentation/http";
+import { paginacionSchema } from "@/shared/presentation/pagination-schema";
 import { makeBilling } from "./composition";
 import {
   actualizarFacturaSchema,
@@ -42,13 +43,10 @@ async function buscarCobroParaAuditoria(
   id: string,
   actor: Actor,
 ): Promise<MovimientoCajaDto | null> {
-  return app.listarMovimientosCaja
-    .ejecutar({ estadoCaja: "TODOS", metodo: "TODOS" }, actor)
-    .then((r) => r.items.find((i) => i.id === id || i.cobroId === id || i.ordenId === id) ?? null)
-    .catch(() => null);
+  return app.obtenerMovimientoCaja.ejecutar(id, actor).catch(() => null);
 }
 
-const filtrosQuerySchema = z.object({
+const filtrosQuerySchema = paginacionSchema.extend({
   q: z.string().optional(),
   estadoCaja: z.enum([...ESTADOS_CAJA, "TODOS"]).optional().catch("TODOS"),
   metodo: z.enum([...METODOS_PAGO, "TODOS"]).optional().catch("TODOS"),
@@ -66,6 +64,8 @@ export const cobros = {
       q: url.searchParams.get("q") ?? undefined,
       estadoCaja: url.searchParams.get("estadoCaja") ?? undefined,
       metodo: url.searchParams.get("metodo") ?? undefined,
+      pagina: url.searchParams.get("pagina") ?? undefined,
+      porPagina: url.searchParams.get("porPagina") ?? undefined,
     });
 
     return json(
@@ -75,6 +75,7 @@ export const cobros = {
           estadoCaja: parsed.estadoCaja ?? "TODOS",
           metodo: parsed.metodo ?? "TODOS",
         },
+        { pagina: parsed.pagina, porPagina: parsed.porPagina },
         actor,
       ),
     );
@@ -82,6 +83,12 @@ export const cobros = {
 };
 
 export const cobroPorId = {
+  GET: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
+    return json(await makeBilling().obtenerMovimientoCaja.ejecutar(id, actor));
+  }),
+
   PATCH: handle(async (req, ctx) => {
     const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
     const { id } = idParamSchema.parse(await ctx.params);

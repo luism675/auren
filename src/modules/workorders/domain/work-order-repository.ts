@@ -4,6 +4,5 @@ import type { OrdenServicio } from "./work-order";
 export interface OrdenRepository {
   guardar(orden: OrdenServicio): Promise<void>;
   buscarPorId(id: string): Promise<OrdenServicio | null>;
-  listarTodas(): Promise<OrdenServicio[]>;
   siguienteNumero(): Promise<number>;
 }

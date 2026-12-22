@@ -3,6 +3,7 @@ import type { ClientesQuery } from "@/modules/customers";
 import type { UsuariosQuery } from "@/modules/identity";
 import type { OrdenListaDto } from "../contracts";
 import type { OrdenRecord } from "../domain/work-order";
+import type { OrdenConRelaciones } from "../domain/work-order-read-repository";
 
 export interface HidratacionOrdenDeps {
   clientes: ClientesQuery;
@@ -27,6 +28,28 @@ export async function hidratarOrden(
       : sedeMatch.cliente.nombre
     : "Cliente no disponible";
 
+  return proyectarOrden({
+    orden: record,
+    cliente: { nombre: clienteNombre, telefono: sedeMatch?.cliente.telefono ?? "" },
+    sede: {
+      nombre: sedeMatch?.sede.nombre ?? null,
+      direccion: sedeMatch?.sede.direccion ?? "Sin dirección",
+      municipio: sedeMatch?.sede.municipio ?? "",
+      linkMaps: sedeMatch?.sede.linkMaps ?? null,
+    },
+    servicioNombre: servicio?.nombre ?? "Servicio",
+    tecnicoNombre,
+  });
+}
+
+/** Arma el DTO de lectura a partir de una orden con sus relaciones ya cargadas. */
+export function proyectarOrden({
+  orden: record,
+  cliente,
+  sede,
+  servicioNombre,
+  tecnicoNombre,
+}: OrdenConRelaciones): OrdenListaDto {
   const totalFinal =
     record.valorCotizado !== null
       ? Math.max(0, record.valorCotizado - record.descuentoValor)
@@ -61,22 +84,9 @@ export async function hidratarOrden(
     proximaVisita: record.proximaVisita,
     ordenOrigenId: record.ordenOrigenId ?? null,
     createdAt: record.createdAt,
-    cliente: {
-      id: record.clienteId,
-      nombre: clienteNombre,
-      telefono: sedeMatch?.cliente.telefono ?? "",
-    },
-    sede: {
-      id: record.sedeId,
-      nombre: sedeMatch?.sede.nombre ?? null,
-      direccion: sedeMatch?.sede.direccion ?? "Sin dirección",
-      municipio: sedeMatch?.sede.municipio ?? "",
-      linkMaps: sedeMatch?.sede.linkMaps ?? null,
-    },
-    servicio: {
-      id: record.servicioId,
-      nombre: servicio?.nombre ?? "Servicio",
-    },
+    cliente: { id: record.clienteId, ...cliente },
+    sede: { id: record.sedeId, ...sede },
+    servicio: { id: record.servicioId, nombre: servicioNombre },
     tecnico: record.tecnicoId
       ? { id: record.tecnicoId, nombre: tecnicoNombre ?? "Técnico" }
       : null,

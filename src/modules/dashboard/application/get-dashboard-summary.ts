@@ -1,5 +1,6 @@
 import type { Actor } from "@/shared/application/actor";
 import type { Clock } from "@/shared/application/clock";
+import { rangoDiaBogota } from "@/shared/domain/bogota-date";
 import { ForbiddenError } from "@/shared/domain/errors";
 import type { ResumenVista } from "../contracts";
 import type {
@@ -23,9 +24,11 @@ export class ObtenerResumenDashboard {
       throw new ForbiddenError("No tienes permisos para consultar el resumen del panel");
     }
 
+    const ahora = this.clock.ahora();
+    const hoy = rangoDiaBogota(ahora);
     const [ordenes, cobros, retencion] = await Promise.all([
-      this.ordenesQuery.listarTodas(),
-      this.cobrosQuery.listarMovimientos(),
+      this.ordenesQuery.obtenerEstadisticas(hoy),
+      this.cobrosQuery.obtenerTotales(hoy),
       this.retencionQuery.obtenerResumen(),
     ]);
 
@@ -33,7 +36,7 @@ export class ObtenerResumenDashboard {
       ordenes,
       cobros,
       retencion,
-      ahora: this.clock.ahora(),
+      ahora,
     });
   }
 }

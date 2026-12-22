@@ -1,3 +1,4 @@
+import type { Paginacion } from "@/shared/application/pagination";
 import { apiFetch } from "@/shared/presentation/api-client";
 import type {
   ActualizarFacturaInput,
@@ -8,8 +9,11 @@ import type {
   SubirFacturaInput,
 } from "../contracts";
 
-export function fetchCobros(filtros: FiltrosCaja = {}): Promise<CajaListResponse> {
-  const params = new URLSearchParams();
+export function fetchCobros(
+  filtros: FiltrosCaja,
+  { pagina, porPagina }: Paginacion,
+): Promise<CajaListResponse> {
+  const params = new URLSearchParams({ pagina: String(pagina), porPagina: String(porPagina) });
   if (filtros.q?.trim()) params.set("q", filtros.q.trim());
   if (filtros.estadoCaja && filtros.estadoCaja !== "TODOS") {
     params.set("estadoCaja", filtros.estadoCaja);
@@ -18,8 +22,11 @@ export function fetchCobros(filtros: FiltrosCaja = {}): Promise<CajaListResponse
     params.set("metodo", filtros.metodo);
   }
 
-  const qs = params.toString();
-  return apiFetch<CajaListResponse>(qs ? `/api/cobros?${qs}` : "/api/cobros");
+  return apiFetch<CajaListResponse>(`/api/cobros?${params.toString()}`);
+}
+
+export function fetchCobro(id: string): Promise<MovimientoCajaDto> {
+  return apiFetch<MovimientoCajaDto>(`/api/cobros/${id}`);
 }
 
 export function postRegistrarPago(

@@ -79,7 +79,7 @@ Cobro por orden.
 - **Casos de uso:** `CrearCobroAlFinalizarOrden` (reacciona a `OrdenFinalizada`, valor = `valorCotizado`), `RegistrarPago` (método, referencia, fecha), `ActualizarNumeroFactura`, `ListarCobros` (por estado y rango de fechas), `ObtenerCobroPorOrden`
 - **Endpoints:** `GET /api/cobros`, `GET /api/ordenes/:id/cobro`, `POST /api/cobros/:id/pago`, `PATCH /api/cobros/:id`
 - **Pantallas:** `/cobros` (pendientes primero), panel de cobro dentro de la orden
-- **Expone:** `CobrosQuery` (`totalPendiente()`, `obtenerPorOrden(id)`)
+- **Expone:** `CobrosQuery` (`obtenerTotales(rango)`, `obtenerPorOrden(id)`)
 - **Notas:** solo `ADMIN` y `ASESOR`. Un cobro `PAGADO` no se edita; si hay error se corrige con una nota del administrador (fuera del núcleo).
 - **Depende de:** `shared`, `identity`, `workorders` (evento)
 

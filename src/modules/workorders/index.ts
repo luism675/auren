@@ -4,6 +4,9 @@ export type { OrdenFinalizadaEvent } from "./composition";
 /** Puerto de solo lectura para consultar órdenes desde otros slices. */
 export type { OrdenesQuery } from "./composition";
 
+/** Agenda y agregados que devuelve `OrdenesQuery.obtenerEstadisticas`. */
+export type { EstadisticasOrdenes } from "./contracts";
+
 /** Puerto de comando para crear órdenes solicitadas desde el portal del cliente. */
 export type {
   CrearOrdenDesdePortal,

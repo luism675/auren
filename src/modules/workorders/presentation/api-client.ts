@@ -2,6 +2,7 @@ import type { MovimientoCajaDto } from "@/modules/billing/contracts";
 import type { ServicioDto } from "@/modules/catalog/contracts";
 import type { ClienteResumenDto } from "@/modules/customers/contracts";
 import type { TecnicoResumenDto } from "@/modules/identity/contracts";
+import type { Paginacion } from "@/shared/application/pagination";
 import { apiFetch } from "@/shared/presentation/api-client";
 import type {
   ActualizarOrdenInput,
@@ -11,20 +12,41 @@ import type {
   FinalizarOrdenInput,
   IniciarOrdenInput,
   OrdenListaDto,
-  OrdenesListResponse,
+  OrdenesCalendarioResponse,
+  OrdenesPaginadasResponse,
   ProgramarOrdenInput,
   ReprogramarOrdenInput,
 } from "../contracts";
 
-export function fetchOrdenes(filtros: FiltrosOrdenes = {}): Promise<OrdenesListResponse> {
-  const params = new URLSearchParams();
+export function fetchOrdenes(
+  filtros: FiltrosOrdenes & Paginacion,
+): Promise<OrdenesPaginadasResponse> {
+  const params = new URLSearchParams({
+    pagina: String(filtros.pagina),
+    porPagina: String(filtros.porPagina),
+  });
   if (filtros.q?.trim()) params.set("q", filtros.q.trim());
   if (filtros.estado && filtros.estado !== "TODOS") params.set("estado", filtros.estado);
   if (filtros.tecnicoId) params.set("tecnicoId", filtros.tecnicoId);
   if (filtros.soloHoy) params.set("soloHoy", "true");
 
-  const qs = params.toString();
-  return apiFetch<OrdenesListResponse>(qs ? `/api/ordenes?${qs}` : "/api/ordenes");
+  return apiFetch<OrdenesPaginadasResponse>(`/api/ordenes?${params}`);
+}
+
+/** Rango del calendario en ISO: `desde` incluido, `hasta` excluido. */
+export interface FiltrosCalendario {
+  desde: string;
+  hasta: string;
+  tecnicoId?: string;
+}
+
+export function fetchOrdenesCalendario(
+  filtros: FiltrosCalendario,
+): Promise<OrdenesCalendarioResponse> {
+  const params = new URLSearchParams({ desde: filtros.desde, hasta: filtros.hasta });
+  if (filtros.tecnicoId) params.set("tecnicoId", filtros.tecnicoId);
+
+  return apiFetch<OrdenesCalendarioResponse>(`/api/ordenes?${params}`);
 }
 
 export function fetchOrden(id: string): Promise<OrdenListaDto> {
