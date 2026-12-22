@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import { DomainError, ValidationError } from "@/shared/domain/errors";
+import { DomainError, TooManyRequestsError, ValidationError } from "@/shared/domain/errors";
 
 type Ctx = { params: Promise<Record<string, string>> };
 export type Handler = (req: Request, ctx: Ctx) => Promise<Response>;
@@ -47,7 +47,11 @@ export const handle =
         return json({ error: { code: "VALIDATION", message: "Datos inválidos", details } }, 422);
       }
       if (e instanceof DomainError) {
-        return json({ error: { code: e.code, message: e.message } }, STATUS[e.code] ?? 400);
+        const res = json({ error: { code: e.code, message: e.message } }, STATUS[e.code] ?? 400);
+        if (e instanceof TooManyRequestsError && e.reintentarEnSegundos !== undefined) {
+          res.headers.set("Retry-After", String(e.reintentarEnSegundos));
+        }
+        return res;
       }
       console.error(e);
       return json({ error: { code: "INTERNAL", message: "Error interno del servidor" } }, 500);

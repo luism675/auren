@@ -24,4 +24,11 @@ export class UnauthorizedError extends DomainError {
 
 export class TooManyRequestsError extends DomainError {
   readonly code = "TOO_MANY_REQUESTS";
+
+  constructor(
+    message: string,
+    readonly reintentarEnSegundos?: number,
+  ) {
+    super(message);
+  }
 }

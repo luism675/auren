@@ -9,6 +9,7 @@ import { Sha256TokenHasher } from "@/shared/infrastructure/security/sha256-token
 import { CrearSolicitudPortal } from "./application/create-portal-request";
 import { GenerarEnlacePortal } from "./application/generate-portal-link";
 import { ObtenerVistaPortal } from "./application/get-portal-view";
+import { LimitarSolicitudesPortal } from "./application/limit-portal-requests";
 import { ListarEnlacesPortal } from "./application/list-portal-links";
 import { RevocarEnlacePortal } from "./application/revoke-portal-link";
 import { RegistrarValoracionPortal } from "./application/submit-portal-rating";
@@ -19,6 +20,7 @@ import type {
   PortalRetencionCommand,
 } from "./domain/portal-ports";
 import { CryptoPortalTokenGenerator } from "./infrastructure/crypto-portal-token-generator";
+import { InMemoryRequestRateLimiter } from "./infrastructure/in-memory-request-rate-limiter";
 import { PrismaPortalRepository } from "./infrastructure/prisma-portal-repository";
 import { PrismaPortalTokenRepository } from "./infrastructure/prisma-portal-token-repository";
 
@@ -63,6 +65,11 @@ export function makePortal() {
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
 
   return {
+    limitarSolicitudes: new LimitarSolicitudesPortal(
+      new InMemoryRequestRateLimiter(),
+      tokenHasher,
+      clock,
+    ),
     obtenerVista: new ObtenerVistaPortal(repo, empresaQuery, serviciosQuery),
     crearSolicitud: new CrearSolicitudPortal(repo, serviciosQuery, ordenCommand),
     registrarValoracion: new RegistrarValoracionPortal(repo, retencionCommand),

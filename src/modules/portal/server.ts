@@ -8,6 +8,7 @@ import {
   solicitarServicioPortalSchema,
   valorarServicioPortalSchema,
 } from "./contracts";
+import type { AccionPortal } from "./domain/request-rate-limiter";
 
 const idParamSchema = z.object({ id: z.string().min(1) });
 const MODULO_PORTAL = "portal" as unknown as RegistrarAuditoriaInput["modulo"];
@@ -25,52 +26,45 @@ function withNoReferrer(fn: Handler): Handler {
   };
 }
 
-export const portalVista = {
-  GET: withNoReferrer(
-    handle(async (_req, ctx) => {
-      const { token } = await ctx.params;
-      return json(await makePortal().obtenerVista.ejecutar(token ?? ""));
+/** Endpoint público del portal: aplica los límites antes de leer el cuerpo o consultar la BD. */
+function endpointPublico(
+  accion: AccionPortal,
+  fn: (req: Request, token: string) => Promise<Response>,
+): Handler {
+  return withNoReferrer(
+    handle(async (req, ctx) => {
+      const { token = "" } = await ctx.params;
+      await makePortal().limitarSolicitudes.ejecutar({ accion, ip: extractClientIp(req), token });
+      return fn(req, token);
     }),
+  );
+}
+
+export const portalVista = {
+  GET: endpointPublico("lectura", async (_req, token) =>
+    json(await makePortal().obtenerVista.ejecutar(token)),
   ),
 };
 
 export const portalSolicitudes = {
-  POST: withNoReferrer(
-    handle(async (req, ctx) => {
-      const { token } = await ctx.params;
-      const dto = solicitarServicioPortalSchema.parse(await readJson(req));
-      return json(
-        await makePortal().crearSolicitud.ejecutar(token ?? "", dto),
-        201,
-      );
-    }),
-  ),
+  POST: endpointPublico("crearOrden", async (req, token) => {
+    const dto = solicitarServicioPortalSchema.parse(await readJson(req));
+    return json(await makePortal().crearSolicitud.ejecutar(token, dto), 201);
+  }),
 };
 
 export const portalValoraciones = {
-  POST: withNoReferrer(
-    handle(async (req, ctx) => {
-      const { token } = await ctx.params;
-      const dto = valorarServicioPortalSchema.parse(await readJson(req));
-      return json(
-        await makePortal().registrarValoracion.ejecutar(token ?? "", dto),
-        201,
-      );
-    }),
-  ),
+  POST: endpointPublico("escritura", async (req, token) => {
+    const dto = valorarServicioPortalSchema.parse(await readJson(req));
+    return json(await makePortal().registrarValoracion.ejecutar(token, dto), 201);
+  }),
 };
 
 export const portalReferidos = {
-  POST: withNoReferrer(
-    handle(async (req, ctx) => {
-      const { token } = await ctx.params;
-      const dto = recomendarPersonaPortalSchema.parse(await readJson(req));
-      return json(
-        await makePortal().registrarReferido.ejecutar(token ?? "", dto),
-        201,
-      );
-    }),
-  ),
+  POST: endpointPublico("escritura", async (req, token) => {
+    const dto = recomendarPersonaPortalSchema.parse(await readJson(req));
+    return json(await makePortal().registrarReferido.ejecutar(token, dto), 201);
+  }),
 };
 
 export const clientePortalEnlaces = {
