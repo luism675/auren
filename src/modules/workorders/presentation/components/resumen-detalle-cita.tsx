@@ -12,6 +12,7 @@ import {
 import { formatCop, formatFecha, whatsappUrl } from "@/shared/presentation/format";
 import type { OrdenListaDto } from "../../contracts";
 import { BadgeEstadoPagoOrden, etiquetaMetodoPagoOrden } from "./etiquetas-pago-cita";
+import { RegistroCampoCita } from "./registro-campo-cita";
 import { Separator } from "./ui-primitivos-citas";
 
 export function ResumenDetalleCita({ orden }: { orden: OrdenListaDto }) {
@@ -20,6 +21,7 @@ export function ResumenDetalleCita({ orden }: { orden: OrdenListaDto }) {
     ? `${orden.sede.nombre} · ${orden.sede.municipio}`
     : orden.sede.municipio;
   const total = orden.totalFinal ?? orden.valorCotizado;
+  const tieneRegistroCampo = Boolean(orden.inicioReal || orden.finReal);
 
   return (
     <div className="flex flex-col gap-5">
@@ -57,6 +59,13 @@ export function ResumenDetalleCita({ orden }: { orden: OrdenListaDto }) {
 
       <Separator />
 
+      {tieneRegistroCampo ? (
+        <>
+          <RegistroCampoCita orden={orden} />
+          <Separator />
+        </>
+      ) : null}
+
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -88,6 +97,13 @@ export function ResumenDetalleCita({ orden }: { orden: OrdenListaDto }) {
       </section>
 
       <Separator />
+
+      {tieneRegistroCampo ? (
+        <>
+          <RegistroCampoCita orden={orden} />
+          <Separator />
+        </>
+      ) : null}
 
       <section className="flex flex-col gap-3">
         <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -131,6 +147,13 @@ export function ResumenDetalleCita({ orden }: { orden: OrdenListaDto }) {
 
       <Separator />
 
+      {tieneRegistroCampo ? (
+        <>
+          <RegistroCampoCita orden={orden} />
+          <Separator />
+        </>
+      ) : null}
+
       <section className="flex flex-col gap-3">
         <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           Valor y estado de pago
@@ -171,6 +194,17 @@ export function ResumenDetalleCita({ orden }: { orden: OrdenListaDto }) {
               Abonado: {formatCop(orden.valorPagado)} · Saldo pendiente:{" "}
               {formatCop(orden.saldoPendiente)}
             </p>
+          ) : null}
+
+          {orden.notaPago?.trim() ? (
+            <div className="mt-1 rounded-lg border border-border/70 bg-surface-subtle/50 p-2.5">
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                Nota de pago del técnico
+              </p>
+              <p dir="auto" className="mt-0.5 text-xs leading-relaxed text-foreground wrap-anywhere">
+                {orden.notaPago}
+              </p>
+            </div>
           ) : null}
         </div>
       </section>
