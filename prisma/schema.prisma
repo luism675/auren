@@ -48,6 +48,7 @@ enum EstadoOrden {
 enum TipoEvidencia {
   ANTES
   DESPUES
+  PAGO
   OTRA
 }
 
@@ -235,8 +236,15 @@ model OrdenServicio {
   fechaProgramada    DateTime?
   inicioReal         DateTime?
   finReal            DateTime?
+  inicioLat          Float?      @map("inicio_lat")
+  inicioLng          Float?      @map("inicio_lng")
+  inicioPrecisionM   Int?        @map("inicio_precision_m")
+  finLat             Float?      @map("fin_lat")
+  finLng             Float?      @map("fin_lng")
+  finPrecisionM      Int?        @map("fin_precision_m")
   observaciones      String?     @db.VarChar(2000) // lo que pide el cliente o ve el asesor
   observacionFinal   String?     @db.VarChar(2000) // lo que reporta el técnico al terminar
+  notaPago           String?     @map("nota_pago") @db.VarChar(1000)
   valorCotizado      Decimal?    @db.Decimal(12, 2)
   descuentoValor     Decimal     @default(0) @db.Decimal(12, 2)
   cuponCodigo        String?     @db.VarChar(40)
