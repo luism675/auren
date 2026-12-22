@@ -60,3 +60,9 @@ export function bogotaOffsetIso(base: Date, daysOffset: number, hour = 10): stri
   const hh = String(hour).padStart(2, "0");
   return new Date(`${day}T${hh}:00:00-05:00`).toISOString();
 }
+
+/** Inicio (incluido) y fin (excluido) del día de Bogotá que contiene la fecha. */
+export function rangoDiaBogota(date: Date): { desde: Date; hasta: Date } {
+  const desde = new Date(`${bogotaDayKey(date)}T00:00:00-05:00`);
+  return { desde, hasta: new Date(desde.getTime() + 24 * 60 * 60 * 1000) };
+}
