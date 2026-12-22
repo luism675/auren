@@ -81,7 +81,7 @@ describe("SubirFacturaFoto", () => {
       .mockResolvedValueOnce("/api/uploads/facturas/f1.png")
       .mockResolvedValueOnce("/api/uploads/facturas/f2.png");
     const eliminar = vi.fn<FileStorage["eliminar"]>().mockResolvedValue();
-    const uc = new SubirFacturaFoto(repo, { guardarDataUrl, eliminar });
+    const uc = new SubirFacturaFoto(repo, { guardarDataUrl, leer: vi.fn(), eliminar });
 
     const primero = await uc.ejecutar(
       "c-1",

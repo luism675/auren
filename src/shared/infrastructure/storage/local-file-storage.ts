@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FileStorage } from "@/shared/application/file-storage";
+import { aRutaInterna, claveDesdeRuta } from "./internal-path";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const CARPETA_VALIDA = /^[a-z0-9_-]+$/i;
@@ -74,24 +75,34 @@ export class LocalFileStorage implements FileStorage {
     const target = path.join(dirDestino, filename);
     await writeFile(target, buffer);
 
-    return `/api/uploads/${dirName}/${filename}`;
+    return aRutaInterna(`${dirName}/${filename}`);
+  }
+
+  async leer(ruta: string): Promise<Uint8Array | null> {
+    const target = this.resolver(ruta);
+    if (!target) return null;
+
+    try {
+      return new Uint8Array(await readFile(target));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
   }
 
   async eliminar(ruta: string): Promise<void> {
-    if (!ruta.startsWith("/api/uploads/")) return;
-
-    const relativo = ruta.slice("/api/uploads/".length);
-    if (!relativo) return;
-
-    const resolvedBase = path.resolve(this.baseDir);
-    const target = path.resolve(resolvedBase, relativo);
-    if (!target.startsWith(`${resolvedBase}${path.sep}`)) return;
+    const target = this.resolver(ruta);
+    if (!target) return;
 
     try {
       await unlink(target);
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code !== "ENOENT") throw error;
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
+  }
+
+  private resolver(ruta: string): string | null {
+    const clave = claveDesdeRuta(ruta);
+    return clave ? path.join(path.resolve(this.baseDir), clave) : null;
   }
 }

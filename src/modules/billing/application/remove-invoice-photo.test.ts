@@ -25,6 +25,7 @@ describe("EliminarFacturaFoto", () => {
     const eliminar = vi.fn<FileStorage["eliminar"]>().mockResolvedValue();
     const uc = new EliminarFacturaFoto(repo, {
       guardarDataUrl: vi.fn(),
+      leer: vi.fn(),
       eliminar,
     });
 
@@ -70,6 +71,7 @@ describe("EliminarFacturaFoto", () => {
 
     const uc = new EliminarFacturaFoto(repo, {
       guardarDataUrl: vi.fn(),
+      leer: vi.fn(),
       eliminar,
     });
 
@@ -96,6 +98,7 @@ describe("EliminarFacturaFoto", () => {
     const eliminarNoLlamado = vi.fn<FileStorage["eliminar"]>().mockResolvedValue();
     const ucFalla = new EliminarFacturaFoto(repoFalla, {
       guardarDataUrl: vi.fn(),
+      leer: vi.fn(),
       eliminar: eliminarNoLlamado,
     });
 

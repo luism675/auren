@@ -44,7 +44,7 @@ describe("EliminarEvidencia", () => {
     await evidencias.guardar(makeEvidence("ev-1", "ord-1", "PAGO"));
 
     const eliminarArchivo = vi.fn<FileStorage["eliminar"]>().mockResolvedValue(undefined);
-    const storage: FileStorage = { guardarDataUrl: vi.fn(), eliminar: eliminarArchivo };
+    const storage: FileStorage = { guardarDataUrl: vi.fn(), leer: vi.fn(), eliminar: eliminarArchivo };
 
     const uc = new EliminarEvidencia(ordenes, evidencias, storage);
     const res = await uc.ejecutar("ord-1", "ev-1", { id: "tec-1", rol: "TECNICO" });
@@ -66,7 +66,7 @@ describe("EliminarEvidencia", () => {
     await evidencias.guardar(makeEvidence("ev-1", "ord-1", "ANTES"));
     await evidencias.guardar(makeEvidence("ev-2", "ord-1", "DESPUES"));
 
-    const storage: FileStorage = { guardarDataUrl: vi.fn(), eliminar: vi.fn().mockResolvedValue(undefined) };
+    const storage: FileStorage = { guardarDataUrl: vi.fn(), leer: vi.fn(), eliminar: vi.fn().mockResolvedValue(undefined) };
     const uc = new EliminarEvidencia(ordenes, evidencias, storage);
 
     await expect(
@@ -97,7 +97,7 @@ describe("EliminarEvidencia", () => {
     await evidencias.guardar(makeEvidence("ev-otra-orden", "ord-2"));
     await evidencias.guardar(makeEvidence("ev-cancelada", "ord-cancelada"));
 
-    const storage: FileStorage = { guardarDataUrl: vi.fn(), eliminar: vi.fn().mockResolvedValue(undefined) };
+    const storage: FileStorage = { guardarDataUrl: vi.fn(), leer: vi.fn(), eliminar: vi.fn().mockResolvedValue(undefined) };
     const uc = new EliminarEvidencia(ordenes, evidencias, storage);
 
     await expect(
@@ -128,7 +128,7 @@ describe("EliminarEvidencia", () => {
     const eliminarArchivo = vi
       .fn<FileStorage["eliminar"]>()
       .mockRejectedValue(new Error("Storage temporalmente caído"));
-    const storage: FileStorage = { guardarDataUrl: vi.fn(), eliminar: eliminarArchivo };
+    const storage: FileStorage = { guardarDataUrl: vi.fn(), leer: vi.fn(), eliminar: eliminarArchivo };
 
     const uc = new EliminarEvidencia(ordenes, evidencias, storage);
     const res = await uc.ejecutar("ord-1", "ev-1", { id: "admin-1", rol: "ADMIN" });

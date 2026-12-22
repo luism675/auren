@@ -54,7 +54,7 @@ describe("SubirEvidencia", () => {
     const guardarDataUrl = vi
       .fn<FileStorage["guardarDataUrl"]>()
       .mockResolvedValue("/api/uploads/evidencias/foto-1.jpg");
-    const storage: FileStorage = { guardarDataUrl, eliminar: vi.fn() };
+    const storage: FileStorage = { guardarDataUrl, leer: vi.fn(), eliminar: vi.fn() };
     const ids: IdGenerator = { nuevo: () => "11111111-1111-4111-8111-111111111111" };
 
     const uc = new SubirEvidencia(ordenes, evidencias, usuarios, storage, ids, clock);
@@ -84,7 +84,7 @@ describe("SubirEvidencia", () => {
     const guardarDataUrl = vi
       .fn<FileStorage["guardarDataUrl"]>()
       .mockResolvedValue("/api/uploads/evidencias/foto-idem.jpg");
-    const storage: FileStorage = { guardarDataUrl, eliminar: vi.fn() };
+    const storage: FileStorage = { guardarDataUrl, leer: vi.fn(), eliminar: vi.fn() };
     const ids: IdGenerator = { nuevo: () => "unused-id" };
     const clientId = "22222222-2222-4222-8222-222222222222";
 
@@ -128,7 +128,7 @@ describe("SubirEvidencia", () => {
           name: "StorageValidationError",
         }),
       );
-    const storage: FileStorage = { guardarDataUrl, eliminar: vi.fn() };
+    const storage: FileStorage = { guardarDataUrl, leer: vi.fn(), eliminar: vi.fn() };
     const ids: IdGenerator = { nuevo: () => "33333333-3333-4333-8333-333333333333" };
 
     const uc = new SubirEvidencia(ordenes, evidencias, usuarios, storage, ids, clock);

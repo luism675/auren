@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { FileStorage } from "@/shared/application/file-storage";
+import { aRutaInterna, claveDesdeRuta, traducirUrlPublica } from "./internal-path";
 import { parseImageDataUrl } from "./local-file-storage";
 
 export interface SupabaseStorageConfig {
@@ -28,8 +29,7 @@ export class SupabaseFileStorage implements FileStorage {
     const res = await fetch(endpoint, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${this.serviceRoleKey}`,
-        apikey: this.serviceRoleKey,
+        ...this.credenciales(),
         "Content-Type": mimeType,
         "x-upsert": "true",
       },
@@ -40,27 +40,54 @@ export class SupabaseFileStorage implements FileStorage {
       throw new Error(`Error al subir archivo a Supabase Storage (${res.status})`);
     }
 
-    return `${this.baseUrl}/storage/v1/object/public/${this.bucket}/${key}`;
+    return aRutaInterna(key);
+  }
+
+  async leer(ruta: string): Promise<Uint8Array | null> {
+    const clave = this.claveDe(ruta);
+    if (!clave) return null;
+
+    const res = await fetch(
+      `${this.baseUrl}/storage/v1/object/authenticated/${this.bucket}/${clave}`,
+      { headers: this.credenciales(), cache: "no-store" },
+    );
+    if (res.ok) return new Uint8Array(await res.arrayBuffer());
+    if (await esObjetoInexistente(res)) return null;
+    throw new Error(`Error al leer archivo de Supabase Storage (${res.status})`);
   }
 
   async eliminar(ruta: string): Promise<void> {
-    const publicPrefix = `${this.baseUrl}/storage/v1/object/public/${this.bucket}/`;
-    if (!ruta.startsWith(publicPrefix)) return;
+    const clave = this.claveDe(ruta);
+    if (!clave) return;
 
-    const key = ruta.slice(publicPrefix.length);
-    if (!key) return;
-
-    const endpoint = `${this.baseUrl}/storage/v1/object/${this.bucket}/${key}`;
-    const res = await fetch(endpoint, {
+    const res = await fetch(`${this.baseUrl}/storage/v1/object/${this.bucket}/${clave}`, {
       method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${this.serviceRoleKey}`,
-        apikey: this.serviceRoleKey,
-      },
+      headers: this.credenciales(),
     });
 
-    if (!res.ok && res.status !== 404) {
+    if (!res.ok && !(await esObjetoInexistente(res))) {
       throw new Error(`Error al eliminar archivo de Supabase Storage (${res.status})`);
     }
   }
+
+  /** Acepta la ruta interna y la URL pública antigua del mismo bucket. */
+  private claveDe(ruta: string): string | null {
+    return claveDesdeRuta(traducirUrlPublica(ruta, this.baseUrl, this.bucket));
+  }
+
+  private credenciales(): Record<string, string> {
+    return { Authorization: `Bearer ${this.serviceRoleKey}`, apikey: this.serviceRoleKey };
+  }
+}
+
+/** Supabase puede responder HTTP 400 con `statusCode: "404"` cuando el objeto no existe. */
+async function esObjetoInexistente(res: Response): Promise<boolean> {
+  if (res.status !== 400 && res.status !== 404) return false;
+  const cuerpo = (await res.json().catch(() => null)) as {
+    statusCode?: string | number;
+    message?: string;
+  } | null;
+  // Un bucket inexistente es un error de configuración, no un archivo faltante.
+  if (/bucket/i.test(cuerpo?.message ?? "")) return false;
+  return res.status === 404 || String(cuerpo?.statusCode) === "404";
 }

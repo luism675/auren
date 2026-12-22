@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
+import { normalizarRutaArchivo } from "@/shared/infrastructure/storage/internal-path";
 import { Evidencia, type TipoEvidenciaDominio } from "../domain/evidence";
 import type { EvidenciaRepository } from "../domain/evidence-repository";
 
@@ -27,7 +28,7 @@ function aEntidad(fila: FilaEvidenciaPrisma): Evidencia {
     id: fila.publicId,
     ordenId: fila.orden.publicId,
     tipo: fila.tipo as TipoEvidenciaDominio,
-    ruta: fila.ruta,
+    ruta: normalizarRutaArchivo(fila.ruta),
     subidaPorId: fila.subidaPor?.publicId ?? null,
     createdAt: fila.createdAt.toISOString(),
   });

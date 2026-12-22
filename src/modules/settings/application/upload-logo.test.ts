@@ -14,6 +14,9 @@ describe("SubirLogo", () => {
       async guardarDataUrl(carpeta, dataUrl) {
         return `stored://${carpeta}/${dataUrl.length}`;
       },
+      async leer() {
+        return null;
+      },
       async eliminar(ruta) {
         eliminados.push(ruta);
       },
@@ -33,6 +36,9 @@ describe("SubirLogo", () => {
     const storage: FileStorage = {
       async guardarDataUrl(_c, d) {
         return d;
+      },
+      async leer() {
+        return null;
       },
       async eliminar() {},
     };

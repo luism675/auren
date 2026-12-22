@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getActor } from "@/modules/identity";
+import { makeFileStorage } from "@/shared/infrastructure/storage/file-storage-factory";
+import { aRutaInterna } from "@/shared/infrastructure/storage/internal-path";
 
 const CARPETAS_PUBLICAS = new Set(["logos"]);
 const CARPETAS_PRIVADAS = new Set(["facturas", "evidencias"]);
@@ -53,30 +54,18 @@ export async function GET(
     return new Response("Not Found", { status: 404 });
   }
 
-  const resolvedBase = path.resolve(process.env.LOCAL_STORAGE_DIR?.trim() || "./.uploads");
-  const target = path.resolve(resolvedBase, carpeta, archivo);
-  if (!target.startsWith(`${resolvedBase}${path.sep}`)) {
+  const contenido = await makeFileStorage().leer(aRutaInterna(`${carpeta}/${archivo}`));
+  if (!contenido) {
     return new Response("Not Found", { status: 404 });
   }
 
-  try {
-    const buffer = await readFile(target);
-    const headers = new Headers({
-      "Content-Type": contentType,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": esPrivada
-        ? "private, no-store"
-        : "public, max-age=31536000, immutable",
-    });
-    if (ext === ".svg") {
-      headers.set("Content-Security-Policy", "sandbox");
-    }
-    return new Response(new Uint8Array(buffer), { status: 200, headers });
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === "ENOENT") {
-      return new Response("Not Found", { status: 404 });
-    }
-    throw error;
+  const headers = new Headers({
+    "Content-Type": contentType,
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": esPrivada ? "private, no-store" : "public, max-age=31536000, immutable",
+  });
+  if (ext === ".svg") {
+    headers.set("Content-Security-Policy", "sandbox");
   }
+  return new Response(new Uint8Array(contenido), { status: 200, headers });
 }

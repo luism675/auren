@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
+import { normalizarRutaArchivo } from "@/shared/infrastructure/storage/internal-path";
 import { ConfiguracionEmpresa } from "../domain/company-settings";
 import type { ConfiguracionRepository } from "../domain/company-settings-repository";
 
@@ -34,7 +35,7 @@ export class PrismaConfiguracionRepository implements ConfiguracionRepository {
       telefono: fila.telefono,
       correo: fila.correo,
       direccion: fila.direccion,
-      logoRuta: fila.logoRuta,
+      logoRuta: fila.logoRuta ? normalizarRutaArchivo(fila.logoRuta) : null,
       colorPrimario: fila.colorPrimario,
       diasVigenciaPortal: fila.diasVigenciaPortal,
       politicaDatosUrl: fila.politicaDatosUrl,

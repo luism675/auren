@@ -1,4 +1,5 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
+import { normalizarRutaArchivo } from "@/shared/infrastructure/storage/internal-path";
 import {
   Cobro,
   type EstadoCajaDominio,
@@ -94,7 +95,7 @@ function desdeOrdenConCobro(orden: FilaOrdenConCobro): Cobro | null {
       metodo: (cobro.metodo as MetodoPagoDominio | null) ?? null,
       referencia: cobro.referencia,
       numeroFactura: cobro.numeroFactura,
-      facturaRuta: cobro.facturaRuta,
+      facturaRuta: cobro.facturaRuta ? normalizarRutaArchivo(cobro.facturaRuta) : null,
       pagadoEn: cobro.pagadoEn ? cobro.pagadoEn.toISOString() : null,
       abonos: cobro.abonos.map((a) => ({
         id: a.publicId,
@@ -105,7 +106,7 @@ function desdeOrdenConCobro(orden: FilaOrdenConCobro): Cobro | null {
       })),
       comprobantes: cobro.comprobantes.map((c) => ({
         id: c.publicId,
-        ruta: c.ruta,
+        ruta: normalizarRutaArchivo(c.ruta),
         createdAt: c.createdAt.toISOString(),
       })),
     });
