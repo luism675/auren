@@ -132,6 +132,7 @@ model SesionAuth {
 
   @@index([usuarioId])
   @@index([expiraEn])
+  @@index([refreshTokenHash])
   @@map("sesiones_auth")
 }
 
@@ -272,6 +273,8 @@ model OrdenServicio {
   @@index([tecnicoId, fechaProgramada])
   @@index([clienteId])
   @@index([proximaVisita])
+  @@index([fechaProgramada])
+  @@index([ordenOrigenId])
   @@index([deletedAt])
   @@map("ordenes_servicio")
 }
