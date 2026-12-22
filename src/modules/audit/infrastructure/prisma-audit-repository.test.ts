@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { INACTIVIDAD_MAX_MS } from "@/modules/identity";
 import { LIMITES_SESION } from "../domain/activity-session";
+import { patronSinTildes } from "@/shared/infrastructure/prisma/search-sql";
 
-const { findManySesionesMock, findManyLogsMock } = vi.hoisted(() => ({
+const { findManySesionesMock, queryRawMock } = vi.hoisted(() => ({
   findManySesionesMock: vi.fn(),
-  findManyLogsMock: vi.fn(),
+  queryRawMock: vi.fn(),
 }));
 
 vi.mock("@/shared/infrastructure/prisma/client", () => ({
@@ -12,13 +13,12 @@ vi.mock("@/shared/infrastructure/prisma/client", () => ({
     sesionAuth: {
       findMany: findManySesionesMock,
     },
-    registroAuditoria: {
-      findMany: findManyLogsMock,
-    },
+    $queryRaw: queryRawMock,
   },
 }));
 
-const { PrismaSesionActividadRepository } = await import("./prisma-audit-repository");
+const { PrismaLogAuditoriaRepository, PrismaSesionActividadRepository } =
+  await import("./prisma-audit-repository");
 
 const BASE_USUARIO = {
   id: 1,
@@ -29,21 +29,28 @@ const BASE_USUARIO = {
   rol: "ADMIN" as const,
 };
 
+const AHORA = new Date("2026-12-03T12:00:00.000Z");
+const RANGO = { skip: 0, take: 25 };
+
+/** Simula las filas de la página y los conteos de acciones; el id interno sigue el orden dado. */
+async function listar(filas: ({ publicId: string } & Record<string, unknown>)[]) {
+  const conIds = filas.map((fila, i) => ({ ...fila, id: i + 1 }));
+  queryRawMock
+    .mockResolvedValueOnce(conIds.map(({ id }) => ({ id, total: 80 })))
+    .mockResolvedValueOnce(conIds.map(({ id }) => ({ id, acciones: id * 10 })));
+  // Prisma no garantiza el orden de `id in (...)`.
+  findManySesionesMock.mockResolvedValue([...conIds].reverse());
+  return new PrismaSesionActividadRepository().listarPagina({}, RANGO, AHORA);
+}
+
 describe("PrismaSesionActividadRepository", () => {
   beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-03T12:00:00.000Z"));
     findManySesionesMock.mockReset();
-    findManyLogsMock.mockReset();
-    findManyLogsMock.mockResolvedValue([]);
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
+    queryRawMock.mockReset();
   });
 
   it("lee ip, dispositivo combinado con ultimaRuta y salidaEn null en sesión activa", async () => {
-    findManySesionesMock.mockResolvedValue([
+    const { items } = await listar([
       {
         publicId: "ses-activa",
         createdAt: new Date("2026-12-03T11:30:00.000Z"),
@@ -58,8 +65,7 @@ describe("PrismaSesionActividadRepository", () => {
       },
     ]);
 
-    const repo = new PrismaSesionActividadRepository();
-    const [sesion] = await repo.listar();
+    const [sesion] = items;
     const dto = sesion?.toDto();
 
     expect(dto).toMatchObject({
@@ -72,10 +78,10 @@ describe("PrismaSesionActividadRepository", () => {
   });
 
   it("usa cerradaEn real cuando existe en sesiones revocadas, inactivas o expiradas y respeta fallbacks", async () => {
-    const ahora = new Date("2026-12-03T12:00:00.000Z");
+    const ahora = AHORA;
     const haceMasDeInactividad = new Date(ahora.getTime() - INACTIVIDAD_MAX_MS - 60_000);
 
-    findManySesionesMock.mockResolvedValue([
+    const { items } = await listar([
       {
         publicId: "ses-revocada-cerrada",
         createdAt: new Date("2026-12-03T10:00:00.000Z"),
@@ -138,8 +144,7 @@ describe("PrismaSesionActividadRepository", () => {
       },
     ]);
 
-    const repo = new PrismaSesionActividadRepository();
-    const dtos = new Map((await repo.listar()).map((s) => [s.id, s.toDto()]));
+    const dtos = new Map(items.map((s) => [s.id, s.toDto()]));
 
     expect(dtos.get("ses-revocada-cerrada")).toMatchObject({
       activa: false,
@@ -175,7 +180,7 @@ describe("PrismaSesionActividadRepository", () => {
   });
 
   it("trunca ip y dispositivo al límite de LIMITES_SESION", async () => {
-    findManySesionesMock.mockResolvedValue([
+    const { items } = await listar([
       {
         publicId: "ses-larga",
         createdAt: new Date("2026-12-03T11:30:00.000Z"),
@@ -190,13 +195,53 @@ describe("PrismaSesionActividadRepository", () => {
       },
     ]);
 
-    const repo = new PrismaSesionActividadRepository();
-    const [sesion] = await repo.listar();
+    const [sesion] = items;
     const dto = sesion?.toDto();
 
     expect(dto?.ip.length).toBe(LIMITES_SESION.ip);
     expect(dto?.ip.endsWith("…")).toBe(true);
     expect(dto?.dispositivo.length).toBe(LIMITES_SESION.dispositivo);
     expect(dto?.dispositivo.endsWith("…")).toBe(true);
+  });
+
+  it("conserva el orden de la página, el total y las acciones de cada sesión", async () => {
+    const fila = {
+      createdAt: new Date("2026-12-03T11:30:00.000Z"),
+      ultimaActividadEn: new Date("2026-12-03T11:55:00.000Z"),
+      expiraEn: new Date("2026-12-03T18:00:00.000Z"),
+      revocada: false,
+      cerradaEn: null,
+      ip: null,
+      dispositivo: null,
+      ultimaRuta: null,
+      usuario: BASE_USUARIO,
+    };
+    const { items, total } = await listar([
+      { ...fila, publicId: "a" },
+      { ...fila, publicId: "b" },
+    ]);
+
+    expect(total).toBe(80);
+    expect(items.map((s) => [s.id, s.toDto().accionesCount])).toEqual([
+      ["a", 10],
+      ["b", 20],
+    ]);
+  });
+});
+
+describe("PrismaLogAuditoriaRepository", () => {
+  it("fuera de rango devuelve el total sin cargar filas, con filtros parametrizados", async () => {
+    queryRawMock.mockReset();
+    queryRawMock.mockResolvedValueOnce([{ id: null, total: 620 }]);
+
+    const pagina = await new PrismaLogAuditoriaRepository().listarPagina(
+      { q: "Única'; --", modulo: "clientes", rol: "TODOS" },
+      { skip: 1000, take: 25 },
+    );
+
+    expect(pagina).toEqual({ items: [], total: 620 });
+    const sql = queryRawMock.mock.calls[0]?.[0] as { sql: string; values: unknown[] };
+    expect(sql.values).toEqual(expect.arrayContaining([patronSinTildes("unica'; --"), "clientes", 25, 1000]));
+    expect(sql.sql).not.toContain("[nNñÑ]");
   });
 });

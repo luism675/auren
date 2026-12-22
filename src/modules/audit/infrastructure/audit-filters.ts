@@ -1,38 +1,40 @@
+import { normalizarBusqueda } from "@/shared/domain/search-text";
 import type { SesionActividadSnapshot } from "../domain/activity-session";
 import type { CriteriosBusquedaSesiones } from "../domain/activity-session-repository";
 import type { LogAuditoriaSnapshot } from "../domain/audit-log";
 import type { CriteriosBusquedaLogs } from "../domain/audit-log-repository";
 
-/** Filtro y orden compartidos para sesiones de actividad. */
+/** Filtro y orden en memoria (solo tests) para sesiones de actividad. */
 export function filtrarSesiones(
   items: SesionActividadSnapshot[],
   filtros: CriteriosBusquedaSesiones = {},
 ): SesionActividadSnapshot[] {
-  const q = filtros.q?.trim().toLowerCase() ?? "";
+  const q = normalizarBusqueda(filtros.q ?? "");
 
   return items
     .filter((s) => {
       if (filtros.rol && filtros.rol !== "TODOS" && s.usuarioRol !== filtros.rol) {
         return false;
       }
+      if (filtros.usuarioId && s.usuarioId !== filtros.usuarioId) return false;
       if (filtros.soloActivas && !s.activa) return false;
       if (!q) return true;
       return (
-        s.usuarioNombre.toLowerCase().includes(q) ||
-        s.usuarioEmail.toLowerCase().includes(q) ||
-        s.dispositivo.toLowerCase().includes(q) ||
-        s.ip.includes(q)
+        normalizarBusqueda(s.usuarioNombre).includes(q) ||
+        normalizarBusqueda(s.usuarioEmail).includes(q) ||
+        normalizarBusqueda(s.dispositivo).includes(q) ||
+        normalizarBusqueda(s.ip).includes(q)
       );
     })
-    .sort((a, b) => b.inicioEn.localeCompare(a.inicioEn));
+    .sort((a, b) => b.inicioEn.localeCompare(a.inicioEn) || b.id.localeCompare(a.id));
 }
 
-/** Filtro y orden compartidos para logs de auditoría. */
+/** Filtro y orden en memoria (solo tests) para logs de auditoría. */
 export function filtrarLogs(
   items: LogAuditoriaSnapshot[],
   filtros: CriteriosBusquedaLogs = {},
 ): LogAuditoriaSnapshot[] {
-  const q = filtros.q?.trim().toLowerCase() ?? "";
+  const q = normalizarBusqueda(filtros.q ?? "");
 
   return items
     .filter((l) => {
@@ -47,11 +49,11 @@ export function filtrarLogs(
       }
       if (!q) return true;
       return (
-        l.usuarioNombre.toLowerCase().includes(q) ||
-        l.entidadEtiqueta.toLowerCase().includes(q) ||
-        l.resumen.toLowerCase().includes(q) ||
-        l.entidadTipo.toLowerCase().includes(q)
+        normalizarBusqueda(l.usuarioNombre).includes(q) ||
+        normalizarBusqueda(l.entidadEtiqueta).includes(q) ||
+        normalizarBusqueda(l.resumen).includes(q) ||
+        normalizarBusqueda(l.entidadTipo).includes(q)
       );
     })
-    .sort((a, b) => b.fechaEn.localeCompare(a.fechaEn));
+    .sort((a, b) => b.fechaEn.localeCompare(a.fechaEn) || b.id.localeCompare(a.id));
 }

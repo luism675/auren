@@ -1,14 +1,45 @@
+import type { ListaPaginada, Paginacion } from "@/shared/application/pagination";
 import { apiFetch } from "@/shared/presentation/api-client";
-import type { AuditoriaResponse, FiltrosAuditoria } from "../contracts";
+import type {
+  AuditoriaResumenDto,
+  FiltrosLogs,
+  FiltrosSesiones,
+  LogAuditoriaDto,
+  SesionActividadDto,
+  UsuarioSesionesDto,
+} from "../contracts";
 
-export function fetchAuditoria(filtros: FiltrosAuditoria = {}): Promise<AuditoriaResponse> {
+type Parametros = Record<string, string | number | boolean | undefined>;
+
+function conQuery(ruta: string, parametros: Parametros): string {
   const params = new URLSearchParams();
-  if (filtros.q?.trim()) params.set("q", filtros.q.trim());
-  if (filtros.rol && filtros.rol !== "TODOS") params.set("rol", filtros.rol);
-  if (filtros.accion && filtros.accion !== "TODOS") params.set("accion", filtros.accion);
-  if (filtros.modulo && filtros.modulo !== "TODOS") params.set("modulo", filtros.modulo);
-  if (filtros.soloActivas) params.set("soloActivas", "true");
+  for (const [clave, valor] of Object.entries(parametros)) {
+    if (valor && valor !== "TODOS") params.set(clave, String(valor));
+  }
+  return `${ruta}?${params}`;
+}
 
-  const qs = params.toString();
-  return apiFetch<AuditoriaResponse>(qs ? `/api/auditoria?${qs}` : "/api/auditoria");
+export function fetchLogs(
+  filtros: FiltrosLogs,
+  paginacion: Paginacion,
+): Promise<ListaPaginada<LogAuditoriaDto>> {
+  return apiFetch(conQuery("/api/auditoria", { ...filtros, ...paginacion }));
+}
+
+export function fetchSesiones(
+  filtros: FiltrosSesiones,
+  paginacion: Paginacion,
+): Promise<ListaPaginada<SesionActividadDto>> {
+  return apiFetch(conQuery("/api/auditoria/sesiones", { ...filtros, ...paginacion }));
+}
+
+export function fetchUsuariosConSesiones(
+  filtros: FiltrosSesiones,
+  paginacion: Paginacion,
+): Promise<ListaPaginada<UsuarioSesionesDto>> {
+  return apiFetch(conQuery("/api/auditoria/sesiones/usuarios", { ...filtros, ...paginacion }));
+}
+
+export function fetchResumenAuditoria(): Promise<AuditoriaResumenDto> {
+  return apiFetch("/api/auditoria/resumen");
 }

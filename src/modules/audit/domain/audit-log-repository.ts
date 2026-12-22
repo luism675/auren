@@ -1,4 +1,5 @@
 import type { LogAuditoria } from "./audit-log";
+import type { PaginaFilas, RangoDia, RangoFilas } from "./audit-page";
 import type {
   AccionAuditoriaDominio,
   ModuloAuditoriaDominio,
@@ -12,8 +13,15 @@ export interface CriteriosBusquedaLogs {
   modulo?: ModuloAuditoriaDominio | "TODOS";
 }
 
+export interface ResumenLogs {
+  eventosDia: number;
+  eliminacionesTotales: number;
+}
+
 /** Puerto de persistencia y consulta para logs de auditoría. */
 export interface LogAuditoriaRepository {
   guardar(log: LogAuditoria): Promise<void>;
-  listar(filtros?: CriteriosBusquedaLogs): Promise<LogAuditoria[]>;
+  /** Más recientes primero; desempata por id descendente. */
+  listarPagina(filtros: CriteriosBusquedaLogs, rango: RangoFilas): Promise<PaginaFilas<LogAuditoria>>;
+  resumir(dia: RangoDia): Promise<ResumenLogs>;
 }

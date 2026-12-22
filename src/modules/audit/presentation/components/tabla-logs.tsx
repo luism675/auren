@@ -1,41 +1,31 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import type { ListaPaginada } from "@/shared/application/pagination";
 import type { LogAuditoriaDto } from "../../contracts";
 import { BadgeRolUsuario } from "@/modules/identity/ui";
 import { formatFecha, formatFechaHora, formatHora } from "@/shared/presentation/format";
 import { Card } from "@/shared/presentation/ui/card";
+import { Paginacion } from "@/shared/presentation/ui/paginacion";
 import { cn } from "@/shared/presentation/ui/utils";
 import { BadgeAccionAuditoria, etiquetaModulo } from "./badge-accion-auditoria";
 import { DetalleLogSheet } from "./detalle-log-sheet";
-import { PaginacionAuditoria } from "./paginacion-auditoria";
 
 export { TablaLogsSkeleton } from "./tabla-logs-skeleton";
 
 export interface TablaLogsProps {
-  items: LogAuditoriaDto[];
+  lista: ListaPaginada<LogAuditoriaDto>;
+  onPaginaChange: (pagina: number) => void;
 }
 
-const POR_PAGINA = 50;
 const COLUMNAS = ["Fecha", "Usuario", "Acción", "Registro", "Resumen"] as const;
 
-export function TablaLogs({ items }: TablaLogsProps) {
+export function TablaLogs({ lista, onPaginaChange }: TablaLogsProps) {
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
-  const [pagina, setPagina] = useState(1);
-
-  const totalPaginas = Math.max(1, Math.ceil(items.length / POR_PAGINA));
-  const paginaActual = Math.min(Math.max(1, pagina), totalPaginas);
-
-  const itemsPagina = useMemo(() => {
-    const inicio = (paginaActual - 1) * POR_PAGINA;
-    return items.slice(inicio, inicio + POR_PAGINA);
-  }, [items, paginaActual]);
-
-  const selectedLog = useMemo(
-    () => items.find((log) => log.id === selectedLogId) ?? null,
-    [items, selectedLogId],
-  );
+  const { items, pagina, porPagina, total } = lista;
+  const paginacion = { pagina, porPagina, total, onPaginaChange };
+  const selectedLog = items.find((log) => log.id === selectedLogId) ?? null;
 
   return (
     <>
@@ -57,7 +47,7 @@ export function TablaLogs({ items }: TablaLogsProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {itemsPagina.map((log) => {
+              {items.map((log) => {
                 const seleccionado = log.id === selectedLog?.id;
                 return (
                   <tr
@@ -139,16 +129,11 @@ export function TablaLogs({ items }: TablaLogsProps) {
           </table>
         </div>
 
-        <PaginacionAuditoria
-          pagina={paginaActual}
-          porPagina={POR_PAGINA}
-          total={items.length}
-          onPaginaChange={setPagina}
-        />
+        <Paginacion {...paginacion} etiqueta="Paginación del registro de cambios" />
       </Card>
 
       <Card className="divide-y divide-border overflow-hidden md:hidden">
-        {itemsPagina.map((log) => (
+        {items.map((log) => (
           <button
             key={log.id}
             type="button"
@@ -179,12 +164,7 @@ export function TablaLogs({ items }: TablaLogsProps) {
           </button>
         ))}
 
-        <PaginacionAuditoria
-          pagina={paginaActual}
-          porPagina={POR_PAGINA}
-          total={items.length}
-          onPaginaChange={setPagina}
-        />
+        <Paginacion {...paginacion} etiqueta="Paginación del registro de cambios" />
       </Card>
 
       <DetalleLogSheet log={selectedLog} onClose={() => setSelectedLogId(null)} />

@@ -1,6 +1,9 @@
 import { SystemClock } from "@/shared/application/clock";
 import { UuidGenerator } from "@/shared/application/id-generator";
-import { ConsultarAuditoria } from "./application/get-audit-overview";
+import { ConsultarResumenAuditoria } from "./application/get-audit-summary";
+import { ListarSesionesActividad } from "./application/list-activity-sessions";
+import { ListarLogsAuditoria } from "./application/list-audit-logs";
+import { ListarUsuariosConSesiones } from "./application/list-session-users";
 import {
   RegistrarAuditoria,
   type RegistrarAuditoriaInput,
@@ -25,7 +28,10 @@ export function makeAudit() {
   const ids = new UuidGenerator();
 
   return {
-    consultarAuditoria: new ConsultarAuditoria(sesionesRepo, logsRepo, clock),
+    listarLogs: new ListarLogsAuditoria(logsRepo),
+    listarSesiones: new ListarSesionesActividad(sesionesRepo, clock),
+    listarUsuariosConSesiones: new ListarUsuariosConSesiones(sesionesRepo, clock),
+    consultarResumen: new ConsultarResumenAuditoria(sesionesRepo, logsRepo, clock),
     registrarAuditoria: new RegistrarAuditoria(logsRepo, ids, clock),
   };
 }

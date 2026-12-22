@@ -20,11 +20,3 @@ export type ModuloAuditoriaDominio =
   | "portal";
 
 export type ValorAuditoriaDominio = string | number | boolean | null;
-
-export interface AuditoriaResumenSnapshot {
-  usuariosEnLinea: number;
-  sesionesHoy: number;
-  tiempoPromedioMinutos: number;
-  eventosHoy: number;
-  eliminacionesRecientes: number;
-}

@@ -16,7 +16,7 @@ export function ResumenKpisAuditoria({ resumen }: { resumen: AuditoriaResumenDto
     {
       label: "Tiempo promedio",
       valor: formatDuracion(resumen.tiempoPromedioMinutos),
-      detalle: "Duración media de sesión",
+      detalle: "Media de todas las sesiones",
     },
     {
       label: "Eventos hoy",
@@ -25,8 +25,8 @@ export function ResumenKpisAuditoria({ resumen }: { resumen: AuditoriaResumenDto
     },
     {
       label: "Borrados y bajas",
-      valor: formatEntero(resumen.eliminacionesRecientes),
-      detalle: "Eliminaciones y archivos recientes",
+      valor: formatEntero(resumen.eliminacionesTotales),
+      detalle: "En todo el historial",
     },
   ] as const;
 

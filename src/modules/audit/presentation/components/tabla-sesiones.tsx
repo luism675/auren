@@ -1,27 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import type { SesionActividadDto } from "../../contracts";
+import type { ListaPaginada } from "@/shared/application/pagination";
+import type { FiltrosSesiones, UsuarioSesionesDto } from "../../contracts";
 import { BadgeRolUsuario } from "@/modules/identity/ui";
 import { formatFecha, formatHora } from "@/shared/presentation/format";
 import { Badge } from "@/shared/presentation/ui/badge";
 import { Card } from "@/shared/presentation/ui/card";
+import { Paginacion } from "@/shared/presentation/ui/paginacion";
 import { Skeleton } from "@/shared/presentation/ui/skeleton";
 import { cn } from "@/shared/presentation/ui/utils";
 import { formatDuracion } from "./badge-accion-auditoria";
-import {
-  DetalleSesionesSheet,
-  type GrupoUsuarioSesiones,
-} from "./detalle-sesiones-sheet";
+import { DetalleSesionesSheet } from "./detalle-sesiones-sheet";
 import { pluralizar } from "./formato-detalle-log";
-import { PaginacionAuditoria } from "./paginacion-auditoria";
 
 export interface TablaSesionesProps {
-  items: SesionActividadDto[];
+  lista: ListaPaginada<UsuarioSesionesDto>;
+  filtros: FiltrosSesiones;
+  onPaginaChange: (pagina: number) => void;
 }
 
-const POR_PAGINA = 50;
 const COLUMNAS = [
   "Usuario",
   "Estado",
@@ -31,30 +30,6 @@ const COLUMNAS = [
   "Dispositivo / IP",
 ] as const;
 
-function agruparPorUsuario(items: SesionActividadDto[]): GrupoUsuarioSesiones[] {
-  const mapa = new Map<string, GrupoUsuarioSesiones>();
-
-  for (const sesion of items) {
-    const existente = mapa.get(sesion.usuarioId);
-    if (!existente) {
-      mapa.set(sesion.usuarioId, {
-        usuarioId: sesion.usuarioId,
-        usuarioNombre: sesion.usuarioNombre,
-        usuarioEmail: sesion.usuarioEmail,
-        usuarioRol: sesion.usuarioRol,
-        tieneActiva: sesion.activa,
-        ultimaSesion: sesion,
-        sesiones: [sesion],
-      });
-    } else {
-      existente.sesiones.push(sesion);
-      if (sesion.activa) existente.tieneActiva = true;
-    }
-  }
-
-  return [...mapa.values()];
-}
-
 function EstadoSesionBadge({ activa }: { activa: boolean }) {
   return (
     <Badge variant={activa ? "success" : "neutral"} dot className="shrink-0">
@@ -63,23 +38,11 @@ function EstadoSesionBadge({ activa }: { activa: boolean }) {
   );
 }
 
-export function TablaSesiones({ items }: TablaSesionesProps) {
+export function TablaSesiones({ lista, filtros, onPaginaChange }: TablaSesionesProps) {
   const [selectedUsuarioId, setSelectedUsuarioId] = useState<string | null>(null);
-  const [pagina, setPagina] = useState(1);
-
-  const grupos = useMemo(() => agruparPorUsuario(items), [items]);
-  const totalPaginas = Math.max(1, Math.ceil(grupos.length / POR_PAGINA));
-  const paginaActual = Math.min(Math.max(1, pagina), totalPaginas);
-
-  const gruposPagina = useMemo(() => {
-    const inicio = (paginaActual - 1) * POR_PAGINA;
-    return grupos.slice(inicio, inicio + POR_PAGINA);
-  }, [grupos, paginaActual]);
-
-  const selectedGrupo = useMemo(
-    () => grupos.find((g) => g.usuarioId === selectedUsuarioId) ?? null,
-    [grupos, selectedUsuarioId],
-  );
+  const { items, pagina, porPagina, total } = lista;
+  const paginacion = { pagina, porPagina, total, onPaginaChange };
+  const selectedGrupo = items.find((g) => g.usuarioId === selectedUsuarioId) ?? null;
 
   return (
     <>
@@ -104,7 +67,7 @@ export function TablaSesiones({ items }: TablaSesionesProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {gruposPagina.map((grupo) => {
+              {items.map((grupo) => {
                 const seleccionado = grupo.usuarioId === selectedGrupo?.usuarioId;
                 const sesion = grupo.ultimaSesion;
                 return (
@@ -146,11 +109,11 @@ export function TablaSesiones({ items }: TablaSesionesProps) {
                     </td>
 
                     <td className="px-4 py-3 align-top whitespace-nowrap">
-                      <EstadoSesionBadge activa={grupo.tieneActiva} />
+                      <EstadoSesionBadge activa={grupo.activasCount > 0} />
                     </td>
 
                     <td className="px-4 py-3 align-top text-xs font-medium whitespace-nowrap text-foreground tabular-nums">
-                      {pluralizar(grupo.sesiones.length, "sesión", "sesiones")}
+                      {pluralizar(grupo.sesionesCount, "sesión", "sesiones")}
                     </td>
 
                     <td className="px-4 py-3 align-top whitespace-nowrap tabular-nums">
@@ -189,16 +152,11 @@ export function TablaSesiones({ items }: TablaSesionesProps) {
           </table>
         </div>
 
-        <PaginacionAuditoria
-          pagina={paginaActual}
-          porPagina={POR_PAGINA}
-          total={grupos.length}
-          onPaginaChange={setPagina}
-        />
+        <Paginacion {...paginacion} etiqueta="Paginación de usuarios con sesiones" />
       </Card>
 
       <Card className="divide-y divide-border overflow-hidden md:hidden">
-        {gruposPagina.map((grupo) => {
+        {items.map((grupo) => {
           const sesion = grupo.ultimaSesion;
           return (
             <button
@@ -216,12 +174,12 @@ export function TablaSesiones({ items }: TablaSesionesProps) {
                     {grupo.usuarioEmail}
                   </p>
                 </div>
-                <EstadoSesionBadge activa={grupo.tieneActiva} />
+                <EstadoSesionBadge activa={grupo.activasCount > 0} />
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
                 <BadgeRolUsuario rol={grupo.usuarioRol} />
-                <span>{pluralizar(grupo.sesiones.length, "sesión", "sesiones")}</span>
+                <span>{pluralizar(grupo.sesionesCount, "sesión", "sesiones")}</span>
                 <span>{formatDuracion(sesion.duracionMinutos)}</span>
               </div>
 
@@ -232,16 +190,12 @@ export function TablaSesiones({ items }: TablaSesionesProps) {
           );
         })}
 
-        <PaginacionAuditoria
-          pagina={paginaActual}
-          porPagina={POR_PAGINA}
-          total={grupos.length}
-          onPaginaChange={setPagina}
-        />
+        <Paginacion {...paginacion} etiqueta="Paginación de usuarios con sesiones" />
       </Card>
 
       <DetalleSesionesSheet
         grupo={selectedGrupo}
+        filtros={filtros}
         onClose={() => setSelectedUsuarioId(null)}
       />
     </>

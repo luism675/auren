@@ -59,24 +59,37 @@ export interface LogAuditoriaDto {
   ip: string;
 }
 
+/** Usuario con el resumen de sus sesiones que cumplen los filtros. */
+export interface UsuarioSesionesDto {
+  usuarioId: string;
+  usuarioNombre: string;
+  usuarioEmail: string;
+  usuarioRol: Rol;
+  sesionesCount: number;
+  activasCount: number;
+  minutosTotales: number;
+  ultimaSesion: SesionActividadDto;
+}
+
+/** Métricas sobre todo el historial, sin aplicar los filtros de las listas. */
 export interface AuditoriaResumenDto {
   usuariosEnLinea: number;
   sesionesHoy: number;
   tiempoPromedioMinutos: number;
   eventosHoy: number;
-  eliminacionesRecientes: number;
+  eliminacionesTotales: number;
 }
 
-export interface AuditoriaResponse {
-  sesiones: SesionActividadDto[];
-  logs: LogAuditoriaDto[];
-  resumen: AuditoriaResumenDto;
-}
-
-export interface FiltrosAuditoria {
+export interface FiltrosLogs {
   q?: string;
   rol?: Rol | "TODOS";
   accion?: AccionAuditoria | "TODOS";
   modulo?: ModuloAuditoria | "TODOS";
+}
+
+export interface FiltrosSesiones {
+  q?: string;
+  rol?: Rol | "TODOS";
   soloActivas?: boolean;
+  usuarioId?: string;
 }

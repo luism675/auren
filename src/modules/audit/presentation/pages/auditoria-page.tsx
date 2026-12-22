@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import { Activity, SearchX } from "lucide-react";
-import type { AccionAuditoria, FiltrosAuditoria, ModuloAuditoria } from "../../contracts";
-import { useAuditoria } from "../hooks/use-auditoria";
+import {
+  useLogsAuditoria,
+  useResumenAuditoria,
+  useUsuariosConSesiones,
+} from "../hooks/use-auditoria";
+import { useFiltrosAuditoria } from "../hooks/use-filtros-auditoria";
+import { paginaDeRegreso } from "../pagina-valida";
 import {
   BarraFiltrosLogs,
   BarraFiltrosSesiones,
@@ -16,68 +20,35 @@ import {
 import { TablaLogs, TablaLogsSkeleton } from "../components/tabla-logs";
 import { TablaSesiones, TablaSesionesSkeleton } from "../components/tabla-sesiones";
 import { Tabs } from "../components/tabs-auditoria";
-import type { Rol } from "@/shared/application/actor";
 import { ApiError } from "@/shared/presentation/api-client";
 import { Button } from "@/shared/presentation/ui/button";
 import { EstadoError } from "@/shared/presentation/ui/estado-error";
 import { EstadoVacio } from "@/shared/presentation/ui/estado-vacio";
 import { cn } from "@/shared/presentation/ui/utils";
 
-type TabAuditoria = "logs" | "sesiones";
-
 export function AuditoriaPage() {
-  const [tab, setTab] = useState<TabAuditoria>("logs");
-  const [busqueda, setBusqueda] = useState("");
-  const [busquedaDebounced, setBusquedaDebounced] = useState("");
-  const [rol, setRol] = useState<Rol | "TODOS">("TODOS");
-  const [accion, setAccion] = useState<AccionAuditoria | "TODOS">("TODOS");
-  const [modulo, setModulo] = useState<ModuloAuditoria | "TODOS">("TODOS");
-  const [soloActivas, setSoloActivas] = useState(false);
+  const f = useFiltrosAuditoria();
+  const { tab, pagina, setPagina, limpiarFiltros } = f;
+  const resumen = useResumenAuditoria();
+  const logs = useLogsAuditoria(f.filtrosLogs, pagina, tab === "logs");
+  const usuarios = useUsuariosConSesiones(f.filtrosSesiones, pagina, tab === "sesiones");
+  const { data, isPending, isPlaceholderData, isError, error, refetch } =
+    tab === "logs" ? logs : usuarios;
 
-  useEffect(() => {
-    const timer = setTimeout(() => setBusquedaDebounced(busqueda), 200);
-    return () => clearTimeout(timer);
-  }, [busqueda]);
+  // Si la página ya no existe se pide la última válida; ajustar aquí evita mostrar un vacío falso.
+  const regreso = isPlaceholderData ? null : paginaDeRegreso(data);
+  if (regreso !== null && regreso !== pagina) setPagina(regreso);
 
-  const filtros = useMemo<FiltrosAuditoria>(
-    () => ({
-      q: busquedaDebounced.trim() || undefined,
-      rol,
-      accion: tab === "logs" ? accion : "TODOS",
-      modulo: tab === "logs" ? modulo : "TODOS",
-      soloActivas: tab === "sesiones" ? soloActivas : false,
-    }),
-    [busquedaDebounced, rol, accion, modulo, soloActivas, tab],
-  );
-
-  const { data, isLoading, isPlaceholderData, isError, error, refetch } = useAuditoria(filtros);
-  const logs = data?.logs ?? [];
-  const sesiones = data?.sesiones ?? [];
-  const hayFiltrosLogs =
-    busqueda.trim().length > 0 || rol !== "TODOS" || accion !== "TODOS" || modulo !== "TODOS";
-  const hayFiltrosSesiones = busqueda.trim().length > 0 || rol !== "TODOS" || soloActivas;
-  const hayFiltrosActivos = tab === "logs" ? hayFiltrosLogs : hayFiltrosSesiones;
-  const itemsVisiblesCount = tab === "logs" ? logs.length : sesiones.length;
+  const total = data?.total ?? 0;
+  const cargando = isPending || (total > 0 && data?.items.length === 0);
 
   const errorMessage =
     error instanceof ApiError
       ? error.message
       : "No pudimos cargar el monitoreo y auditoría. Revisa tu conexión e intenta de nuevo.";
 
-  function limpiarFiltros() {
-    setBusqueda("");
-    setBusquedaDebounced("");
-    setRol("TODOS");
-    if (tab === "logs") {
-      setAccion("TODOS");
-      setModulo("TODOS");
-      return;
-    }
-    setSoloActivas(false);
-  }
-
   return (
-    <Tabs.Root value={tab} onValueChange={setTab}>
+    <Tabs.Root value={tab} onValueChange={f.setTab}>
       <section className="flex min-h-0 flex-1 flex-col gap-4 md:h-full md:overflow-hidden">
         <header className="flex shrink-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
@@ -85,12 +56,12 @@ export function AuditoriaPage() {
               Monitoreo y auditoría
             </h1>
             <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
-              {isLoading
+              {cargando
                 ? "Consultando actividad reciente y sesiones"
                 : !isError && data
                   ? tab === "logs"
-                    ? pluralizar(logs.length, "evento registrado", "eventos registrados")
-                    : pluralizar(sesiones.length, "sesión registrada", "sesiones registradas")
+                    ? pluralizar(total, "evento registrado", "eventos registrados")
+                    : pluralizar(total, "usuario con sesiones", "usuarios con sesiones")
                   : "Trazabilidad de cambios y tiempo en el sistema"}
             </p>
           </div>
@@ -101,47 +72,41 @@ export function AuditoriaPage() {
           </Tabs.List>
         </header>
 
-        {isLoading ? (
+        {resumen.isPending ? (
           <KpiCardsAuditoriaSkeleton />
-        ) : !isError && data ? (
-          <ResumenKpisAuditoria resumen={data.resumen} />
+        ) : resumen.data ? (
+          <ResumenKpisAuditoria resumen={resumen.data} />
         ) : null}
 
         {tab === "logs" ? (
           <BarraFiltrosLogs
-            busqueda={busqueda}
-            onBusquedaChange={setBusqueda}
-            onLimpiarBusqueda={() => {
-              setBusqueda("");
-              setBusquedaDebounced("");
-            }}
-            rol={rol}
-            onRolChange={setRol}
-            modulo={modulo}
-            onModuloChange={setModulo}
-            accion={accion}
-            onAccionChange={setAccion}
-            hayFiltros={hayFiltrosLogs}
+            busqueda={f.busqueda}
+            onBusquedaChange={f.setBusqueda}
+            onLimpiarBusqueda={f.limpiarBusqueda}
+            rol={f.rol}
+            onRolChange={f.setRol}
+            modulo={f.modulo}
+            onModuloChange={f.setModulo}
+            accion={f.accion}
+            onAccionChange={f.setAccion}
+            hayFiltros={f.hayFiltros}
             onLimpiarTodo={limpiarFiltros}
           />
         ) : (
           <BarraFiltrosSesiones
-            busqueda={busqueda}
-            onBusquedaChange={setBusqueda}
-            onLimpiarBusqueda={() => {
-              setBusqueda("");
-              setBusquedaDebounced("");
-            }}
-            rol={rol}
-            onRolChange={setRol}
-            soloActivas={soloActivas}
-            onToggleSoloActivas={() => setSoloActivas((prev) => !prev)}
-            hayFiltros={hayFiltrosSesiones}
+            busqueda={f.busqueda}
+            onBusquedaChange={f.setBusqueda}
+            onLimpiarBusqueda={f.limpiarBusqueda}
+            rol={f.rol}
+            onRolChange={f.setRol}
+            soloActivas={f.soloActivas}
+            onToggleSoloActivas={() => f.setSoloActivas(!f.soloActivas)}
+            hayFiltros={f.hayFiltros}
             onLimpiarTodo={limpiarFiltros}
           />
         )}
 
-        {isLoading ? (
+        {cargando ? (
           tab === "logs" ? (
             <TablaLogsSkeleton />
           ) : (
@@ -154,7 +119,7 @@ export function AuditoriaPage() {
               void refetch();
             }}
           />
-        ) : itemsVisiblesCount === 0 && hayFiltrosActivos ? (
+        ) : total === 0 && f.hayFiltros ? (
           <EstadoVacio
             icon={<SearchX className="size-5" aria-hidden="true" />}
             titulo="Sin coincidencias"
@@ -165,7 +130,7 @@ export function AuditoriaPage() {
               </Button>
             }
           />
-        ) : itemsVisiblesCount === 0 ? (
+        ) : total === 0 ? (
           <EstadoVacio
             icon={<Activity className="size-5" aria-hidden="true" />}
             titulo={tab === "logs" ? "Aún no hay eventos registrados" : "Aún no hay sesiones registradas"}
@@ -184,7 +149,7 @@ export function AuditoriaPage() {
                 isPlaceholderData && "opacity-65",
               )}
             >
-              <TablaLogs items={logs} />
+              {logs.data ? <TablaLogs lista={logs.data} onPaginaChange={setPagina} /> : null}
             </Tabs.Content>
 
             <Tabs.Content
@@ -194,7 +159,13 @@ export function AuditoriaPage() {
                 isPlaceholderData && "opacity-65",
               )}
             >
-              <TablaSesiones items={sesiones} />
+              {usuarios.data ? (
+                <TablaSesiones
+                  lista={usuarios.data}
+                  filtros={f.filtrosSesiones}
+                  onPaginaChange={setPagina}
+                />
+              ) : null}
             </Tabs.Content>
           </>
         )}
