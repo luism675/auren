@@ -1,8 +1,10 @@
 import type { Actor } from "@/shared/application/actor";
 import type { Clock } from "@/shared/application/clock";
 import type { DomainEvent, EventBus } from "@/shared/application/event-bus";
+import type { TransactionRunner } from "@/shared/application/transaction-runner";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/domain/errors";
 import type { FinalizarOrdenDto, OrdenListaDto } from "../contracts";
+import type { OrdenServicio } from "../domain/work-order";
 import type { OrdenRepository } from "../domain/work-order-repository";
 import { hidratarOrden, type HidratacionOrdenDeps } from "./hydrate-order";
 
@@ -16,13 +18,14 @@ export type OrdenFinalizadaEvent = DomainEvent<
   }
 >;
 
-/** Finaliza una orden en ejecución, calcula próxima visita y publica OrdenFinalizada. */
+/** Finaliza una orden y publica OrdenFinalizada de forma atómica: sin cobro no hay orden completada. */
 export class FinalizarOrden {
   constructor(
     private readonly repo: OrdenRepository,
     private readonly deps: HidratacionOrdenDeps,
     private readonly clock: Clock,
     private readonly eventBus: EventBus,
+    private readonly transaccion: TransactionRunner,
   ) {}
 
   async ejecutar(id: string, dto: FinalizarOrdenDto, actor: Actor): Promise<OrdenListaDto> {
@@ -40,6 +43,10 @@ export class FinalizarOrden {
     }
 
     if (orden.estado === "COMPLETADA") {
+      // Un reintento repara órdenes completadas sin cobro; los suscriptores son idempotentes.
+      const { finReal } = orden.toRecord();
+      const finalizadaEn = finReal ? new Date(finReal) : this.clock.ahora();
+      await this.transaccion.ejecutar(() => this.publicarFinalizada(orden, finalizadaEn));
       return hidratarOrden(orden.toRecord(), this.deps);
     }
 
@@ -57,11 +64,18 @@ export class FinalizarOrden {
       dto.notaPago ?? null,
     );
 
-    await this.repo.guardar(orden);
+    await this.transaccion.ejecutar(async () => {
+      await this.repo.guardar(orden);
+      await this.publicarFinalizada(orden, fechaFin);
+    });
 
-    await this.eventBus.publish<OrdenFinalizadaEvent>({
+    return hidratarOrden(orden.toRecord(), this.deps);
+  }
+
+  private publicarFinalizada(orden: OrdenServicio, occurredAt: Date): Promise<void> {
+    return this.eventBus.publish<OrdenFinalizadaEvent>({
       type: "OrdenFinalizada",
-      occurredAt: fechaFin,
+      occurredAt,
       payload: {
         ordenId: orden.id,
         ordenNumero: orden.numero,
@@ -69,7 +83,5 @@ export class FinalizarOrden {
         valorCotizado: orden.totalFinal,
       },
     });
-
-    return hidratarOrden(orden.toRecord(), this.deps);
   }
 }

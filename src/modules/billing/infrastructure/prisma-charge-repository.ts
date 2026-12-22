@@ -124,13 +124,16 @@ function desdeOrdenConCobro(orden: FilaOrdenConCobro): Cobro | null {
     ? Math.min(totalFinal, orden.valorPagado.toNumber())
     : 0;
 
+  // Una orden completada sin fila de cobro está por cobrar: el cobro se crea al registrar el pago.
+  const estadoSinAbono = orden.estado === "COMPLETADA" ? "PENDIENTE" : "COTIZADO";
+
   return Cobro.restaurar({
     id: orden.publicId,
     cobroId: null,
     ordenId: orden.publicId,
     ordenNumero: orden.numero,
     ordenEstado: orden.estado as EstadoOrdenDominio,
-    estadoCaja: tieneAbonoInicial ? (orden.estadoPago as EstadoCajaDominio) : "COTIZADO",
+    estadoCaja: tieneAbonoInicial ? (orden.estadoPago as EstadoCajaDominio) : estadoSinAbono,
     clienteNombre: cliente,
     clienteTelefono: orden.cliente.telefono,
     servicioNombre: orden.servicio.nombre,

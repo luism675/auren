@@ -4,6 +4,7 @@ import { makeUsuariosQuery } from "@/modules/identity";
 import { SystemClock } from "@/shared/application/clock";
 import { UuidGenerator } from "@/shared/application/id-generator";
 import { getEventBus } from "@/shared/infrastructure/events/in-memory-event-bus";
+import { PrismaTransactionRunner } from "@/shared/infrastructure/prisma/prisma-transaction-runner";
 import { makeFileStorage } from "@/shared/infrastructure/storage/file-storage-factory";
 import { CancelarOrden } from "./application/cancel-order";
 import { CrearOrden } from "./application/create-order";
@@ -90,7 +91,7 @@ export function makeWorkorders() {
     programarOrden: new ProgramarOrden(repo, deps),
     reprogramarOrden: new ReprogramarOrden(repo, deps),
     iniciarOrden: new IniciarOrden(repo, deps, clock),
-    finalizarOrden: new FinalizarOrden(repo, deps, clock, eventBus),
+    finalizarOrden: new FinalizarOrden(repo, deps, clock, eventBus, new PrismaTransactionRunner()),
     cancelarOrden: new CancelarOrden(repo, deps),
     subirEvidencia: new SubirEvidencia(repo, evidenciasRepo, deps.usuarios, storage, ids, clock),
     listarEvidencias: new ListarEvidencias(repo, evidenciasRepo, deps.usuarios),

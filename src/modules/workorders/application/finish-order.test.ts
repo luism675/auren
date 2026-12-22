@@ -3,6 +3,7 @@ import type { ServiciosQuery } from "@/modules/catalog";
 import type { ClientesQuery } from "@/modules/customers";
 import type { UsuariosQuery } from "@/modules/identity";
 import type { Clock } from "@/shared/application/clock";
+import type { TransactionRunner } from "@/shared/application/transaction-runner";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/domain/errors";
 import { InMemoryEventBus } from "@/shared/infrastructure/events/in-memory-event-bus";
 import { OrdenServicio } from "../domain/work-order";
@@ -37,6 +38,8 @@ const deps: { clientes: ClientesQuery; servicios: ServiciosQuery; usuarios: Usua
   },
 };
 
+const sinTransaccion: TransactionRunner = { ejecutar: (trabajo) => trabajo() };
+
 describe("FinalizarOrden", () => {
   it("finaliza la orden, guarda observacionFinal/proximaVisita y publica OrdenFinalizada", async () => {
     const repo = new InMemoryOrdenRepository();
@@ -54,7 +57,7 @@ describe("FinalizarOrden", () => {
       eventos.push(e);
     });
 
-    const uc = new FinalizarOrden(repo, deps, clock, bus);
+    const uc = new FinalizarOrden(repo, deps, clock, bus, sinTransaccion);
     const res = await uc.ejecutar(
       "ord-1",
       { observacionFinal: "Aplicación completa en cocina y bodega" },
@@ -91,14 +94,14 @@ describe("FinalizarOrden", () => {
       }),
     );
 
-    const uc = new FinalizarOrden(repo, deps, clock, new InMemoryEventBus());
+    const uc = new FinalizarOrden(repo, deps, clock, new InMemoryEventBus(), sinTransaccion);
 
     await expect(uc.ejecutar("ord-1", {}, { id: "tec-2", rol: "TECNICO" })).rejects.toThrow(ForbiddenError);
     await expect(uc.ejecutar("no-existe", {}, { id: "admin-1", rol: "ADMIN" })).rejects.toThrow(NotFoundError);
     await expect(uc.ejecutar("ord-1", {}, { id: "admin-1", rol: "ADMIN" })).rejects.toThrow(ValidationError);
   });
 
-  it("es idempotente si la orden ya está COMPLETADA y no republica OrdenFinalizada", async () => {
+  it("es idempotente si la orden ya está COMPLETADA y republica con la fecha original para reparar el cobro", async () => {
     const repo = new InMemoryOrdenRepository();
     const orden = OrdenServicio.crear({
       id: "ord-idem", numero: 1002, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
@@ -111,7 +114,7 @@ describe("FinalizarOrden", () => {
     const bus = new InMemoryEventBus();
     const publishSpy = vi.spyOn(bus, "publish");
 
-    const uc = new FinalizarOrden(repo, deps, clock, bus);
+    const uc = new FinalizarOrden(repo, deps, clock, bus, sinTransaccion);
     const primera = await uc.ejecutar(
       "ord-idem",
       { observacionFinal: "Trabajo terminado" },
@@ -127,7 +130,8 @@ describe("FinalizarOrden", () => {
     expect(segunda.estado).toBe("COMPLETADA");
     expect(segunda.observacionFinal).toBe("Trabajo terminado");
     expect((await repo.buscarPorId("ord-idem"))?.toRecord().finReal).toBe(fin.toISOString());
-    expect(publishSpy).toHaveBeenCalledTimes(1);
+    expect(publishSpy).toHaveBeenCalledTimes(2);
+    expect(publishSpy.mock.calls[1]?.[0].occurredAt).toEqual(fin);
   });
 
   it("usa ocurridoEn de campo para finReal, proximaVisita y occurredAt del evento", async () => {
@@ -147,7 +151,7 @@ describe("FinalizarOrden", () => {
     });
 
     const fechaCampo = "2026-11-21T15:10:00.000Z";
-    const uc = new FinalizarOrden(repo, deps, clock, bus);
+    const uc = new FinalizarOrden(repo, deps, clock, bus, sinTransaccion);
     const res = await uc.ejecutar(
       "ord-campo",
       { observacionFinal: "Reportado sin señal", ocurridoEn: fechaCampo },
@@ -171,7 +175,7 @@ describe("FinalizarOrden", () => {
     orden.iniciar(inicio, { lat: 6.2442, lng: -75.5812, precisionM: 15 });
     await repo.guardar(orden);
 
-    const uc = new FinalizarOrden(repo, deps, clock, new InMemoryEventBus());
+    const uc = new FinalizarOrden(repo, deps, clock, new InMemoryEventBus(), sinTransaccion);
     const res = await uc.ejecutar(
       "ord-gps-fin",
       {
@@ -188,5 +192,41 @@ describe("FinalizarOrden", () => {
     expect(res.finLng).toBe(-75.5815);
     expect(res.finPrecisionM).toBe(9);
     expect(res.notaPago).toBe("Cliente pagó por Nequi al número de la empresa");
+  });
+
+  it("guarda la orden y publica el evento dentro de la misma transacción, y propaga el fallo", async () => {
+    const repo = new InMemoryOrdenRepository();
+    const orden = OrdenServicio.crear({
+      id: "ord-tx", numero: 1005, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
+      tecnicoId: "tec-1", fechaProgramada: inicio, valorCotizado: 180000,
+      observaciones: null, frecuenciaRefuerzoDias: 90, ahora: inicio,
+    });
+    orden.iniciar(inicio);
+    await repo.guardar(orden);
+
+    let activa = false;
+    const pasos: string[] = [];
+    const transaccion: TransactionRunner = {
+      async ejecutar(trabajo) {
+        activa = true;
+        try {
+          return await trabajo();
+        } finally {
+          activa = false;
+        }
+      },
+    };
+    vi.spyOn(repo, "guardar").mockImplementation(async () => {
+      pasos.push(`guardar:${activa}`);
+    });
+    const bus = new InMemoryEventBus();
+    bus.subscribe("OrdenFinalizada", () => {
+      pasos.push(`cobro:${activa}`);
+      throw new Error("falló el cobro");
+    });
+
+    const uc = new FinalizarOrden(repo, deps, clock, bus, transaccion);
+    await expect(uc.ejecutar("ord-tx", {}, { id: "tec-1", rol: "TECNICO" })).rejects.toThrow("falló el cobro");
+    expect(pasos).toEqual(["guardar:true", "cobro:true"]);
   });
 });
