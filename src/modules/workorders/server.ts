@@ -15,6 +15,7 @@ import {
 } from "./contracts";
 import {
   auditarEstadoOrden,
+  auditarEvidenciaEliminada,
   auditarEvidenciaSubida,
   auditarOrdenActualizada,
   auditarOrdenCreada,
@@ -33,6 +34,10 @@ const misOrdenesQuerySchema = z.object({
 });
 
 const idParamSchema = z.object({ id: z.string().min(1) });
+const evidenciaParamSchema = z.object({
+  id: z.string().min(1),
+  evidenciaId: z.string().min(1),
+});
 
 async function readOptionalJson(req: Request): Promise<unknown> {
   const raw = (await req.text()).trim();
@@ -178,6 +183,18 @@ export const ordenEvidencias = {
     const orden = await obtenerSnapshotPrevio(app, id, actor);
     await auditarEvidenciaSubida(actor, orden, creada, extractClientIp(req));
     return json(creada, 201);
+  }),
+};
+
+export const ordenEvidenciaDetalle = {
+  DELETE: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR", "TECNICO"]);
+    const { id, evidenciaId } = evidenciaParamSchema.parse(await ctx.params);
+    const app = makeWorkorders();
+    const orden = await obtenerSnapshotPrevio(app, id, actor);
+    const eliminada = await app.eliminarEvidencia.ejecutar(id, evidenciaId, actor);
+    await auditarEvidenciaEliminada(actor, orden, eliminada, extractClientIp(req));
+    return json(eliminada);
   }),
 };
 

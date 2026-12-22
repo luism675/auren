@@ -20,7 +20,7 @@ export type MetodoPagoOrden = (typeof METODOS_PAGO_ORDEN)[number];
 export const ESTADOS_PAGO_ORDEN = ["PENDIENTE", "PARCIAL", "PAGADO"] as const;
 export type EstadoPagoOrden = (typeof ESTADOS_PAGO_ORDEN)[number];
 
-export const TIPOS_EVIDENCIA = ["ANTES", "DESPUES", "OTRA"] as const;
+export const TIPOS_EVIDENCIA = ["ANTES", "DESPUES", "PAGO", "OTRA"] as const;
 export type TipoEvidencia = (typeof TIPOS_EVIDENCIA)[number];
 
 const IMAGEN_EVIDENCIA_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i;
@@ -147,13 +147,24 @@ export const actualizarOrdenSchema = z
 export const programarOrdenSchema = fechaRequeridaSchema;
 export const reprogramarOrdenSchema = fechaRequeridaSchema;
 
+export const ubicacionCampoSchema = z
+  .object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    precisionM: z.number().int().min(0).max(100000).nullable().optional(),
+  })
+  .optional();
+
 export const iniciarOrdenSchema = z.object({
   ocurridoEn: fechaOpcionalIso.optional(),
+  ubicacion: ubicacionCampoSchema,
 });
 
 export const finalizarOrdenSchema = z.object({
   observacionFinal: z.string().trim().max(2000, "Máximo 2000 caracteres").optional(),
+  notaPago: z.string().trim().max(1000, "Máximo 1000 caracteres").optional(),
   ocurridoEn: fechaOpcionalIso.optional(),
+  ubicacion: ubicacionCampoSchema,
 });
 
 export const subirEvidenciaSchema = z.object({
@@ -195,6 +206,14 @@ export interface OrdenListaDto {
   numero: number;
   estado: EstadoOrden;
   fechaProgramada: string | null;
+  inicioReal?: string | null;
+  finReal?: string | null;
+  inicioLat?: number | null;
+  inicioLng?: number | null;
+  inicioPrecisionM?: number | null;
+  finLat?: number | null;
+  finLng?: number | null;
+  finPrecisionM?: number | null;
   valorCotizado: number | null;
   descuentoValor: number;
   totalFinal: number | null;
@@ -205,6 +224,7 @@ export interface OrdenListaDto {
   saldoPendiente: number | null;
   observaciones: string | null;
   observacionFinal?: string | null;
+  notaPago?: string | null;
   proximaVisita: string | null;
   ordenOrigenId?: string | null;
   createdAt: string;

@@ -12,6 +12,8 @@ function snapshotOrden(o: OrdenListaDto) {
     municipio: o.sede.municipio,
     tecnico: o.tecnico ? o.tecnico.nombre : null,
     fechaProgramada: o.fechaProgramada,
+    inicioReal: o.inicioReal ?? null,
+    finReal: o.finReal ?? null,
     valorCotizado: o.valorCotizado,
     descuentoValor: o.descuentoValor,
     totalFinal: o.totalFinal,
@@ -22,6 +24,7 @@ function snapshotOrden(o: OrdenListaDto) {
     saldoPendiente: o.saldoPendiente,
     observaciones: o.observaciones,
     observacionFinal: o.observacionFinal ?? null,
+    notaPago: o.notaPago ?? null,
     proximaVisita: o.proximaVisita,
   };
 }
@@ -112,6 +115,32 @@ export async function auditarEvidenciaSubida(
       tipo: evidencia.tipo,
       ruta: evidencia.ruta,
     },
+    ip,
+  });
+}
+
+export async function auditarEvidenciaEliminada(
+  actor: Actor,
+  orden: OrdenListaDto | null,
+  evidencia: { id: string; ordenId: string; tipo: string; ruta: string },
+  ip: string,
+) {
+  const etiqueta = orden ? `OS-${orden.numero}` : evidencia.ordenId;
+  await registrar({
+    usuarioId: actor.id,
+    usuarioRol: actor.rol,
+    accion: "ELIMINAR",
+    modulo: "ordenes",
+    entidadTipo: "OrdenServicio",
+    entidadId: orden?.id ?? evidencia.ordenId,
+    entidadEtiqueta: etiqueta,
+    resumen: `Eliminó evidencia (${evidencia.tipo}) de la cita ${etiqueta}`,
+    antes: {
+      evidenciaId: evidencia.id,
+      tipo: evidencia.tipo,
+      ruta: evidencia.ruta,
+    },
+    despues: null,
     ip,
   });
 }

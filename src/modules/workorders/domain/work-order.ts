@@ -7,11 +7,14 @@ import {
   type EstadoPagoOrdenDominio,
 } from "./order-status";
 import {
+  crearOrdenPortalRecord,
+  normalizarOrdenRecord,
   normalizarPagoInicial,
   validarMontosOrden,
   type ActualizarOrdenProps,
   type CrearOrdenProps,
   type OrdenRecord,
+  type UbicacionCampo,
 } from "./work-order-types";
 
 export {
@@ -20,6 +23,7 @@ export {
   type ActualizarOrdenProps,
   type CrearOrdenProps,
   type OrdenRecord,
+  type UbicacionCampo,
 } from "./work-order-types";
 
 /** Agregado de orden de servicio y su máquina de estados. */
@@ -66,6 +70,12 @@ export class OrdenServicio {
       fechaProgramada: fechaIso,
       inicioReal: null,
       finReal: null,
+      inicioLat: null,
+      inicioLng: null,
+      inicioPrecisionM: null,
+      finLat: null,
+      finLng: null,
+      finPrecisionM: null,
       valorCotizado,
       descuentoValor,
       cuponCodigo: cuponLimpio,
@@ -74,55 +84,19 @@ export class OrdenServicio {
       valorPagado,
       observaciones: input.observaciones?.trim() || null,
       observacionFinal: null,
+      notaPago: null,
       proximaVisita,
       ordenOrigenId: input.ordenOrigenId ?? null,
       createdAt: input.ahora.toISOString(),
     });
   }
 
-  static crearDesdePortal(input: {
-    id: string;
-    numero: number;
-    clienteId: string;
-    sedeId: string;
-    servicioId: string;
-    fechaPreferida: Date | null;
-    valorCotizado: number | null;
-    notas: string;
-    ahora: Date;
-  }): OrdenServicio {
-    const notasLimpias = input.notas.trim();
-    const observaciones = notasLimpias
-      ? `Solicitada desde el portal: ${notasLimpias}`
-      : "Solicitada desde el portal";
-
-    return new OrdenServicio({
-      id: input.id,
-      numero: input.numero,
-      clienteId: input.clienteId,
-      sedeId: input.sedeId,
-      servicioId: input.servicioId,
-      tecnicoId: null,
-      estado: "POR_CONFIRMAR",
-      fechaProgramada: input.fechaPreferida ? input.fechaPreferida.toISOString() : null,
-      inicioReal: null,
-      finReal: null,
-      valorCotizado: input.valorCotizado,
-      descuentoValor: 0,
-      cuponCodigo: null,
-      metodoPagoAcordado: null,
-      estadoPago: "PENDIENTE",
-      valorPagado: 0,
-      observaciones,
-      observacionFinal: null,
-      proximaVisita: null,
-      ordenOrigenId: null,
-      createdAt: input.ahora.toISOString(),
-    });
+  static crearDesdePortal(input: Parameters<typeof crearOrdenPortalRecord>[0]): OrdenServicio {
+    return new OrdenServicio(crearOrdenPortalRecord(input));
   }
 
   static restaurar(record: OrdenRecord): OrdenServicio {
-    return new OrdenServicio({ ...record });
+    return new OrdenServicio(normalizarOrdenRecord(record));
   }
 
   get id(): string {
@@ -279,20 +253,37 @@ export class OrdenServicio {
     }
   }
 
-  iniciar(ahora?: Date): void {
+  iniciar(ahora?: Date, ubicacion?: UbicacionCampo | null): void {
     assertTransicionValida(this.props.estado, "EN_EJECUCION");
     if (!this.props.tecnicoId) {
       throw new ValidationError("Debes asignar un técnico antes de iniciar la orden");
     }
     this.props.estado = "EN_EJECUCION";
     this.props.inicioReal = (ahora ?? new Date()).toISOString();
+    if (ubicacion) {
+      this.props.inicioLat = ubicacion.lat;
+      this.props.inicioLng = ubicacion.lng;
+      this.props.inicioPrecisionM = ubicacion.precisionM ?? null;
+    }
   }
 
-  finalizar(observacionFinal: string | null, frecuenciaRefuerzoDias: number | null, ahora: Date): void {
+  finalizar(
+    observacionFinal: string | null,
+    frecuenciaRefuerzoDias: number | null,
+    ahora: Date,
+    ubicacion?: UbicacionCampo | null,
+    notaPago?: string | null,
+  ): void {
     assertTransicionValida(this.props.estado, "COMPLETADA");
     this.props.estado = "COMPLETADA";
     this.props.finReal = ahora.toISOString();
     this.props.observacionFinal = observacionFinal?.trim() || null;
+    this.props.notaPago = notaPago?.trim().slice(0, 1000) || null;
+    if (ubicacion) {
+      this.props.finLat = ubicacion.lat;
+      this.props.finLng = ubicacion.lng;
+      this.props.finPrecisionM = ubicacion.precisionM ?? null;
+    }
     if (frecuenciaRefuerzoDias) {
       this.props.proximaVisita = sumarDias(ahora, frecuenciaRefuerzoDias).toISOString();
     }

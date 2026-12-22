@@ -86,4 +86,9 @@ export class PrismaEvidenciaRepository implements EvidenciaRepository {
     });
     return filas.map(aEntidad);
   }
+
+  async eliminar(id: string): Promise<void> {
+    if (!esUuidValido(id)) return;
+    await prisma.evidencia.deleteMany({ where: { publicId: id } });
+  }
 }

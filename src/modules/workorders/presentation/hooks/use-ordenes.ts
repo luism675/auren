@@ -10,6 +10,7 @@ import type {
   ReprogramarOrdenInput,
 } from "../../contracts";
 import {
+  deleteEvidenciaOrden,
   fetchClienteDetalle,
   fetchCobroOrden,
   fetchEvidenciasOrden,
@@ -69,6 +70,16 @@ export function useEvidenciasOrden(ordenId: string | null, enabled = true) {
     queryKey: ["ordenes", "evidencias", ordenId],
     queryFn: () => fetchEvidenciasOrden(ordenId!),
     enabled: Boolean(ordenId) && enabled,
+  });
+}
+
+export function useEliminarEvidenciaOrden(ordenId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (evidenciaId: string) => deleteEvidenciaOrden(ordenId, evidenciaId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["ordenes", "evidencias", ordenId] });
+    },
   });
 }
 

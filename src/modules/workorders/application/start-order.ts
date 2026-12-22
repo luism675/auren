@@ -36,7 +36,7 @@ export class IniciarOrden {
       throw new ValidationError("Ingresa una fecha y hora válida");
     }
 
-    orden.iniciar(fechaInicio);
+    orden.iniciar(fechaInicio, dto?.ubicacion ?? null);
     await this.repo.guardar(orden);
     return hidratarOrden(orden.toRecord(), this.deps);
   }

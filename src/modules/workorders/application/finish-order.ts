@@ -49,7 +49,13 @@ export class FinalizarOrden {
     }
 
     const servicio = await this.deps.servicios.obtener(orden.servicioId);
-    orden.finalizar(dto.observacionFinal ?? null, servicio?.frecuenciaRefuerzoDias ?? null, fechaFin);
+    orden.finalizar(
+      dto.observacionFinal ?? null,
+      servicio?.frecuenciaRefuerzoDias ?? null,
+      fechaFin,
+      dto.ubicacion ?? null,
+      dto.notaPago ?? null,
+    );
 
     await this.repo.guardar(orden);
 

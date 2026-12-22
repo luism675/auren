@@ -160,4 +160,33 @@ describe("FinalizarOrden", () => {
     expect(eventos).toHaveLength(1);
     expect(eventos[0]?.occurredAt).toEqual(new Date(fechaCampo));
   });
+
+  it("guarda coordenadas GPS de salida y notaPago recortada al finalizar", async () => {
+    const repo = new InMemoryOrdenRepository();
+    const orden = OrdenServicio.crear({
+      id: "ord-gps-fin", numero: 1004, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
+      tecnicoId: "tec-1", fechaProgramada: inicio, valorCotizado: 180000,
+      observaciones: null, frecuenciaRefuerzoDias: 90, ahora: inicio,
+    });
+    orden.iniciar(inicio, { lat: 6.2442, lng: -75.5812, precisionM: 15 });
+    await repo.guardar(orden);
+
+    const uc = new FinalizarOrden(repo, deps, clock, new InMemoryEventBus());
+    const res = await uc.ejecutar(
+      "ord-gps-fin",
+      {
+        observacionFinal: "Tratamiento finalizado",
+        notaPago: "  Cliente pagó por Nequi al número de la empresa  ",
+        ubicacion: { lat: 6.2445, lng: -75.5815, precisionM: 9 },
+      },
+      { id: "tec-1", rol: "TECNICO" },
+    );
+
+    expect(res.estado).toBe("COMPLETADA");
+    expect(res.finReal).toBe(fin.toISOString());
+    expect(res.finLat).toBe(6.2445);
+    expect(res.finLng).toBe(-75.5815);
+    expect(res.finPrecisionM).toBe(9);
+    expect(res.notaPago).toBe("Cliente pagó por Nequi al número de la empresa");
+  });
 });

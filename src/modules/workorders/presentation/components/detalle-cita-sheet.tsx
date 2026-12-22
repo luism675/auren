@@ -105,7 +105,11 @@ export function DetalleCitaSheet() {
                 <ResumenDetalleCita orden={citaSeleccionada} />
 
                 <Separator />
-                <GaleriaEvidenciasCita ordenId={citaSeleccionada.id} />
+                <GaleriaEvidenciasCita
+                  key={citaSeleccionada.id}
+                  ordenId={citaSeleccionada.id}
+                  puedeEliminar={citaSeleccionada.estado !== "CANCELADA"}
+                />
 
                 {mostrarCobro ? (
                   <>

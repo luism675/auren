@@ -6,6 +6,12 @@ import type {
   MetodoPagoOrdenDominio,
 } from "./order-status";
 
+export interface UbicacionCampo {
+  lat: number;
+  lng: number;
+  precisionM?: number | null;
+}
+
 export interface OrdenRecord {
   id: string;
   numero: number;
@@ -17,6 +23,12 @@ export interface OrdenRecord {
   fechaProgramada: string | null;
   inicioReal?: string | null;
   finReal?: string | null;
+  inicioLat?: number | null;
+  inicioLng?: number | null;
+  inicioPrecisionM?: number | null;
+  finLat?: number | null;
+  finLng?: number | null;
+  finPrecisionM?: number | null;
   valorCotizado: number | null;
   descuentoValor: number;
   cuponCodigo: string | null;
@@ -25,6 +37,7 @@ export interface OrdenRecord {
   valorPagado: number;
   observaciones: string | null;
   observacionFinal: string | null;
+  notaPago?: string | null;
   proximaVisita: string | null;
   ordenOrigenId?: string | null;
   createdAt: string;
@@ -132,4 +145,70 @@ export function normalizarPagoInicial(params: {
     throw new ValidationError("El abono debe ser mayor a 0 y menor al total final");
   }
   return valorPagadoEntrada;
+}
+
+/** Normaliza un registro reconstituido asegurando valores nulos por defecto. */
+export function normalizarOrdenRecord(record: OrdenRecord): OrdenRecord {
+  return {
+    ...record,
+    inicioReal: record.inicioReal ?? null,
+    finReal: record.finReal ?? null,
+    inicioLat: record.inicioLat ?? null,
+    inicioLng: record.inicioLng ?? null,
+    inicioPrecisionM: record.inicioPrecisionM ?? null,
+    finLat: record.finLat ?? null,
+    finLng: record.finLng ?? null,
+    finPrecisionM: record.finPrecisionM ?? null,
+    notaPago: record.notaPago ?? null,
+    ordenOrigenId: record.ordenOrigenId ?? null,
+  };
+}
+
+/** Construye el registro base para una solicitud creada desde el portal de clientes. */
+export function crearOrdenPortalRecord(input: {
+  id: string;
+  numero: number;
+  clienteId: string;
+  sedeId: string;
+  servicioId: string;
+  fechaPreferida: Date | null;
+  valorCotizado: number | null;
+  notas: string;
+  ahora: Date;
+}): OrdenRecord {
+  const notasLimpias = input.notas.trim();
+  const observaciones = notasLimpias
+    ? `Solicitada desde el portal: ${notasLimpias}`
+    : "Solicitada desde el portal";
+
+  return {
+    id: input.id,
+    numero: input.numero,
+    clienteId: input.clienteId,
+    sedeId: input.sedeId,
+    servicioId: input.servicioId,
+    tecnicoId: null,
+    estado: "POR_CONFIRMAR",
+    fechaProgramada: input.fechaPreferida ? input.fechaPreferida.toISOString() : null,
+    inicioReal: null,
+    finReal: null,
+    inicioLat: null,
+    inicioLng: null,
+    inicioPrecisionM: null,
+    finLat: null,
+    finLng: null,
+    finPrecisionM: null,
+    valorCotizado: input.valorCotizado,
+    descuentoValor: 0,
+    cuponCodigo: null,
+    metodoPagoAcordado: null,
+    estadoPago: "PENDIENTE",
+    valorPagado: 0,
+    observaciones,
+    observacionFinal: null,
+    notaPago: null,
+    proximaVisita: null,
+    ordenOrigenId: null,
+    createdAt: input.ahora.toISOString(),
+  };
 }

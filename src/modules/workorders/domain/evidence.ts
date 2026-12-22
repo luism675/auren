@@ -1,6 +1,6 @@
 import { ValidationError } from "@/shared/domain/errors";
 
-export type TipoEvidenciaDominio = "ANTES" | "DESPUES" | "OTRA";
+export type TipoEvidenciaDominio = "ANTES" | "DESPUES" | "PAGO" | "OTRA";
 
 export interface EvidenciaRecord {
   id: string;

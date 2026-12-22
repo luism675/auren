@@ -28,6 +28,12 @@ interface FilaOrdenPrisma {
   fechaProgramada: Date | null;
   inicioReal: Date | null;
   finReal: Date | null;
+  inicioLat: number | null;
+  inicioLng: number | null;
+  inicioPrecisionM: number | null;
+  finLat: number | null;
+  finLng: number | null;
+  finPrecisionM: number | null;
   valorCotizado: { toNumber(): number } | null;
   descuentoValor: { toNumber(): number };
   cuponCodigo: string | null;
@@ -36,6 +42,7 @@ interface FilaOrdenPrisma {
   valorPagado: { toNumber(): number };
   observaciones: string | null;
   observacionFinal: string | null;
+  notaPago: string | null;
   proximaVisita: Date | null;
   createdAt: Date;
   cliente: { publicId: string };
@@ -57,6 +64,12 @@ function aEntidad(fila: FilaOrdenPrisma): OrdenServicio {
     fechaProgramada: fila.fechaProgramada ? fila.fechaProgramada.toISOString() : null,
     inicioReal: fila.inicioReal ? fila.inicioReal.toISOString() : null,
     finReal: fila.finReal ? fila.finReal.toISOString() : null,
+    inicioLat: fila.inicioLat ?? null,
+    inicioLng: fila.inicioLng ?? null,
+    inicioPrecisionM: fila.inicioPrecisionM ?? null,
+    finLat: fila.finLat ?? null,
+    finLng: fila.finLng ?? null,
+    finPrecisionM: fila.finPrecisionM ?? null,
     valorCotizado: fila.valorCotizado ? fila.valorCotizado.toNumber() : null,
     descuentoValor: fila.descuentoValor.toNumber(),
     cuponCodigo: fila.cuponCodigo,
@@ -65,6 +78,7 @@ function aEntidad(fila: FilaOrdenPrisma): OrdenServicio {
     valorPagado: fila.valorPagado.toNumber(),
     observaciones: fila.observaciones,
     observacionFinal: fila.observacionFinal,
+    notaPago: fila.notaPago ?? null,
     proximaVisita: fila.proximaVisita ? fila.proximaVisita.toISOString() : null,
     ordenOrigenId: fila.ordenOrigen?.publicId ?? null,
     createdAt: fila.createdAt.toISOString(),
@@ -111,6 +125,12 @@ export class PrismaOrdenRepository implements OrdenRepository {
       fechaProgramada: r.fechaProgramada ? new Date(r.fechaProgramada) : null,
       inicioReal: r.inicioReal ? new Date(r.inicioReal) : null,
       finReal: r.finReal ? new Date(r.finReal) : null,
+      inicioLat: r.inicioLat ?? null,
+      inicioLng: r.inicioLng ?? null,
+      inicioPrecisionM: r.inicioPrecisionM ?? null,
+      finLat: r.finLat ?? null,
+      finLng: r.finLng ?? null,
+      finPrecisionM: r.finPrecisionM ?? null,
       valorCotizado: r.valorCotizado,
       descuentoValor: r.descuentoValor,
       cuponCodigo: r.cuponCodigo,
@@ -119,6 +139,7 @@ export class PrismaOrdenRepository implements OrdenRepository {
       valorPagado: r.valorPagado,
       observaciones: r.observaciones,
       observacionFinal: r.observacionFinal,
+      notaPago: r.notaPago ?? null,
       proximaVisita: r.proximaVisita ? new Date(r.proximaVisita) : null,
     };
 

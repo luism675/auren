@@ -11,6 +11,7 @@ import {
   CrearOrdenDesdePortalUseCase,
   type CrearOrdenDesdePortal,
 } from "./application/create-portal-order";
+import { EliminarEvidencia } from "./application/delete-evidence";
 import { FinalizarOrden, type OrdenFinalizadaEvent } from "./application/finish-order";
 import { ObtenerOrden } from "./application/get-order";
 import { hidratarOrden, type HidratacionOrdenDeps } from "./application/hydrate-order";
@@ -93,6 +94,7 @@ export function makeWorkorders() {
     cancelarOrden: new CancelarOrden(repo, deps),
     subirEvidencia: new SubirEvidencia(repo, evidenciasRepo, deps.usuarios, storage, ids, clock),
     listarEvidencias: new ListarEvidencias(repo, evidenciasRepo, deps.usuarios),
+    eliminarEvidencia: new EliminarEvidencia(repo, evidenciasRepo, storage),
   };
 }
 

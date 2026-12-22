@@ -106,6 +106,13 @@ export function fetchEvidenciasOrden(ordenId: string): Promise<EvidenciaDto[]> {
   return apiFetch<EvidenciaDto[]>(`/api/ordenes/${encodeURIComponent(ordenId)}/evidencias`);
 }
 
+export async function deleteEvidenciaOrden(ordenId: string, evidenciaId: string): Promise<void> {
+  await apiFetch<unknown>(
+    `/api/ordenes/${encodeURIComponent(ordenId)}/evidencias/${encodeURIComponent(evidenciaId)}`,
+    { method: "DELETE" },
+  );
+}
+
 export function fetchServiciosActivos(): Promise<ServicioDto[]> {
   return apiFetch<ServicioDto[]>("/api/servicios?activos=true");
 }

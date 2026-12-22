@@ -20,4 +20,8 @@ export class InMemoryEvidenciaRepository implements EvidenciaRepository {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map((record) => Evidencia.restaurar(record));
   }
+
+  async eliminar(id: string): Promise<void> {
+    this.items.delete(id);
+  }
 }

@@ -140,4 +140,30 @@ describe("IniciarOrden", () => {
     expect(res.estado).toBe("EN_EJECUCION");
     expect((await repo.buscarPorId("ord-offline"))?.toRecord().inicioReal).toBe(fechaCampo);
   });
+
+  it("persiste coordenadas GPS de llegada cuando se envían en ubicacion", async () => {
+    const repo = new InMemoryOrdenRepository();
+    await repo.guardar(
+      OrdenServicio.crear({
+        id: "ord-gps", numero: 1006, clienteId: "cli-1", sedeId: "sede-1", servicioId: "srv-1",
+        tecnicoId: "tec-1", fechaProgramada: ahora, valorCotizado: 150000,
+        observaciones: null, frecuenciaRefuerzoDias: 90, ahora,
+      }),
+    );
+
+    const uc = new IniciarOrden(repo, deps, clock);
+    const res = await uc.ejecutar(
+      "ord-gps",
+      { id: "tec-1", rol: "TECNICO" },
+      {
+        ubicacion: { lat: 6.244203, lng: -75.581212, precisionM: 12 },
+      },
+    );
+
+    expect(res.estado).toBe("EN_EJECUCION");
+    expect(res.inicioReal).toBe(ahora.toISOString());
+    expect(res.inicioLat).toBe(6.244203);
+    expect(res.inicioLng).toBe(-75.581212);
+    expect(res.inicioPrecisionM).toBe(12);
+  });
 });
