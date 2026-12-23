@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/infrastructure/prisma/client";
-import { normalizarRutaArchivo } from "@/shared/infrastructure/storage/internal-path";
+import { normalizarRutaArchivo, rutasGuardadas } from "@/shared/infrastructure/storage/internal-path";
 import { Evidencia, type TipoEvidenciaDominio } from "../domain/evidence";
 import type { EvidenciaRepository } from "../domain/evidence-repository";
 
@@ -73,6 +73,14 @@ export class PrismaEvidenciaRepository implements EvidenciaRepository {
     if (!esUuidValido(id)) return null;
     const fila = await prisma.evidencia.findUnique({
       where: { publicId: id },
+      include: INCLUDE_RELACIONES,
+    });
+    return fila ? aEntidad(fila) : null;
+  }
+
+  async buscarPorRuta(ruta: string): Promise<Evidencia | null> {
+    const fila = await prisma.evidencia.findFirst({
+      where: { ruta: { in: rutasGuardadas(ruta) } },
       include: INCLUDE_RELACIONES,
     });
     return fila ? aEntidad(fila) : null;

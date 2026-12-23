@@ -1,5 +1,6 @@
 import path from "node:path";
 import { getActor } from "@/modules/identity";
+import { makeVerificarAccesoEvidencia } from "@/modules/workorders";
 import { makeFileStorage } from "@/shared/infrastructure/storage/file-storage-factory";
 import { aRutaInterna } from "@/shared/infrastructure/storage/internal-path";
 
@@ -32,6 +33,8 @@ export async function GET(
     return new Response("Not Found", { status: 404 });
   }
 
+  const ruta = aRutaInterna(`${carpeta}/${archivo}`);
+
   if (esPrivada) {
     const actor = await getActor(req);
     if (!actor) {
@@ -46,6 +49,12 @@ export async function GET(
         { status: 403 },
       );
     }
+    if (carpeta === "evidencias" && !(await makeVerificarAccesoEvidencia().ejecutar(ruta, actor))) {
+      return Response.json(
+        { error: { code: "FORBIDDEN", message: "Sin permisos para ver esta evidencia" } },
+        { status: 403 },
+      );
+    }
   }
 
   const ext = path.extname(archivo).toLowerCase();
@@ -54,7 +63,7 @@ export async function GET(
     return new Response("Not Found", { status: 404 });
   }
 
-  const contenido = await makeFileStorage().leer(aRutaInterna(`${carpeta}/${archivo}`));
+  const contenido = await makeFileStorage().leer(ruta);
   if (!contenido) {
     return new Response("Not Found", { status: 404 });
   }

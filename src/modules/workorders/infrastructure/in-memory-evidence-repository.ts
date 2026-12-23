@@ -14,6 +14,11 @@ export class InMemoryEvidenciaRepository implements EvidenciaRepository {
     return match ? Evidencia.restaurar(match) : null;
   }
 
+  async buscarPorRuta(ruta: string): Promise<Evidencia | null> {
+    const match = [...this.items.values()].find((item) => item.ruta === ruta);
+    return match ? Evidencia.restaurar(match) : null;
+  }
+
   async listarPorOrden(ordenId: string): Promise<Evidencia[]> {
     return [...this.items.values()]
       .filter((item) => item.ordenId === ordenId)

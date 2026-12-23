@@ -8,6 +8,7 @@ import { PrismaTransactionRunner } from "@/shared/infrastructure/prisma/prisma-t
 import { makeFileStorage } from "@/shared/infrastructure/storage/file-storage-factory";
 import { CancelarOrden } from "./application/cancel-order";
 import { CrearOrden } from "./application/create-order";
+import { VerificarAccesoEvidencia } from "./application/check-evidence-access";
 import {
   CrearOrdenDesdePortalUseCase,
   type CrearOrdenDesdePortal,
@@ -94,6 +95,11 @@ export function makeOrdenesQuery(): OrdenesQuery {
     },
     obtenerEstadisticas: (rango) => estadisticas.ejecutar(rango),
   };
+}
+
+/** Fábrica de la comprobación de acceso a los archivos de evidencias. */
+export function makeVerificarAccesoEvidencia(): VerificarAccesoEvidencia {
+  return new VerificarAccesoEvidencia(new PrismaOrdenRepository(), new PrismaEvidenciaRepository());
 }
 
 /** Fábrica del puerto de comando para crear órdenes desde el portal del cliente. */

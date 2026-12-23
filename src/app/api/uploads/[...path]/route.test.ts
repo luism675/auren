@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const getActor = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/identity", () => ({ getActor }));
 
+const verificarAcceso = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/workorders", () => ({
+  makeVerificarAccesoEvidencia: () => ({ ejecutar: verificarAcceso }),
+}));
+
 import { GET } from "./route";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -45,6 +50,18 @@ describe("GET /api/uploads/[...path] con Supabase", () => {
     expect(res.headers.get("Content-Type")).toBe("image/png");
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("sirve una evidencia solo si el actor tiene acceso a su orden", async () => {
+    const tecnico = { id: "t1", rol: "TECNICO" };
+    getActor.mockResolvedValue(tecnico);
+    verificarAcceso.mockResolvedValueOnce(false);
+    expect((await pedir("evidencias", "a.png")).status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    verificarAcceso.mockResolvedValueOnce(true);
+    expect((await pedir("evidencias", "a.png")).status).toBe(200);
+    expect(verificarAcceso).toHaveBeenLastCalledWith("/api/uploads/evidencias/a.png", tecnico);
   });
 
   it("sirve el logo sin sesión", async () => {
