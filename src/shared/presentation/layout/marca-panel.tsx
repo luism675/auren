@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import { ShieldCheck } from "lucide-react";
+import { LogoAuren } from "./logo-auren";
 
 export interface MarcaEmpresaPanel {
   nombre: string;
@@ -33,7 +33,7 @@ export function MarcaPanel({
             className="h-full w-full object-contain bg-white p-0.5"
           />
         ) : (
-          <ShieldCheck className={compacta ? "h-4 w-4" : "h-5 w-5"} />
+          <LogoAuren className={compacta ? "h-5 w-5" : "h-6 w-6"} />
         )}
       </span>
       <div className="min-w-0">

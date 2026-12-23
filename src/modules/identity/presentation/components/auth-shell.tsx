@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Check, ShieldCheck } from "lucide-react";
+import { Check } from "lucide-react";
+import { LogoAuren } from "@/shared/presentation/layout/logo-auren";
 import {
   Card,
   CardContent,
@@ -32,8 +33,8 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
       >
         <div className="space-y-8">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/12 text-highlight">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/12 text-primary-foreground">
+              <LogoAuren className="h-7 w-7" />
             </span>
             <div className="min-w-0">
               <p className="text-base font-semibold tracking-[-0.01em] text-primary-foreground">
@@ -56,7 +57,10 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
 
           <ul className="space-y-3.5 pt-2">
             {BENEFICIOS.map((beneficio) => (
-              <li key={beneficio} className="flex items-start gap-3 text-sm text-primary-foreground/90">
+              <li
+                key={beneficio}
+                className="flex items-start gap-3 text-sm text-primary-foreground/90"
+              >
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-foreground/12 text-highlight">
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
@@ -75,15 +79,13 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
         <div className="my-auto w-full max-w-md">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-card">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              <LogoAuren className="h-7 w-7" />
             </span>
             <div className="min-w-0">
               <p className="text-base font-semibold tracking-[-0.01em] text-foreground">
                 Auren Control
               </p>
-              <p className="text-xs text-muted-foreground">
-                Gestión para empresas de fumigación
-              </p>
+              <p className="text-xs text-muted-foreground">Gestión para empresas de fumigación</p>
             </div>
           </div>
 
