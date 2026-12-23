@@ -6,9 +6,11 @@ import { ImageIcon, Plus, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import {
   subirFacturaSchema,
+  TIPOS_IMAGEN_FACTURA,
   type MovimientoCajaDto,
   type SubirFacturaInput,
 } from "../../contracts";
+import type { ImagenFactura } from "../api-client";
 import { useSubirFacturaFoto } from "../hooks/use-cobros";
 export { FacturaFotoExistente } from "./galeria-comprobantes-factura";
 import { mapearErrorApiCobros } from "../lib/formato-contabilidad";
@@ -26,12 +28,11 @@ const CAMPOS_FACTURA_FOTO = new Set(["facturaRuta", "facturas"]);
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_IMAGENES_POR_ENVIO = 10;
-const TIPOS_PERMITIDOS = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
+const TIPOS_PERMITIDOS: readonly string[] = TIPOS_IMAGEN_FACTURA;
 
-interface ImagenPendiente {
+interface ImagenPendiente extends ImagenFactura {
   id: string;
   nombre: string;
-  dataUrl: string;
 }
 
 function archivoADataUrl(file: File): Promise<string> {
@@ -87,6 +88,7 @@ export function FormularioSubirFacturaFoto({
       nuevas.push({
         id: globalThis.crypto.randomUUID(),
         nombre: file.name,
+        archivo: file,
         dataUrl,
       });
     }
@@ -127,7 +129,7 @@ export function FormularioSubirFacturaFoto({
     try {
       await subirFactura.mutateAsync({
         id: movimiento.cobroId ?? movimiento.id,
-        input: { facturas: pendientes.map((p) => p.dataUrl) },
+        imagenes: pendientes,
       });
       reset({ facturas: [] });
       setPendientes([]);

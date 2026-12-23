@@ -1,10 +1,10 @@
-import type { FileStorage } from "@/shared/application/file-storage";
+import type { FileStorage, SubidaDirectaStorage } from "@/shared/application/file-storage";
 import { BUCKET_POR_DEFECTO } from "./internal-path";
 import { LocalFileStorage } from "./local-file-storage";
 import { SupabaseFileStorage } from "./supabase-file-storage";
 
 /** Devuelve el adaptador según STORAGE_DRIVER; falla si la configuración está incompleta. */
-export function makeFileStorage(): FileStorage {
+export function makeFileStorage(): FileStorage & SubidaDirectaStorage {
   const driver = process.env.STORAGE_DRIVER?.trim().toLowerCase() || "local";
 
   if (driver === "local") {

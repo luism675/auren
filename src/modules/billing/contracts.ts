@@ -162,6 +162,21 @@ export const subirFacturaSchema = z
     { message: "Selecciona al menos una imagen", path: ["facturaRuta"] },
   );
 
+export const TIPOS_IMAGEN_FACTURA = ["image/png", "image/jpeg", "image/webp"] as const;
+
+export const prepararFacturasSchema = z.object({
+  tipos: z
+    .array(z.enum(TIPOS_IMAGEN_FACTURA))
+    .min(1, "Selecciona al menos una imagen")
+    .max(10, "Máximo 10 imágenes por envío"),
+});
+
+/** `null` cuando el almacenamiento no admite subida directa y las imágenes van en la petición. */
+export interface SubidasFacturaDto {
+  subidas: { ruta: string; url: string }[] | null;
+}
+
+export type PrepararFacturasDto = z.output<typeof prepararFacturasSchema>;
 export type RegistrarPagoInput = z.input<typeof registrarPagoSchema>;
 export type RegistrarPagoDto = z.output<typeof registrarPagoSchema>;
 export type ActualizarFacturaInput = z.input<typeof actualizarFacturaSchema>;

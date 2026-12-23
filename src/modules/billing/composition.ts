@@ -8,6 +8,7 @@ import { CrearCobroAlFinalizarOrden } from "./application/create-charge-on-order
 import { ObtenerMovimientoCaja } from "./application/get-charge";
 import { ObtenerCobroPorOrden } from "./application/get-charge-by-order";
 import { ListarMovimientosCaja } from "./application/list-cashflow";
+import { PrepararSubidaFacturas } from "./application/prepare-invoice-uploads";
 import { RegistrarPago } from "./application/record-payment";
 import { EliminarFacturaFoto } from "./application/remove-invoice-photo";
 import { ActualizarNumeroFactura } from "./application/update-invoice";
@@ -50,6 +51,7 @@ export function makeBilling() {
     obtenerCobroPorOrden: new ObtenerCobroPorOrden(repo),
     registrarPago: new RegistrarPago(repo, clock),
     actualizarNumeroFactura: new ActualizarNumeroFactura(repo),
+    prepararSubidaFacturas: new PrepararSubidaFacturas(repo, makeFileStorage()),
     subirFacturaFoto: new SubirFacturaFoto(repo, makeFileStorage()),
     eliminarFacturaFoto: new EliminarFacturaFoto(repo, makeFileStorage()),
   };

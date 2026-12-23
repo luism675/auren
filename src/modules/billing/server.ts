@@ -10,6 +10,7 @@ import {
   ESTADOS_CAJA,
   METODOS_PAGO,
   type MovimientoCajaDto,
+  prepararFacturasSchema,
   type RegistrarPagoDto,
   registrarPagoSchema,
   subirFacturaSchema,
@@ -145,6 +146,16 @@ export const cobroPago = {
       ip: extractClientIp(req),
     });
     return json(actualizado);
+  }),
+};
+
+/** Paso previo a `cobroFacturaFoto.POST`: firma las subidas, no modifica el cobro. */
+export const cobroFacturaSubidas = {
+  POST: handle(async (req, ctx) => {
+    const actor = await requireRole(req, ["ADMIN", "ASESOR"]);
+    const { id } = idParamSchema.parse(await ctx.params);
+    const dto = prepararFacturasSchema.parse(await readJson(req));
+    return json(await makeBilling().prepararSubidaFacturas.ejecutar(id, dto, actor));
   }),
 };
 

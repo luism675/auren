@@ -7,7 +7,6 @@ import type {
   FiltrosCaja,
   MovimientoCajaDto,
   RegistrarPagoInput,
-  SubirFacturaInput,
 } from "../../contracts";
 import {
   deleteFacturaFoto,
@@ -15,7 +14,8 @@ import {
   fetchCobros,
   patchActualizarFactura,
   postRegistrarPago,
-  postSubirFacturaFoto,
+  subirFacturas,
+  type ImagenFactura,
 } from "../api-client";
 
 export function useCobros(filtros: FiltrosCaja, paginacion: Paginacion) {
@@ -64,8 +64,8 @@ export function useActualizarFactura() {
 export function useSubirFacturaFoto() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: SubirFacturaInput }) =>
-      postSubirFacturaFoto(id, input),
+    mutationFn: ({ id, imagenes }: { id: string; imagenes: ImagenFactura[] }) =>
+      subirFacturas(id, imagenes),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["cobros"] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });

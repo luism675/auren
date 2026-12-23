@@ -1,6 +1,6 @@
 import type { Actor } from "@/shared/application/actor";
 import type { FileStorage } from "@/shared/application/file-storage";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/shared/domain/errors";
+import { ValidationError } from "@/shared/domain/errors";
 import {
   esImagenFacturaValida,
   type MovimientoCajaDto,
@@ -8,6 +8,7 @@ import {
 } from "../contracts";
 import type { CobroRepository } from "../domain/charge-repository";
 import { aMovimientoCajaDto } from "./charge-mapper";
+import { buscarCobroParaFactura } from "./find-charge-for-invoice";
 
 export class SubirFacturaFoto {
   constructor(
@@ -16,18 +17,7 @@ export class SubirFacturaFoto {
   ) {}
 
   async ejecutar(id: string, dto: SubirFacturaDto, actor: Actor): Promise<MovimientoCajaDto> {
-    if (actor.rol !== "ADMIN" && actor.rol !== "ASESOR") {
-      throw new ForbiddenError("No tienes permisos para subir la factura");
-    }
-
-    const cobro = await this.repo.buscarPorIdentificador(id);
-    if (!cobro) {
-      throw new NotFoundError("No encontramos el cobro indicado");
-    }
-
-    if (cobro.estadoCaja === "COTIZADO") {
-      throw new ValidationError("Aún no existe un cobro emitido para asignar factura");
-    }
+    const cobro = await buscarCobroParaFactura(this.repo, id, actor);
 
     const entradas =
       dto.facturas && dto.facturas.length > 0

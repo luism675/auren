@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { FileStorage } from "@/shared/application/file-storage";
+import type { FileStorage, SubidaDirectaStorage } from "@/shared/application/file-storage";
 import { aRutaInterna, claveDesdeRuta } from "./internal-path";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -15,6 +15,13 @@ const EXT_POR_SUBTIPO: Record<string, string> = {
   webp: "webp",
   "svg+xml": "svg",
 };
+
+/** Extensión de archivo para un tipo MIME de imagen soportado. */
+export function extensionDeImagen(mimeType: string): string {
+  const ext = EXT_POR_SUBTIPO[mimeType.toLowerCase().replace(/^image\//, "")];
+  if (!ext) throw new StorageValidationError("Tipo de imagen no soportado");
+  return ext;
+}
 
 export interface ParsedImageData {
   carpeta: string;
@@ -58,7 +65,7 @@ export function parseImageDataUrl(carpeta: string, dataUrl: string): ParsedImage
 }
 
 /** Almacenamiento de archivos en disco local servido mediante `/api/uploads/`. */
-export class LocalFileStorage implements FileStorage {
+export class LocalFileStorage implements FileStorage, SubidaDirectaStorage {
   private readonly baseDir: string;
 
   constructor(baseDir = process.env.LOCAL_STORAGE_DIR ?? "./.uploads") {
@@ -76,6 +83,10 @@ export class LocalFileStorage implements FileStorage {
     await writeFile(target, buffer);
 
     return aRutaInterna(`${dirName}/${filename}`);
+  }
+
+  async prepararSubida(): Promise<null> {
+    return null;
   }
 
   async leer(ruta: string): Promise<Uint8Array | null> {

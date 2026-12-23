@@ -6,6 +6,7 @@ import type {
   FiltrosCaja,
   MovimientoCajaDto,
   RegistrarPagoInput,
+  SubidasFacturaDto,
   SubirFacturaInput,
 } from "../contracts";
 
@@ -49,7 +50,42 @@ export function patchActualizarFactura(
   });
 }
 
-export function postSubirFacturaFoto(
+export interface ImagenFactura {
+  archivo: File;
+  dataUrl: string;
+}
+
+/**
+ * Sube las imágenes directo al almacenamiento y luego las asocia al cobro en una sola petición.
+ * Así no cuentan para el límite de 4,5 MB por petición de Vercel.
+ */
+export async function subirFacturas(
+  id: string,
+  imagenes: ImagenFactura[],
+): Promise<MovimientoCajaDto> {
+  const { subidas } = await apiFetch<SubidasFacturaDto>(`/api/cobros/${id}/factura-foto/subidas`, {
+    method: "POST",
+    body: { tipos: imagenes.map(({ archivo }) => archivo.type) },
+  });
+  if (!subidas) {
+    return postSubirFacturaFoto(id, { facturas: imagenes.map(({ dataUrl }) => dataUrl) });
+  }
+
+  await Promise.all(
+    subidas.map(async ({ url }, i) => {
+      const { archivo } = imagenes[i]!;
+      const res = await fetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": archivo.type },
+        body: archivo,
+      });
+      if (!res.ok) throw new Error(`No se pudo subir ${archivo.name} (${res.status})`);
+    }),
+  );
+  return postSubirFacturaFoto(id, { facturas: subidas.map(({ ruta }) => ruta) });
+}
+
+function postSubirFacturaFoto(
   id: string,
   input: SubirFacturaInput,
 ): Promise<MovimientoCajaDto> {

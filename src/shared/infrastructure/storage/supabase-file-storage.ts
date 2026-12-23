@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { FileStorage } from "@/shared/application/file-storage";
+import type {
+  FileStorage,
+  SubidaDirecta,
+  SubidaDirectaStorage,
+} from "@/shared/application/file-storage";
 import { aRutaInterna, claveDesdeRuta, traducirUrlPublica } from "./internal-path";
-import { parseImageDataUrl } from "./local-file-storage";
+import { extensionDeImagen, parseImageDataUrl } from "./local-file-storage";
 
 export interface SupabaseStorageConfig {
   url: string;
@@ -10,7 +14,7 @@ export interface SupabaseStorageConfig {
 }
 
 /** Adaptador de almacenamiento hacia Supabase Storage vía REST API con service role. */
-export class SupabaseFileStorage implements FileStorage {
+export class SupabaseFileStorage implements FileStorage, SubidaDirectaStorage {
   private readonly baseUrl: string;
   private readonly serviceRoleKey: string;
   private readonly bucket: string;
@@ -41,6 +45,20 @@ export class SupabaseFileStorage implements FileStorage {
     }
 
     return aRutaInterna(key);
+  }
+
+  /** El tamaño y el tipo real los limita el bucket: la firma solo fija la ruta. */
+  async prepararSubida(carpeta: string, mimeType: string): Promise<SubidaDirecta> {
+    const key = `${carpeta}/${randomUUID()}.${extensionDeImagen(mimeType)}`;
+    const res = await fetch(
+      `${this.baseUrl}/storage/v1/object/upload/sign/${this.bucket}/${key}`,
+      { method: "POST", headers: this.credenciales() },
+    );
+    if (!res.ok) {
+      throw new Error(`Error al preparar la subida en Supabase Storage (${res.status})`);
+    }
+    const { url } = (await res.json()) as { url: string };
+    return { ruta: aRutaInterna(key), url: `${this.baseUrl}/storage/v1${url}` };
   }
 
   async leer(ruta: string): Promise<Uint8Array | null> {

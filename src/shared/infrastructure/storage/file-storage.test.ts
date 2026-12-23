@@ -168,3 +168,30 @@ describe("configuración", () => {
     expect(normalizarRutaArchivo(PUBLICA)).toBe(PUBLICA);
   });
 });
+
+describe("subida directa", () => {
+  it("Supabase firma una ruta propia y el disco local no la admite", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      const ruta = String(url).split("/storage/v1")[1];
+      return Response.json({ url: `${ruta}?token=abc` });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const supabase = new SupabaseFileStorage({
+        url: "https://x.supabase.co",
+        serviceRoleKey: "clave",
+        bucket: "evidencias",
+      });
+      const { ruta, url } = await supabase.prepararSubida("facturas", "image/jpeg");
+      expect(ruta).toMatch(/^\/api\/uploads\/facturas\/[0-9a-f-]+\.jpg$/);
+      const clave = ruta.replace("/api/uploads/", "");
+      expect(url).toBe(
+        `https://x.supabase.co/storage/v1/object/upload/sign/evidencias/${clave}?token=abc`,
+      );
+      expect(url).not.toContain("clave");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(await new LocalFileStorage().prepararSubida()).toBeNull();
+  });
+});
