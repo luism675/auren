@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { Search, X } from "lucide-react";
+import { Search, UserRound, X } from "lucide-react";
 import { Select } from "@/shared/presentation/ui/select";
 import { cn } from "@/shared/presentation/ui/utils";
 import { FILTROS_ESTADO } from "../lib/citas-context";
@@ -17,8 +17,8 @@ export function BarraFiltrosCitas() {
   const searchInputId = useId();
   const tecnicoSelectId = useId();
   const {
-    state: { busqueda, estado, tecnicoId, tecnicos, hayFiltros },
-    actions: { setBusqueda, setEstado, setTecnicoId, limpiarFiltros },
+    state: { busqueda, estado, tecnicoId, tecnicos, hayFiltros, solicitadasPorCliente, resumen },
+    actions: { setBusqueda, setEstado, setTecnicoId, toggleSolicitadasPorCliente, limpiarFiltros },
   } = useCitas();
 
   return (
@@ -92,9 +92,32 @@ export function BarraFiltrosCitas() {
 
       <div
         role="group"
-        aria-label="Filtrar por estado"
+        aria-label="Filtrar por origen y estado"
         className="flex flex-wrap items-center gap-1.5"
       >
+        <button
+          type="button"
+          aria-pressed={solicitadasPorCliente}
+          onClick={toggleSolicitadasPorCliente}
+          className={cn(
+            "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium",
+            "transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+            "active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            solicitadasPorCliente
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-info/30 bg-info-soft text-info hover:border-info/60",
+          )}
+        >
+          <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Pedidas por clientes</span>
+          {resumen?.solicitudesClientes ? (
+            <span className="tabular-nums">
+              {resumen.solicitudesClientes}
+              <span className="sr-only"> por confirmar</span>
+            </span>
+          ) : null}
+        </button>
+        <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         {FILTROS_ESTADO.map((opcion) => {
           const activo = estado === opcion.value;
           return (

@@ -36,6 +36,7 @@ const WORST_ITEMS: OrdenListaDto[] = [
     saldoPendiente: 7345678,
     observaciones: LONG_OBSERVACIONES,
     proximaVisita: isoAtBogotaOffset(30, 9, 0),
+    solicitadaPorCliente: false,
     createdAt: isoAtBogotaOffset(-3, 10, 0),
     cliente: { id: "cli-w1", nombre: "Aleksandra Wiśniewska-Kowalczyk", telefono: "3001234567" },
     sede: {
@@ -66,6 +67,7 @@ const WORST_ITEMS: OrdenListaDto[] = [
     saldoPendiente: 350000,
     observaciones: "<script>alert(1)</script> &amp; **urgente**",
     proximaVisita: null,
+    solicitadaPorCliente: false,
     createdAt: isoAtBogotaOffset(-2, 11, 0),
     cliente: { id: "cli-w2", nombre: "Christopher Alexander Montgomery III", telefono: "3109876543" },
     sede: { id: "sede-w2", nombre: null, direccion: "Calle 100 # 19-61", municipio: "Bogotá D.C.", linkMaps: null },
@@ -87,6 +89,7 @@ const WORST_ITEMS: OrdenListaDto[] = [
     saldoPendiente: null,
     observaciones: "Línea uno\nLínea dos\nLínea tres",
     proximaVisita: null,
+    solicitadaPorCliente: false,
     createdAt: isoAtBogotaOffset(-1, 8, 0),
     cliente: { id: "cli-w3", nombre: "Đặng Thị Ngọc Hân", telefono: "3205550199" },
     sede: { id: "sede-w3", nombre: "Planta Alimentos", direccion: "Autopista Sur Km 12", municipio: "Itagüí", linkMaps: null },
@@ -108,6 +111,7 @@ const WORST_ITEMS: OrdenListaDto[] = [
     saldoPendiente: 0,
     observaciones: null,
     proximaVisita: isoAtBogotaOffset(90, 10, 0),
+    solicitadaPorCliente: false,
     createdAt: isoAtBogotaOffset(-4, 15, 0),
     cliente: { id: "cli-w4", nombre: "王秀英", telefono: "3154443322" },
     sede: { id: "sede-w4", nombre: "Local 102", direccion: "Av. El Poblado # 10-20", municipio: "Medellín", linkMaps: null },
@@ -129,6 +133,7 @@ const WORST_ITEMS: OrdenListaDto[] = [
     saldoPendiente: 0,
     observaciones: "",
     proximaVisita: null,
+    solicitadaPorCliente: false,
     createdAt: isoAtBogotaOffset(-5, 9, 0),
     cliente: { id: "cli-w5", nombre: "نور الهدى عبد الرحمن", telefono: "3012223344" },
     sede: { id: "sede-w5", nombre: "Sede Principal", direccion: "Calle 72 # 10-07", municipio: "Bogotá D.C.", linkMaps: null },
@@ -150,6 +155,7 @@ const WORST_ITEMS: OrdenListaDto[] = [
     saldoPendiente: 95000,
     observaciones: "Cancelada por lluvia",
     proximaVisita: null,
+    solicitadaPorCliente: false,
     createdAt: isoAtBogotaOffset(-1, 14, 0),
     cliente: { id: "cli-w6", nombre: "J", telefono: "3000000000" },
     sede: { id: "sede-w6", nombre: null, direccion: "Cra 7 # 1-1", municipio: "Cali", linkMaps: null },
@@ -171,6 +177,7 @@ const WORST_ITEMS: OrdenListaDto[] = [
     saldoPendiente: 150000,
     observaciones: null,
     proximaVisita: null,
+    solicitadaPorCliente: false,
     createdAt: isoAtBogotaOffset(0, 8, 0),
     cliente: { id: "cli-w7", nombre: "María José de la Cruz y Fernández", telefono: "3128889900" },
     sede: { id: "sede-w7", nombre: "Casa Campestre", direccion: "Vereda El Retiro Km 4", municipio: "El Retiro", linkMaps: null },
@@ -209,7 +216,7 @@ export function getCalendarioFixture(
       ordenes: {
         items: [],
         total: 0,
-        resumen: { hoy: 0, porConfirmar: 0, confirmadas: 0, enEjecucion: 0, valorCotizadoTotal: 0 },
+        resumen: { hoy: 0, porConfirmar: 0, solicitudesClientes: 0, confirmadas: 0, enEjecucion: 0, valorCotizadoTotal: 0 },
       },
       tecnicos: [],
     };
@@ -219,7 +226,7 @@ export function getCalendarioFixture(
       ordenes: {
         items: [WORST_ITEMS[0]!, WORST_ITEMS[6]!],
         total: 2,
-        resumen: { hoy: 1, porConfirmar: 1, confirmadas: 1, enEjecucion: 0, valorCotizadoTotal: 12495678 },
+        resumen: { hoy: 1, porConfirmar: 1, solicitudesClientes: 0, confirmadas: 1, enEjecucion: 0, valorCotizadoTotal: 12495678 },
       },
       tecnicos: [WORST_CASE_TECNICOS[0]!],
     };
@@ -230,7 +237,7 @@ export function getCalendarioFixture(
       ordenes: {
         items,
         total: items.length,
-        resumen: { hoy: 38, porConfirmar: 175, confirmadas: 175, enEjecucion: 175, valorCotizadoTotal: 350000000 },
+        resumen: { hoy: 38, porConfirmar: 175, solicitudesClientes: 0, confirmadas: 175, enEjecucion: 175, valorCotizadoTotal: 350000000 },
       },
       tecnicos: WORST_CASE_TECNICOS,
     };
@@ -239,7 +246,7 @@ export function getCalendarioFixture(
     ordenes: {
       items: WORST_ITEMS,
       total: WORST_ITEMS.length,
-      resumen: { hoy: 5, porConfirmar: 2, confirmadas: 1, enEjecucion: 1, valorCotizadoTotal: 13340678 },
+      resumen: { hoy: 5, porConfirmar: 2, solicitudesClientes: 0, confirmadas: 1, enEjecucion: 1, valorCotizadoTotal: 13340678 },
     },
     tecnicos: WORST_CASE_TECNICOS,
   };

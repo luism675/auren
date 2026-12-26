@@ -36,6 +36,7 @@ export interface PortalOrdenCommand {
     servicioId: string;
     fechaPreferida: string | null;
     notas: string;
+    ordenOrigenId: string | null;
   }): Promise<{ ordenId: string; ordenNumero: number }>;
 }
 

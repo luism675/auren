@@ -228,6 +228,8 @@ export interface OrdenListaDto {
   notaPago?: string | null;
   proximaVisita: string | null;
   ordenOrigenId?: string | null;
+  /** La pidió el cliente desde el portal. */
+  solicitadaPorCliente: boolean;
   createdAt: string;
   cliente: {
     id: string;
@@ -257,6 +259,7 @@ export interface OrdenesListResponse {
   resumen: {
     hoy: number;
     porConfirmar: number;
+    solicitudesClientes: number;
     confirmadas: number;
     enEjecucion: number;
     valorCotizadoTotal: number;
@@ -294,4 +297,5 @@ export interface FiltrosOrdenes {
   estado?: EstadoOrden | "TODOS";
   tecnicoId?: string;
   soloHoy?: boolean;
+  solicitadasPorCliente?: boolean;
 }

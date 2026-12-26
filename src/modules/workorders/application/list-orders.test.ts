@@ -73,10 +73,24 @@ describe("ListarOrdenes", () => {
     expect(resumen).toEqual({
       hoy: 2,
       porConfirmar: 1,
+      solicitudesClientes: 0,
       confirmadas: 1,
       enEjecucion: 0,
       valorCotizadoTotal: 200000,
     });
+  });
+
+  it("separa las que pidió el cliente y cuenta las que siguen por confirmar", async () => {
+    const uc = await crearCaso([
+      { estado: "POR_CONFIRMAR" },
+      { estado: "POR_CONFIRMAR", solicitadaPorCliente: true },
+      { estado: "CONFIRMADA", solicitadaPorCliente: true },
+    ]);
+
+    const vista = await uc.ejecutar({ ...PAGINA, solicitadasPorCliente: true }, ADMIN);
+    expect(vista.items.map((o) => o.id)).toEqual(["o-3", "o-2"]);
+    expect(vista.items.every((o) => o.solicitadaPorCliente)).toBe(true);
+    expect(vista.resumen.solicitudesClientes).toBe(1);
   });
 
   it("limita soloHoy al día calendario de Bogotá", async () => {

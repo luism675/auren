@@ -87,6 +87,7 @@ export class OrdenServicio {
       notaPago: null,
       proximaVisita,
       ordenOrigenId: input.ordenOrigenId ?? null,
+      solicitadaPorCliente: false,
       createdAt: input.ahora.toISOString(),
     });
   }

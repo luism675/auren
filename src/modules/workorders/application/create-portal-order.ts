@@ -12,6 +12,8 @@ export interface CrearOrdenDesdePortalInput {
   servicioId: string;
   fechaPreferida: string | null;
   notas: string;
+  /** Orden cuyo refuerzo recomendado acepta el cliente. */
+  ordenOrigenId?: string | null;
 }
 
 export interface CrearOrdenDesdePortalResult {
@@ -62,6 +64,7 @@ export class CrearOrdenDesdePortalUseCase implements CrearOrdenDesdePortal {
       fechaPreferida,
       valorCotizado: null,
       notas: input.notas,
+      ordenOrigenId: input.ordenOrigenId ?? null,
       ahora: this.clock.ahora(),
     });
 

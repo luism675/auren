@@ -42,6 +42,7 @@ export function CitasProvider({ children }: { children: ReactNode }) {
   const [estado, setEstadoState] = useState<EstadoOrden | "TODOS">("TODOS");
   const [tecnicoId, setTecnicoIdState] = useState("");
   const [soloHoy, setSoloHoy] = useState(false);
+  const [solicitadasPorCliente, setSolicitadasPorCliente] = useState(false);
   const [pagina, setPagina] = useState(1);
 
   const [prevCitaIdUrl, setPrevCitaIdUrl] = useState<string | null>(citaIdUrl);
@@ -68,17 +69,19 @@ export function CitasProvider({ children }: { children: ReactNode }) {
       estado,
       tecnicoId: tecnicoId || undefined,
       soloHoy,
+      solicitadasPorCliente,
       pagina,
       porPagina: POR_PAGINA_DEFECTO,
     }),
-    [busquedaDebounced, estado, tecnicoId, soloHoy, pagina],
+    [busquedaDebounced, estado, tecnicoId, soloHoy, solicitadasPorCliente, pagina],
   );
 
   const hayFiltros = Boolean(
     filtros.q ||
       (filtros.estado && filtros.estado !== "TODOS") ||
       filtros.tecnicoId ||
-      filtros.soloHoy,
+      filtros.soloHoy ||
+      filtros.solicitadasPorCliente,
   );
 
   const { data, isLoading, isFetching, isPlaceholderData, isError, error, refetch } =
@@ -121,12 +124,20 @@ export function CitasProvider({ children }: { children: ReactNode }) {
     setPagina(1);
   }, []);
 
+  // Al activarlo muestra las que esperan respuesta; el estado se puede cambiar después.
+  const toggleSolicitadasPorCliente = useCallback(() => {
+    setSolicitadasPorCliente(!solicitadasPorCliente);
+    setEstadoState(solicitadasPorCliente ? "TODOS" : "POR_CONFIRMAR");
+    setPagina(1);
+  }, [solicitadasPorCliente]);
+
   const limpiarFiltros = useCallback(() => {
     setBusquedaState("");
     setBusquedaDebounced("");
     setEstadoState("TODOS");
     setTecnicoIdState("");
     setSoloHoy(false);
+    setSolicitadasPorCliente(false);
     setPagina(1);
   }, []);
 
@@ -159,6 +170,7 @@ export function CitasProvider({ children }: { children: ReactNode }) {
         estado,
         tecnicoId,
         soloHoy,
+        solicitadasPorCliente,
         hayFiltros,
         items,
         total: data?.total ?? 0,
@@ -177,6 +189,7 @@ export function CitasProvider({ children }: { children: ReactNode }) {
         setEstado,
         setTecnicoId,
         toggleSoloHoy,
+        toggleSolicitadasPorCliente,
         limpiarFiltros,
         setPagina,
         abrirDetalle,
@@ -189,6 +202,7 @@ export function CitasProvider({ children }: { children: ReactNode }) {
       estado,
       tecnicoId,
       soloHoy,
+      solicitadasPorCliente,
       hayFiltros,
       items,
       data?.total,
@@ -204,6 +218,7 @@ export function CitasProvider({ children }: { children: ReactNode }) {
       setEstado,
       setTecnicoId,
       toggleSoloHoy,
+      toggleSolicitadasPorCliente,
       limpiarFiltros,
       abrirDetalle,
       cerrarDetalle,

@@ -32,6 +32,7 @@ export class CrearSolicitudPortal {
       servicioId: dto.servicioId,
       fechaPreferida: dto.fechaPreferida.trim() || null,
       notas: dto.notas,
+      ordenOrigenId: portal.ordenDelRefuerzo(dto.sedeId, dto.servicioId),
     });
 
     return {

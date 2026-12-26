@@ -32,8 +32,9 @@ interface OrdenProyectada {
   finReal: Date | null;
   proximaVisita: Date | null;
   createdAt: Date;
-  sede: { direccion: string; municipio: string };
-  servicio: { nombre: string };
+  refuerzos: { id: number }[];
+  sede: { publicId: string; direccion: string; municipio: string };
+  servicio: { publicId: string; nombre: string };
   tecnico: { nombre: string; apellido: string } | null;
   valoracion: { publicId: string } | null;
 }
@@ -86,11 +87,14 @@ function proyectarProximaVisita(
       sedeDireccion: activa.sede.direccion,
       municipio: activa.sede.municipio,
       estadoLabel: ETIQUETAS_ESTADO[activa.estado] ?? "Programada",
-      esRefuerzoSugerido: false,
+      porConfirmar: activa.estado === "POR_CONFIRMAR",
+      refuerzo: null,
     };
   }
 
-  const refuerzo = completadas.find((o) => o.proximaVisita !== null);
+  const refuerzo = completadas.find(
+    (o) => o.proximaVisita !== null && o.refuerzos.length === 0,
+  );
   if (!refuerzo || !refuerzo.proximaVisita) return null;
 
   return {
@@ -99,8 +103,13 @@ function proyectarProximaVisita(
     servicioNombre: refuerzo.servicio.nombre,
     sedeDireccion: refuerzo.sede.direccion,
     municipio: refuerzo.sede.municipio,
-    estadoLabel: "Refuerzo sugerido",
-    esRefuerzoSugerido: true,
+    estadoLabel: "Recomendada",
+    porConfirmar: true,
+    refuerzo: {
+      ordenId: refuerzo.publicId,
+      sedeId: refuerzo.sede.publicId,
+      servicioId: refuerzo.servicio.publicId,
+    },
   };
 }
 
@@ -133,6 +142,11 @@ export class PrismaPortalRepository implements PortalRepository {
                 sede: true,
                 servicio: true,
                 tecnico: { select: { nombre: true, apellido: true } },
+                refuerzos: {
+                  where: { deletedAt: null, estado: { not: "CANCELADA" } },
+                  select: { id: true },
+                  take: 1,
+                },
                 valoracion: { select: { publicId: true } },
               },
               orderBy: [{ fechaProgramada: "asc" }, { createdAt: "desc" }],

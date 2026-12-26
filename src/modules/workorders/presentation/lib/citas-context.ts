@@ -38,6 +38,7 @@ export interface CitasContextValue {
     estado: EstadoOrden | "TODOS";
     tecnicoId: string;
     soloHoy: boolean;
+    solicitadasPorCliente: boolean;
     hayFiltros: boolean;
     items: OrdenListaDto[];
     total: number;
@@ -56,6 +57,7 @@ export interface CitasContextValue {
     setEstado: (valor: EstadoOrden | "TODOS") => void;
     setTecnicoId: (valor: string) => void;
     toggleSoloHoy: () => void;
+    toggleSolicitadasPorCliente: () => void;
     limpiarFiltros: () => void;
     setPagina: (pagina: number) => void;
     abrirDetalle: (orden: OrdenListaDto) => void;

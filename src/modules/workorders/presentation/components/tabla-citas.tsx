@@ -10,7 +10,7 @@ import {
 import { formatCop, formatFechaHora } from "@/shared/presentation/format";
 import { Card } from "@/shared/presentation/ui/card";
 import { cn } from "@/shared/presentation/ui/utils";
-import { BadgeEstadoOrden } from "./badge-estado-orden";
+import { BadgeEstadoOrden, BadgeSolicitadaPorCliente } from "./badge-estado-orden";
 import { CeldaPagoValor, MapsLink, WhatsAppLink } from "./celdas-cita";
 import { useCitas } from "./citas-provider";
 import { BadgeEstadoPagoOrden } from "./etiquetas-pago-cita";
@@ -120,7 +120,10 @@ export function TablaCitas() {
                       )}
                     </td>
                     <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                      <BadgeEstadoOrden estado={orden.estado} />
+                      <div className="flex flex-col items-start gap-1">
+                        <BadgeEstadoOrden estado={orden.estado} />
+                        <BadgeSolicitadaPorCliente orden={orden} />
+                      </div>
                     </td>
                     <td className="px-4 py-3.5 align-top text-right whitespace-nowrap">
                       <CeldaPagoValor orden={orden} />
@@ -160,7 +163,10 @@ export function TablaCitas() {
                 <span className="font-mono text-xs font-medium text-muted-foreground">
                   #{orden.numero}
                 </span>
-                <BadgeEstadoOrden estado={orden.estado} />
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <BadgeSolicitadaPorCliente orden={orden} />
+                  <BadgeEstadoOrden estado={orden.estado} />
+                </div>
               </div>
 
               <div className="flex min-w-0 flex-col items-start gap-1">

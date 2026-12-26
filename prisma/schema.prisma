@@ -253,6 +253,7 @@ model OrdenServicio {
   estadoPago         EstadoCobro @default(PENDIENTE)
   valorPagado        Decimal     @default(0) @db.Decimal(12, 2)
   proximaVisita      DateTime? // fecha de refuerzo; alimenta retención
+  solicitadaPorCliente Boolean @default(false) @map("solicitada_por_cliente") // la pidió el cliente desde el portal
   ordenOrigenId    Int? // si es un refuerzo, apunta a la orden original
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt

@@ -28,6 +28,7 @@ export function fetchOrdenes(
   if (filtros.q?.trim()) params.set("q", filtros.q.trim());
   if (filtros.estado && filtros.estado !== "TODOS") params.set("estado", filtros.estado);
   if (filtros.tecnicoId) params.set("tecnicoId", filtros.tecnicoId);
+  if (filtros.solicitadasPorCliente) params.set("solicitadasPorCliente", "true");
   if (filtros.soloHoy) params.set("soloHoy", "true");
 
   return apiFetch<OrdenesPaginadasResponse>(`/api/ordenes?${params}`);

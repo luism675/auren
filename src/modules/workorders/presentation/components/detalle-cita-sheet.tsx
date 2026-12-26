@@ -7,7 +7,7 @@ import { formatFechaHora } from "@/shared/presentation/format";
 import { buttonVariants } from "@/shared/presentation/ui/button";
 import { cn } from "@/shared/presentation/ui/utils";
 import { AccionesEstadoCita } from "./acciones-estado-cita";
-import { BadgeEstadoOrden } from "./badge-estado-orden";
+import { BadgeEstadoOrden, BadgeSolicitadaPorCliente } from "./badge-estado-orden";
 import { useCitas } from "./citas-provider";
 import { FormularioEditarCita } from "./formulario-editar-cita";
 import { GaleriaEvidenciasCita } from "./galeria-evidencias-cita";
@@ -71,6 +71,7 @@ export function DetalleCitaSheet() {
                 #{citaSeleccionada.numero}
               </span>
               <BadgeEstadoOrden estado={citaSeleccionada.estado} />
+              <BadgeSolicitadaPorCliente orden={citaSeleccionada} />
               {mode === "edit" ? (
                 <span className="text-xs font-medium text-primary">
                   Editando cita

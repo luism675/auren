@@ -25,7 +25,10 @@ export interface PortalProximaVisitaDto {
   sedeDireccion: string;
   municipio: string;
   estadoLabel: string;
-  esRefuerzoSugerido: boolean;
+  /** La fecha aún no está acordada con el equipo. */
+  porConfirmar: boolean;
+  /** Presente si no hay cita: solo se recomienda un refuerzo de esta orden. */
+  refuerzo: { ordenId: string; sedeId: string; servicioId: string } | null;
 }
 
 export interface PortalHistorialItemDto {

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Calendar, CheckCircle2, ExternalLink, History, KeyRound, Mail, MapPin, MessageCircle, Plus, ShieldCheck, User } from "lucide-react";
-import type { PortalProximaVisitaDto } from "../../contracts";
 import { usePortalVista } from "../hooks/use-portal";
+import { BloqueProximaVisita } from "../components/bloque-proxima-visita";
 import { BloqueReferidoPortal } from "../components/bloque-referido-portal";
 import { BloqueValoracionPortal } from "../components/bloque-valoracion-portal";
 import { ModalSolicitudPortal } from "../components/modal-solicitud-portal";
@@ -60,45 +60,10 @@ function PortalSkeleton() {
   );
 }
 
-function BloqueProximaVisita({ visita, colorActivo, textoContraste, onSolicitar }: { visita: PortalProximaVisitaDto | null; colorActivo: string; textoContraste: string; onSolicitar: () => void }) {
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle>Su próxima visita</CardTitle>
-          {visita ? <Badge variant={visita.esRefuerzoSugerido ? "reprogrammed" : "info"} dot>{visita.estadoLabel}</Badge> : null}
-        </div>
-        <CardDescription>{visita ? "Detalles de la visita programada para su inmueble." : "Aún no tiene una visita programada."}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {visita ? (
-          <div className="space-y-2.5 rounded-xl border border-border bg-surface-subtle/50 p-4">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-sm font-semibold text-foreground">{visita.servicioNombre}</p>
-              <span className="shrink-0 font-mono text-xs text-muted-foreground">#{visita.ordenNumero}</span>
-            </div>
-            <div className="space-y-1.5 text-sm text-muted-foreground">
-              <p className="flex items-center gap-2 text-foreground"><Calendar className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /><span className="tabular-nums">{formatFechaHora(visita.fechaProgramada)}</span></p>
-              <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span>{visita.sedeDireccion} · {visita.municipio}</span></p>
-            </div>
-            {visita.esRefuerzoSugerido ? <p className="rounded-lg bg-reprogrammed-soft px-3 py-2 text-xs font-medium text-reprogrammed">Visita de refuerzo sugerida para mantener su espacio protegido.</p> : null}
-          </div>
-        ) : (
-          <p className="rounded-xl border border-dashed border-border bg-surface-subtle/35 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
-            Cuando necesite un nuevo servicio o refuerzo preventivo, puede solicitarlo aquí y nuestro equipo confirmará el horario con usted.
-          </p>
-        )}
-        <Button type="button" onClick={onSolicitar} className="min-h-12 w-full touch-manipulation select-none text-sm font-medium" style={{ backgroundColor: colorActivo, color: textoContraste }}>
-          <Plus className="h-4 w-4 shrink-0" aria-hidden="true" /><span>Solicitar nuevo servicio</span>
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
 export function PortalClientePage({ token }: { token: string }) {
   const { data, isLoading, isError, error, refetch } = usePortalVista(token);
   const [solicitudOpen, setSolicitudOpen] = useState(false);
+  const [solicitudInicial, setSolicitudInicial] = useState<{ sedeId: string; servicioId: string } | null>(null);
   const [valoracionAgradecida, setValoracionAgradecida] = useState<{ token: string; servicioNombre: string } | null>(null);
 
   if (isLoading) {
@@ -171,7 +136,18 @@ export function PortalClientePage({ token }: { token: string }) {
           ) : null}
         </header>
 
-        <BloqueProximaVisita visita={proximaVisita} colorActivo={colorActivo} textoContraste={textoContraste} onSolicitar={() => setSolicitudOpen(true)} />
+        <BloqueProximaVisita
+          token={token}
+          visita={proximaVisita}
+          sedes={cliente.sedes}
+          servicios={serviciosDisponibles}
+          colorActivo={colorActivo}
+          textoContraste={textoContraste}
+          onSolicitar={(inicial) => {
+            setSolicitudInicial(inicial);
+            setSolicitudOpen(true);
+          }}
+        />
 
         {pendienteValoracion ? (
           <BloqueValoracionPortal
@@ -244,7 +220,7 @@ export function PortalClientePage({ token }: { token: string }) {
         </footer>
       </div>
 
-      <ModalSolicitudPortal open={solicitudOpen} token={token} sedes={cliente.sedes} servicios={serviciosDisponibles} colorPrimario={colorActivo} onClose={() => setSolicitudOpen(false)} />
+      <ModalSolicitudPortal open={solicitudOpen} token={token} sedes={cliente.sedes} servicios={serviciosDisponibles} colorPrimario={colorActivo} inicial={solicitudInicial} onClose={() => setSolicitudOpen(false)} />
     </main>
   );
 }

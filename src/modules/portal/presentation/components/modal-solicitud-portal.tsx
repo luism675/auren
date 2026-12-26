@@ -62,10 +62,12 @@ export interface ModalSolicitudPortalProps {
   sedes: PortalSedeDto[];
   servicios: PortalServicioDisponibleDto[];
   colorPrimario: string;
+  /** Sede y servicio ya elegidos al pedir otra fecha para una visita recomendada. */
+  inicial?: { sedeId: string; servicioId: string } | null;
   onClose: () => void;
 }
 
-function FormularioSolicitudPortal({ token, sedes, servicios, colorPrimario, onClose }: Omit<ModalSolicitudPortalProps, "open">) {
+function FormularioSolicitudPortal({ token, sedes, servicios, colorPrimario, inicial, onClose }: Omit<ModalSolicitudPortalProps, "open">) {
   const solicitarServicio = useSolicitarServicioPortal(token);
   const colorActivo = resolverColor(colorPrimario);
   const textoContraste = esColorClaro(colorActivo) ? "#111A16" : "#FFFFFF";
@@ -75,8 +77,10 @@ function FormularioSolicitudPortal({ token, sedes, servicios, colorPrimario, onC
     resolver: zodResolver(solicitarServicioPortalSchema),
     mode: "onTouched",
     defaultValues: {
-      sedeId: sedes.length === 1 ? (sedes[0]?.id ?? "") : "",
-      servicioId: "",
+      sedeId:
+        sedes.find((s) => s.id === inicial?.sedeId)?.id ??
+        (sedes.length === 1 ? (sedes[0]?.id ?? "") : ""),
+      servicioId: servicios.find((s) => s.id === inicial?.servicioId)?.id ?? "",
       fechaPreferida: "",
       notas: "",
     },
@@ -143,10 +147,10 @@ function FormularioSolicitudPortal({ token, sedes, servicios, colorPrimario, onC
   );
 }
 
-export function ModalSolicitudPortal({ open, token, sedes, servicios, colorPrimario, onClose }: ModalSolicitudPortalProps) {
+export function ModalSolicitudPortal({ open, token, sedes, servicios, colorPrimario, inicial, onClose }: ModalSolicitudPortalProps) {
   return (
-    <Dialog size="md" open={open} onClose={onClose} title="Solicitar nuevo servicio" description="Indíquenos el servicio y la dirección donde desea recibir la visita.">
-      <FormularioSolicitudPortal key={open ? "open" : "closed"} token={token} sedes={sedes} servicios={servicios} colorPrimario={colorPrimario} onClose={onClose} />
+    <Dialog size="md" open={open} onClose={onClose} title={inicial ? "Pedir otra fecha" : "Solicitar nuevo servicio"} description={inicial ? "Elija la fecha que prefiera y nuestro equipo la confirmará con usted." : "Indíquenos el servicio y la dirección donde desea recibir la visita."}>
+      <FormularioSolicitudPortal key={open ? "open" : "closed"} token={token} sedes={sedes} servicios={servicios} colorPrimario={colorPrimario} inicial={inicial} onClose={onClose} />
     </Dialog>
   );
 }

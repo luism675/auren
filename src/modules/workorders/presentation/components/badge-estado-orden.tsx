@@ -1,5 +1,5 @@
 import { Badge, type BadgeProps } from "@/shared/presentation/ui/badge";
-import type { EstadoOrden } from "../../contracts";
+import type { EstadoOrden, OrdenListaDto } from "../../contracts";
 
 const ESTADO_CONFIG: Record<
   EstadoOrden,
@@ -25,4 +25,10 @@ export function BadgeEstadoOrden({ estado }: { estado: EstadoOrden }) {
       {config.label}
     </Badge>
   );
+}
+
+/** Marca las citas que pidió el cliente desde el portal; las del equipo no llevan etiqueta. */
+export function BadgeSolicitadaPorCliente({ orden }: { orden: OrdenListaDto }) {
+  if (!orden.solicitadaPorCliente) return null;
+  return <Badge variant="info">Pedida por el cliente</Badge>;
 }

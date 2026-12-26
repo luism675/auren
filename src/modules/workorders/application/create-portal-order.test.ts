@@ -87,6 +87,7 @@ describe("CrearOrdenDesdePortalUseCase", () => {
     const guardada = await repo.buscarPorId("ord-portal-1");
     expect(guardada?.estado).toBe("POR_CONFIRMAR");
     expect(guardada?.toRecord().observaciones).toContain("Solicitada desde el portal");
+    expect(guardada?.toRecord().solicitadaPorCliente).toBe(true);
 
     await expect(
       uc.ejecutar({

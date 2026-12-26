@@ -33,6 +33,7 @@ const filtrosQuerySchema = paginacionSchema.extend({
   estado: z.enum([...ESTADOS_ORDEN, "TODOS"]).optional().catch("TODOS"),
   tecnicoId: z.string().optional(),
   soloHoy: z.string().optional(),
+  solicitadasPorCliente: z.string().optional(),
 });
 
 const misOrdenesQuerySchema = z.object({
@@ -72,7 +73,11 @@ export const ordenes = {
     const { desde, hasta, pagina, porPagina, ...parsed } = filtrosQuerySchema.parse(
       Object.fromEntries(new URL(req.url).searchParams),
     );
-    const filtros = { ...parsed, soloHoy: parsed.soloHoy === "true" };
+    const filtros = {
+      ...parsed,
+      soloHoy: parsed.soloHoy === "true",
+      solicitadasPorCliente: parsed.solicitadasPorCliente === "true",
+    };
     const app = makeWorkorders();
 
     if (desde || hasta) {

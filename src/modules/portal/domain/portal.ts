@@ -14,7 +14,10 @@ export interface PortalProximaVisitaSnapshot {
   sedeDireccion: string;
   municipio: string;
   estadoLabel: string;
-  esRefuerzoSugerido: boolean;
+  /** La fecha aún no está acordada con el equipo. */
+  porConfirmar: boolean;
+  /** Presente si no hay cita: solo se recomienda un refuerzo de esta orden. */
+  refuerzo: { ordenId: string; sedeId: string; servicioId: string } | null;
 }
 
 export interface PortalHistorialItemSnapshot {
@@ -45,13 +48,6 @@ export interface PortalSnapshot {
   proximaVisita: PortalProximaVisitaSnapshot | null;
   pendienteValoracion: PortalPendienteValoracionSnapshot | null;
   historial: PortalHistorialItemSnapshot[];
-}
-
-export interface RegistrarSolicitudInput {
-  ordenNumero: number;
-  sedeId: string;
-  servicioNombre: string;
-  fechaPreferida: string;
 }
 
 function clonarSnapshot(props: PortalSnapshot): PortalSnapshot {
@@ -124,6 +120,14 @@ export class Portal {
     return { ...sede };
   }
 
+  /** Orden cuyo refuerzo recomendado se atiende al pedir ese servicio en esa sede. */
+  ordenDelRefuerzo(sedeId: string, servicioId: string): string | null {
+    const refuerzo = this.props.proximaVisita?.refuerzo;
+    return refuerzo?.sedeId === sedeId && refuerzo.servicioId === servicioId
+      ? refuerzo.ordenId
+      : null;
+  }
+
   validarOrdenParaValorar(ordenId: string): void {
     const item = this.props.historial.find((h) => h.ordenId === ordenId);
     if (!item) {
@@ -132,24 +136,6 @@ export class Portal {
     if (item.valorado) {
       throw new ConflictError("Este servicio ya fue valorado");
     }
-  }
-
-  registrarSolicitud(input: RegistrarSolicitudInput): void {
-    const sede = this.buscarSede(input.sedeId);
-    const fechaLimpia = input.fechaPreferida.trim();
-    const fechaProgramada = fechaLimpia
-      ? new Date(`${fechaLimpia}T09:00:00-05:00`).toISOString()
-      : null;
-
-    this.props.proximaVisita = {
-      ordenNumero: input.ordenNumero,
-      fechaProgramada,
-      servicioNombre: input.servicioNombre,
-      sedeDireccion: sede.direccion,
-      municipio: sede.municipio,
-      estadoLabel: "Solicitud recibida",
-      esRefuerzoSugerido: false,
-    };
   }
 
   valorarServicio(ordenId: string): void {

@@ -23,6 +23,7 @@ export function construirCriterios(
   if (filtros.tecnicoId) {
     criterios.tecnicoId = filtros.tecnicoId === "SIN_ASIGNAR" ? null : filtros.tecnicoId;
   }
+  if (filtros.solicitadasPorCliente) criterios.solicitadasPorCliente = true;
   if (filtros.soloHoy) criterios.rangos = [rangoDiaBogota(ahora)];
 
   return criterios;

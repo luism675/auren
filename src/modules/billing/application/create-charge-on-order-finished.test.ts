@@ -28,6 +28,7 @@ function crearDetalleOrden(overrides: Partial<OrdenListaDto> = {}): OrdenListaDt
     saldoPendiente: 250000,
     observaciones: null,
     proximaVisita: null,
+    solicitadaPorCliente: false,
     createdAt: "2026-11-20T14:00:00.000Z",
     cliente: { id: "cli-1", nombre: "Restaurante La Fogata", telefono: "3005148899" },
     sede: {

@@ -72,8 +72,38 @@ describe("CrearSolicitudPortal", () => {
         servicioId: "srv-1",
         fechaPreferida: "2026-12-01",
         notas: "En la mañana",
+        ordenOrigenId: null,
       },
     ]);
+  });
+
+  it("enlaza la orden original solo si se pide el refuerzo recomendado", async () => {
+    const repo = new InMemoryPortalRepository([
+      {
+        ...samplePortal,
+        proximaVisita: {
+          ordenNumero: 1001,
+          fechaProgramada: "2026-12-01T17:00:00.000Z",
+          servicioNombre: "Fumigación general",
+          sedeDireccion: "Calle 38 Sur # 27-90",
+          municipio: "Envigado",
+          estadoLabel: "Recomendada",
+          porConfirmar: true,
+          refuerzo: { ordenId: "ord-1001", sedeId: "sede-1", servicioId: "srv-1" },
+        },
+      },
+    ]);
+    const { command, llamadas } = makeFakeOrdenCommand();
+    const otroServicio: PortalServiciosQuery = {
+      ...serviciosQuery,
+      obtener: async (id) => ({ id, nombre: id, precioMinM2: null, precioMaxM2: null }),
+    };
+    const uc = new CrearSolicitudPortal(repo, otroServicio, command);
+
+    await uc.ejecutar("token-valido", dtoValido);
+    await uc.ejecutar("token-valido", { ...dtoValido, servicioId: "srv-2" });
+
+    expect(llamadas.map((l) => l.ordenOrigenId)).toEqual(["ord-1001", null]);
   });
 
   it("envía fechaPreferida en null cuando viene vacía", async () => {

@@ -29,6 +29,7 @@ export interface FilaOrdenPrisma {
   observacionFinal: string | null;
   notaPago: string | null;
   proximaVisita: Date | null;
+  solicitadaPorCliente: boolean;
   createdAt: Date;
   cliente: { publicId: string };
   sede: { publicId: string };
@@ -67,6 +68,7 @@ export function aOrdenRecord(fila: FilaOrdenPrisma): OrdenRecord {
     notaPago: fila.notaPago ?? null,
     proximaVisita: fila.proximaVisita ? fila.proximaVisita.toISOString() : null,
     ordenOrigenId: fila.ordenOrigen?.publicId ?? null,
+    solicitadaPorCliente: fila.solicitadaPorCliente,
     createdAt: fila.createdAt.toISOString(),
   };
 }

@@ -40,6 +40,8 @@ export interface OrdenRecord {
   notaPago?: string | null;
   proximaVisita: string | null;
   ordenOrigenId?: string | null;
+  /** La pidió el cliente desde el portal, no la agendó el equipo. */
+  solicitadaPorCliente?: boolean;
   createdAt: string;
 }
 
@@ -161,6 +163,7 @@ export function normalizarOrdenRecord(record: OrdenRecord): OrdenRecord {
     finPrecisionM: record.finPrecisionM ?? null,
     notaPago: record.notaPago ?? null,
     ordenOrigenId: record.ordenOrigenId ?? null,
+    solicitadaPorCliente: record.solicitadaPorCliente ?? false,
   };
 }
 
@@ -174,6 +177,7 @@ export function crearOrdenPortalRecord(input: {
   fechaPreferida: Date | null;
   valorCotizado: number | null;
   notas: string;
+  ordenOrigenId: string | null;
   ahora: Date;
 }): OrdenRecord {
   const notasLimpias = input.notas.trim();
@@ -208,7 +212,8 @@ export function crearOrdenPortalRecord(input: {
     observacionFinal: null,
     notaPago: null,
     proximaVisita: null,
-    ordenOrigenId: null,
+    ordenOrigenId: input.ordenOrigenId,
+    solicitadaPorCliente: true,
     createdAt: input.ahora.toISOString(),
   };
 }

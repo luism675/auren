@@ -102,6 +102,7 @@ export class PrismaOrdenLecturaRepository implements OrdenLecturaRepository {
       SELECT
         count(*) FILTER (WHERE ${dentroDe(hoy)} AND o.estado <> 'CANCELADA')::int AS "hoy",
         count(*) FILTER (WHERE o.estado = 'POR_CONFIRMAR')::int AS "porConfirmar",
+        count(*) FILTER (WHERE o.estado = 'POR_CONFIRMAR' AND o.solicitada_por_cliente)::int AS "solicitudesClientes",
         count(*) FILTER (WHERE o.estado = 'CONFIRMADA')::int AS "confirmadas",
         count(*) FILTER (WHERE o.estado = 'EN_EJECUCION')::int AS "enEjecucion",
         coalesce(sum(${NETO}) FILTER (
@@ -168,7 +169,7 @@ export class PrismaOrdenLecturaRepository implements OrdenLecturaRepository {
         o.fin_precision_m AS "finPrecisionM", o."valorCotizado", o."descuentoValor",
         o."cuponCodigo", o."metodoPagoAcordado", o."estadoPago", o."valorPagado",
         o.observaciones, o."observacionFinal", o.nota_pago AS "notaPago", o."proximaVisita",
-        o."createdAt",
+        o."createdAt", o.solicitada_por_cliente AS "solicitadaPorCliente",
         c.public_id::text AS "clienteId",
         s.public_id::text AS "sedeId", s.nombre AS "sedeNombre", s.direccion AS "sedeDireccion",
         s.municipio AS "sedeMunicipio", s."linkMaps" AS "sedeLinkMaps",

@@ -18,6 +18,8 @@ export interface CriteriosOrdenes {
   /** Rangos que debe cumplir la fecha programada. */
   rangos?: RangoFechas[];
   sinProgramar?: boolean;
+  /** Solo las que pidió el cliente desde el portal. */
+  solicitadasPorCliente?: boolean;
 }
 
 /** Orden con los datos de cliente, sede, servicio y técnico ya cargados. */
@@ -33,6 +35,8 @@ export interface OrdenConRelaciones {
 export interface ResumenOrdenes {
   hoy: number;
   porConfirmar: number;
+  /** Pedidas por clientes que siguen por confirmar. */
+  solicitudesClientes: number;
   confirmadas: number;
   enEjecucion: number;
   valorCotizadoTotal: number;

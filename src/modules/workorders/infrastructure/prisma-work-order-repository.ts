@@ -52,6 +52,7 @@ export class PrismaOrdenRepository implements OrdenRepository {
       servicioId: servicio.id,
       tecnicoId: tecnico?.id ?? null,
       ordenOrigenId: ordenOrigen?.id ?? null,
+      solicitadaPorCliente: r.solicitadaPorCliente ?? false,
       estado: r.estado,
       fechaProgramada: r.fechaProgramada ? new Date(r.fechaProgramada) : null,
       inicioReal: r.inicioReal ? new Date(r.inicioReal) : null,

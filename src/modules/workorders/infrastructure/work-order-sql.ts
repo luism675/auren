@@ -64,6 +64,7 @@ export function condicionesOrdenes(criterios: CriteriosOrdenes): Prisma.Sql {
   if (tecnicoId === null) partes.push(Prisma.sql`o."tecnicoId" IS NULL`);
   else if (tecnicoId !== undefined) partes.push(tecnicoEs(tecnicoId));
   if (sinProgramar) partes.push(Prisma.sql`o."fechaProgramada" IS NULL`);
+  if (criterios.solicitadasPorCliente) partes.push(Prisma.sql`o.solicitada_por_cliente`);
   if (texto) partes.push(coincideTexto(texto));
 
   return Prisma.join(partes, " AND ");

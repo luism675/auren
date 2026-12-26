@@ -29,6 +29,7 @@ function cumple({ orden, ...datos }: OrdenConRelaciones, c: CriteriosOrdenes): b
   if (c.visiblePara !== undefined && orden.tecnicoId !== c.visiblePara) return false;
   if (c.tecnicoId !== undefined && orden.tecnicoId !== c.tecnicoId) return false;
   if (c.estado && orden.estado !== c.estado) return false;
+  if (c.solicitadasPorCliente && !orden.solicitadaPorCliente) return false;
   if (c.sinProgramar && orden.fechaProgramada) return false;
   if (!(c.rangos ?? []).every((rango) => enRango(orden, rango))) return false;
   if (!c.texto) return true;
@@ -72,6 +73,9 @@ export class InMemoryOrdenLecturaRepository implements OrdenLecturaRepository {
     return {
       hoy: activas.filter((o) => enRango(o, hoy)).length,
       porConfirmar: contarEstado("POR_CONFIRMAR"),
+      solicitudesClientes: ordenes.filter(
+        (o) => o.estado === "POR_CONFIRMAR" && o.solicitadaPorCliente,
+      ).length,
       confirmadas: contarEstado("CONFIRMADA"),
       enEjecucion: contarEstado("EN_EJECUCION"),
       valorCotizadoTotal: activas.reduce(

@@ -83,6 +83,7 @@ export function proyectarOrden({
     notaPago: record.notaPago ?? null,
     proximaVisita: record.proximaVisita,
     ordenOrigenId: record.ordenOrigenId ?? null,
+    solicitadaPorCliente: record.solicitadaPorCliente ?? false,
     createdAt: record.createdAt,
     cliente: { id: record.clienteId, ...cliente },
     sede: { id: record.sedeId, ...sede },
