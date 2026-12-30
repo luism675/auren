@@ -56,7 +56,7 @@ export function ToggleGroupItem({
       className={cn(
         "inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         activo
-          ? "bg-card text-foreground shadow-2xs"
+          ? "bg-segmento text-foreground shadow-2xs"
           : "text-muted-foreground hover:text-foreground",
         className
       )}

@@ -265,7 +265,7 @@ export function TarjetaIdentidadPerfil({
                     "transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98]",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activo
-                      ? "bg-card font-medium text-foreground shadow-xs"
+                      ? "bg-segmento font-medium text-foreground shadow-xs"
                       : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-card/70 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                   )}
                 >

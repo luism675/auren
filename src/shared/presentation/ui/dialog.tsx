@@ -50,7 +50,7 @@ export function Dialog({
       aria-describedby={description ? descriptionId : undefined}
     >
       <div
-        className="fixed inset-0 bg-foreground/25 backdrop-blur-[1px] transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0"
+        className="fixed inset-0 bg-scrim backdrop-blur-[1px] transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0"
         onClick={onClose}
         aria-hidden="true"
       />

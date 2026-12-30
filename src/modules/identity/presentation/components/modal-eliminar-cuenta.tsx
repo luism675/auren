@@ -271,7 +271,7 @@ export function ModalEliminarCuenta({
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-foreground/25"
+                className="pointer-events-none absolute inset-0 bg-scrim"
                 style={{
                   clipPath: manteniendo ? "inset(0 0 0 0)" : "inset(0 100% 0 0)",
                   transition: manteniendo

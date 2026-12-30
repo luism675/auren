@@ -37,7 +37,7 @@ export function AlertDialog({
       <div
         aria-hidden="true"
         onClick={() => onOpenChange(false)}
-        className="fixed inset-0 bg-foreground/30 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-scrim backdrop-blur-[1px]"
       />
       {children}
     </div>

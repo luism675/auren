@@ -197,7 +197,7 @@ export function SeccionPagoEdicionCita({
                   "cursor-pointer rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,box-shadow] duration-150",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   activo
-                    ? "bg-card text-foreground shadow-xs"
+                    ? "bg-segmento text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >

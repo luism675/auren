@@ -51,6 +51,13 @@ Todos los colores se consumen vía tokens semánticos en `src/app/globals.css`. 
 
 ---
 
+### Modo oscuro
+
+- Solo en el panel y el acceso; el portal del cliente siempre es claro. `TemaProvider` pone `data-tema` y `globals.css` cambia los tokens: los componentes no usan `dark:` ni colores fijos.
+- La marca se aclara en `theme-color.ts` hasta cumplir AA sobre superficies oscuras (`--primary`). Las superficies grandes de marca (logo, jornada de hoy, lateral del acceso) usan `--marca`, que no cambia con el tema.
+- `--segmento` es la opción activa de un control segmentado; `--scrim`, el velo detrás de paneles y diálogos.
+- El cambio es un wipe circular desde el interruptor (550 ms): el oscuro se extiende al activarlo y se recoge al quitarlo. Con `prefers-reduced-motion` el cambio es inmediato.
+
 ## 3. Estados de `OrdenServicio`
 
 Se definen una única vez en `src/modules/workorders/` (exportados por `workorders/ui.ts` si otro slice los necesita, nunca en `shared/` porque conocen el negocio) y se muestran siempre con **color + texto** (nunca solo color).

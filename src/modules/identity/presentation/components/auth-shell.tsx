@@ -29,28 +29,28 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
     <div className="flex min-h-dvh flex-col bg-background p-4 sm:p-6 lg:grid lg:grid-cols-[440px_1fr] lg:gap-6">
       <aside
         aria-label="Información de Auren Control"
-        className="hidden flex-col justify-between rounded-2xl bg-primary p-8 text-primary-foreground shadow-card lg:flex"
+        className="hidden flex-col justify-between rounded-2xl bg-marca p-8 text-marca-foreground shadow-card lg:flex"
       >
         <div className="space-y-8">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/12 text-primary-foreground">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-marca-foreground/12 text-marca-foreground">
               <LogoAuren className="h-7 w-7" />
             </span>
             <div className="min-w-0">
-              <p className="text-base font-semibold tracking-[-0.01em] text-primary-foreground">
+              <p className="text-base font-semibold tracking-[-0.01em] text-marca-foreground">
                 Auren Control
               </p>
-              <p className="text-xs text-primary-foreground/75">
+              <p className="text-xs text-marca-foreground/75">
                 Gestión para empresas de fumigación
               </p>
             </div>
           </div>
 
           <div className="space-y-4 pt-4">
-            <p className="text-xl font-semibold leading-snug tracking-[-0.02em] text-primary-foreground">
+            <p className="text-xl font-semibold leading-snug tracking-[-0.02em] text-marca-foreground">
               Operación ordenada desde la agenda hasta el certificado
             </p>
-            <p className="text-sm leading-relaxed text-primary-foreground/80">
+            <p className="text-sm leading-relaxed text-marca-foreground/80">
               Coordina citas, técnicos en campo, cobros y seguimiento de sedes desde un solo panel.
             </p>
           </div>
@@ -59,9 +59,9 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
             {BENEFICIOS.map((beneficio) => (
               <li
                 key={beneficio}
-                className="flex items-start gap-3 text-sm text-primary-foreground/90"
+                className="flex items-start gap-3 text-sm text-marca-foreground/90"
               >
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-foreground/12 text-highlight">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-marca-foreground/12 text-highlight">
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
                 <span className="leading-snug">{beneficio}</span>
@@ -70,7 +70,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           </ul>
         </div>
 
-        <p className="border-t border-primary-foreground/15 pt-5 text-xs text-primary-foreground/75">
+        <p className="border-t border-marca-foreground/15 pt-5 text-xs text-marca-foreground/75">
           Uso bajo licencia · Acceso seguro
         </p>
       </aside>
@@ -78,7 +78,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
       <main className="flex flex-1 flex-col items-center overflow-y-auto py-4 sm:py-6">
         <div className="my-auto w-full max-w-md">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-card">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-marca text-marca-foreground shadow-card">
               <LogoAuren className="h-7 w-7" />
             </span>
             <div className="min-w-0">

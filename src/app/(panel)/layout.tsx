@@ -3,6 +3,13 @@ import { redirect } from "next/navigation";
 import { NOMBRE_COOKIE_SESION, obtenerSesionDesdeToken } from "@/modules/identity";
 import { makeConfiguracionQuery } from "@/modules/settings";
 import { PanelShell } from "@/shared/presentation/layout/panel-shell";
+import {
+  COOKIE_SIDEBAR,
+  COOKIE_TEMA,
+  leerSidebarOculto,
+  leerTema,
+} from "@/shared/presentation/preferencias-panel";
+import { TemaProvider } from "@/shared/presentation/tema-provider";
 import { construirCssVariablesTema } from "@/shared/presentation/theme-color";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
@@ -25,11 +32,15 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     : null;
 
   return (
-    <>
+    <TemaProvider temaInicial={leerTema(cookieStore.get(COOKIE_TEMA)?.value)}>
       <style>{cssTema}</style>
-      <PanelShell usuario={sesion.usuario} marca={marca}>
+      <PanelShell
+        usuario={sesion.usuario}
+        marca={marca}
+        sidebarOcultoInicial={leerSidebarOculto(cookieStore.get(COOKIE_SIDEBAR)?.value)}
+      >
         {children}
       </PanelShell>
-    </>
+    </TemaProvider>
   );
 }

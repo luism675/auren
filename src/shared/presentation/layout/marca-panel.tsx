@@ -22,8 +22,8 @@ export function MarcaPanel({
       <span
         className={
           compacta
-            ? "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground"
-            : "flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground"
+            ? "flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-marca text-marca-foreground"
+            : "flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-marca text-marca-foreground"
         }
       >
         {logoRuta ? (

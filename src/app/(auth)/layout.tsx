@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NOMBRE_COOKIE_SESION, obtenerSesionDesdeToken } from "@/modules/identity";
 import { makeConfiguracionQuery } from "@/modules/settings";
+import { COOKIE_TEMA, leerTema } from "@/shared/presentation/preferencias-panel";
+import { TemaProvider } from "@/shared/presentation/tema-provider";
 import { construirCssVariablesTema } from "@/shared/presentation/theme-color";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -21,9 +23,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   const cssTema = construirCssVariablesTema(configuracion?.colorPrimario);
 
   return (
-    <>
+    <TemaProvider temaInicial={leerTema(cookieStore.get(COOKIE_TEMA)?.value)}>
       <style>{cssTema}</style>
       {children}
-    </>
+    </TemaProvider>
   );
 }

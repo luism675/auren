@@ -27,25 +27,61 @@ export function normalizarColorHex(hex?: string | null): string {
   return HEX_COLOR_REGEX.test(limpio) ? limpio : COLOR_PRIMARIO_DEFAULT;
 }
 
-/** Calcula el color primario y su tinta accesible (WCAG 2.2) para el tema del panel. */
-export function calcularVariablesTema(colorPrimario?: string | null): {
-  fondo: string;
-  texto: "#FFFFFF" | "#111A16";
-} {
-  const fondo = normalizarColorHex(colorPrimario);
-  const lumFondo = luminanciaRelativa(fondo);
-  const lumBlanco = luminanciaRelativa("#FFFFFF");
-  const lumOscuro = luminanciaRelativa("#111A16");
+/** Superficie oscura más clara sobre la que aparece el color de marca (--surface-subtle en oscuro). */
+const SUPERFICIE_OSCURA = "#252C29";
+const CONTRASTE_AA = 4.5;
 
-  const ratioBlanco = ratioContraste(lumFondo, lumBlanco);
-  const ratioOscuro = ratioContraste(lumFondo, lumOscuro);
-  const texto = ratioBlanco >= ratioOscuro ? "#FFFFFF" : "#111A16";
-
-  return { fondo, texto };
+export function contrasteHex(a: string, b: string): number {
+  return ratioContraste(luminanciaRelativa(a), luminanciaRelativa(b));
 }
 
-/** Construye CSS seguro de variables :root a partir de valores hex sanitizados. */
+function tintaSobre(fondo: string): "#FFFFFF" | "#111A16" {
+  return contrasteHex(fondo, "#FFFFFF") >= contrasteHex(fondo, "#111A16") ? "#FFFFFF" : "#111A16";
+}
+
+/** Sube la luminosidad HSL, sin tocar el tono, hasta que la marca se lea (AA) en modo oscuro. */
+export function aclararParaOscuro(hex: string): string {
+  if (contrasteHex(hex, SUPERFICIE_OSCURA) >= CONTRASTE_AA) return hex;
+
+  const r = Number.parseInt(hex.slice(1, 3), 16) / 255;
+  const g = Number.parseInt(hex.slice(3, 5), 16) / 255;
+  const b = Number.parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const luz = (max + min) / 2;
+  const saturacion = delta === 0 ? 0 : delta / (1 - Math.abs(2 * luz - 1));
+  let tono = 0;
+  if (delta !== 0) {
+    if (max === r) tono = ((g - b) / delta + 6) % 6;
+    else if (max === g) tono = (b - r) / delta + 2;
+    else tono = (r - g) / delta + 4;
+  }
+
+  const aHex = (l: number) => {
+    const amplitud = saturacion * Math.min(l, 1 - l);
+    const canal = (n: number) => {
+      const k = (n + tono * 2) % 12;
+      const valor = l - amplitud * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      return Math.round(valor * 255).toString(16).padStart(2, "0");
+    };
+    return `#${canal(0)}${canal(8)}${canal(4)}`.toUpperCase();
+  };
+
+  for (let l = luz; l < 1; l += 0.01) {
+    const candidato = aHex(l);
+    if (contrasteHex(candidato, SUPERFICIE_OSCURA) >= CONTRASTE_AA) return candidato;
+  }
+  return "#FFFFFF";
+}
+
+/** Construye CSS seguro con el color de marca para ambos temas a partir de valores hex sanitizados. */
 export function construirCssVariablesTema(colorPrimario?: string | null): string {
-  const { fondo, texto } = calcularVariablesTema(colorPrimario);
-  return `:root{--primary:${fondo};--primary-foreground:${texto};--ring:${fondo};}`;
+  const marca = normalizarColorHex(colorPrimario);
+  const oscuro = aclararParaOscuro(marca);
+  return (
+    `:root{--primary:${marca};--primary-foreground:${tintaSobre(marca)};--ring:${marca};` +
+    `--marca:${marca};--marca-foreground:${tintaSobre(marca)};}` +
+    `:root:has([data-tema="oscuro"]){--primary:${oscuro};--primary-foreground:${tintaSobre(oscuro)};--ring:${oscuro};}`
+  );
 }

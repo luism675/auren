@@ -132,7 +132,7 @@ function TabsTrigger<T extends string>({
         "transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
-          ? "bg-card text-foreground shadow-card"
+          ? "bg-segmento text-foreground shadow-card"
           : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
         className,
       )}
@@ -237,7 +237,7 @@ export function ToggleGroupItem<T extends string>({
         "transition-[background-color,color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
-          ? "border-primary/35 bg-card text-foreground shadow-xs"
+          ? "border-primary/35 bg-segmento text-foreground shadow-xs"
           : "border-transparent bg-surface-subtle/75 text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
         className,
       )}

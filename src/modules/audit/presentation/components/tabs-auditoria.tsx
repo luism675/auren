@@ -122,7 +122,7 @@ function TabsTrigger<T extends string>({
         "inline-flex min-h-8 cursor-pointer items-center justify-center rounded-lg px-3.5 py-1 text-xs font-medium whitespace-nowrap transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
-          ? "bg-card text-foreground shadow-card"
+          ? "bg-segmento text-foreground shadow-card"
           : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
         className,
       )}

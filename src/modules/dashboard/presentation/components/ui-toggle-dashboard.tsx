@@ -108,7 +108,7 @@ export function ToggleGroupItem<T extends string>({
         "transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         checked
-          ? "bg-card text-foreground shadow-card"
+          ? "bg-segmento text-foreground shadow-card"
           : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
         className,
       )}

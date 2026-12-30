@@ -58,7 +58,7 @@ function AlertDialogRoot({
         aria-describedby={hasDescription ? descriptionId : undefined}
       >
         <div
-          className="fixed inset-0 bg-foreground/25 backdrop-blur-[1px] transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-reduce:transition-none"
+          className="fixed inset-0 bg-scrim backdrop-blur-[1px] transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-reduce:transition-none"
           onClick={() => {
             if (!closeDisabled) onClose();
           }}

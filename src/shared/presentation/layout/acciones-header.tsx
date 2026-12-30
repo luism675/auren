@@ -8,6 +8,7 @@ import type { Rol } from "@/shared/application/actor";
 import { apiFetch } from "@/shared/presentation/api-client";
 import { buttonVariants } from "@/shared/presentation/ui/button";
 import { cn } from "@/shared/presentation/ui/utils";
+import { InterruptorTema } from "./interruptor-tema";
 
 /** Solo acciones que crean algo. Las páginas viven en la navegación lateral. */
 const ACCIONES_RAPIDAS = [
@@ -63,6 +64,8 @@ export function AccionesHeader({ rol = "ADMIN" }: { rol?: Rol }) {
 
   return (
     <div className="flex items-center gap-1.5">
+      <InterruptorTema />
+
       <button
         type="button"
         onClick={() => void handleLogout()}

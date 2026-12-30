@@ -46,7 +46,7 @@ export function Sheet({
         type="button"
         aria-label="Cerrar panel lateral"
         onClick={() => onOpenChange(false)}
-        className="fixed inset-0 bg-foreground/25 backdrop-blur-[1px] transition-opacity"
+        className="fixed inset-0 bg-scrim backdrop-blur-[1px] transition-opacity"
       />
       {children}
     </div>,

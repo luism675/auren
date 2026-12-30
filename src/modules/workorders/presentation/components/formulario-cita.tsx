@@ -200,7 +200,7 @@ export function FormularioCita({ refuerzoDeId = null }: { refuerzoDeId?: string 
                       className={cn(
                         "flex-1 cursor-pointer rounded-lg px-4 py-1.5 text-xs font-medium sm:flex-initial transition-[background-color,color,box-shadow] duration-150",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        activo ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+                        activo ? "bg-segmento text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       {etiquetaEstadoOrden(opcion)}

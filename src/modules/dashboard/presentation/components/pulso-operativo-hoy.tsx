@@ -18,16 +18,16 @@ function CeldaOperativa({
   indicador?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 bg-primary px-5 py-3.5 sm:px-6">
-      <dt className="flex items-center gap-1.5 text-xs font-medium text-primary-foreground/75">
+    <div className="flex min-w-0 flex-col gap-1 bg-marca px-5 py-3.5 sm:px-6">
+      <dt className="flex items-center gap-1.5 text-xs font-medium text-marca-foreground/75">
         {indicador}
         <span className="truncate">{etiqueta}</span>
       </dt>
       <dd className="flex flex-col gap-0.5">
-        <span className="text-xl font-semibold tracking-[-0.02em] tabular-nums text-primary-foreground sm:text-2xl">
+        <span className="text-xl font-semibold tracking-[-0.02em] tabular-nums text-marca-foreground sm:text-2xl">
           {valor}
         </span>
-        <span className="text-xs text-primary-foreground/70">{detalle}</span>
+        <span className="text-xs text-marca-foreground/70">{detalle}</span>
       </dd>
     </div>
   );
@@ -48,13 +48,13 @@ export function PulsoOperativoHoy() {
         : pluralizar(hoy.total, "visita en agenda", "visitas en agenda");
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-primary bg-primary text-primary-foreground shadow-card">
+    <div className="overflow-hidden rounded-2xl border border-marca bg-marca text-marca-foreground shadow-card">
       <div className="flex flex-col gap-5 p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex min-w-0 flex-col gap-1.5">
             <h2
               id={hoyHeadingId}
-              className="text-sm font-medium text-primary-foreground/80"
+              className="text-sm font-medium text-marca-foreground/80"
             >
               Jornada de hoy
             </h2>
@@ -62,7 +62,7 @@ export function PulsoOperativoHoy() {
               <span className="text-3xl font-semibold tracking-[-0.03em] tabular-nums sm:text-4xl">
                 {formatEntero(hoy.finalizadas)}/{formatEntero(hoy.total)}
               </span>
-              <span className="text-sm text-primary-foreground/80">
+              <span className="text-sm text-marca-foreground/80">
                 visitas completadas
               </span>
             </div>
@@ -70,7 +70,7 @@ export function PulsoOperativoHoy() {
 
           <dl className="grid grid-cols-1 gap-x-6 gap-y-3 min-[380px]:grid-cols-2 sm:flex sm:items-end sm:gap-8">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <dt className="text-xs font-medium text-primary-foreground/75">
+              <dt className="text-xs font-medium text-marca-foreground/75">
                 Valor del día
               </dt>
               <dd className="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl">
@@ -78,7 +78,7 @@ export function PulsoOperativoHoy() {
               </dd>
             </div>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <dt className="text-xs font-medium text-primary-foreground/75">
+              <dt className="text-xs font-medium text-marca-foreground/75">
                 Cobrado hoy
               </dt>
               <dd className="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl">
@@ -90,8 +90,8 @@ export function PulsoOperativoHoy() {
 
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-primary-foreground/80">{textoProgramadas}</span>
-            <span className="font-medium tabular-nums text-primary-foreground">
+            <span className="text-marca-foreground/80">{textoProgramadas}</span>
+            <span className="font-medium tabular-nums text-marca-foreground">
               {pctFinalizadoHoy}% de avance
             </span>
           </div>
@@ -101,7 +101,7 @@ export function PulsoOperativoHoy() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pctFinalizadoHoy}
-            className="h-2 w-full overflow-hidden rounded-full bg-primary-foreground/15 ring-1 ring-inset ring-primary-foreground/10"
+            className="h-2 w-full overflow-hidden rounded-full bg-marca-foreground/15 ring-1 ring-inset ring-marca-foreground/10"
           >
             <div
               className={cn(
@@ -114,7 +114,7 @@ export function PulsoOperativoHoy() {
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-px border-t border-primary-foreground/15 bg-primary-foreground/15 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px border-t border-marca-foreground/15 bg-marca-foreground/15 sm:grid-cols-4">
         <CeldaOperativa
           etiqueta="En ejecución"
           valor={formatEntero(hoy.enProceso)}
