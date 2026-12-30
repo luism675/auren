@@ -1,11 +1,6 @@
 "use client";
 
-import { useState } from "react";
 import { Building2, Palette, ShieldCheck } from "lucide-react";
-import type {
-  ActualizarConfiguracionInput,
-  ConfiguracionEmpresaDto,
-} from "../../contracts";
 import { useConfiguracion } from "../hooks/use-configuracion";
 import { BarraGuardado } from "../components/barra-guardado";
 import {
@@ -19,11 +14,6 @@ import { SeccionLegal } from "../components/seccion-legal";
 import { SeccionMarca } from "../components/seccion-marca";
 import { Tabs } from "../components/ui-tabs";
 import { VistaPreviaMarca } from "../components/vista-previa-marca";
-import {
-  BREAK_UI_FIXTURES,
-  type BreakUiDataset,
-} from "../dev/break-ui-fixtures";
-import { BreakUiToggle, useBreakUiDataset } from "../dev/break-ui-toggle";
 import { ApiError } from "@/shared/presentation/api-client";
 import {
   Card,
@@ -33,8 +23,6 @@ import {
   CardTitle,
 } from "@/shared/presentation/ui/card";
 import { EstadoError } from "@/shared/presentation/ui/estado-error";
-
-const IS_DEV = process.env.NODE_ENV === "development";
 
 const SECCION_INFO: Record<
   SeccionConfiguracion,
@@ -144,63 +132,11 @@ function ConfiguracionWorkspace() {
 
 export function ConfiguracionPage() {
   const configQuery = useConfiguracion();
-  const [devDataset, setDevDataset] = useBreakUiDataset();
-  const [fixtureOverrides, setFixtureOverrides] = useState<
-    Partial<Record<Exclude<BreakUiDataset, "demo" | "loading" | "error">, ConfiguracionEmpresaDto>>
-  >({});
-
-  const datasetActivo: BreakUiDataset = IS_DEV ? devDataset : "demo";
-  const isFixtureLoading = datasetActivo === "loading" || (datasetActivo === "demo" && configQuery.isLoading);
-  const isFixtureError =
-    datasetActivo === "error" || (datasetActivo === "demo" && (configQuery.isError || !configQuery.data));
-
-  const configuracion: ConfiguracionEmpresaDto | undefined =
-    datasetActivo === "demo"
-      ? configQuery.data
-      : datasetActivo === "loading" || datasetActivo === "error"
-        ? undefined
-        : (fixtureOverrides[datasetActivo] ?? BREAK_UI_FIXTURES[datasetActivo]);
-
+  const configuracion = configQuery.data;
   const errorMessage =
-    datasetActivo === "error"
-      ? "No pudimos guardar ni sincronizar la configuración con el servidor. Revisa tu conexión e intenta de nuevo."
-      : configQuery.error instanceof ApiError
-        ? configQuery.error.message
-        : "No pudimos cargar la configuración de la empresa. Revisa tu conexión e intenta de nuevo.";
-
-  const esFixtureEditable =
-    datasetActivo === "worst" || datasetActivo === "empty" || datasetActivo === "media";
-
-  async function guardarFixture(values: ActualizarConfiguracionInput): Promise<ConfiguracionEmpresaDto> {
-    if (!esFixtureEditable || !configuracion) return configuracion as ConfiguracionEmpresaDto;
-    const next: ConfiguracionEmpresaDto = {
-      ...configuracion,
-      nombre: values.nombre.trim(),
-      nit: values.nit.trim() || null,
-      telefono: values.telefono.replace(/\D/g, "") || null,
-      correo: values.correo.trim() || null,
-      direccion: values.direccion.trim() || null,
-      colorPrimario: values.colorPrimario.trim().toUpperCase(),
-      diasVigenciaPortal: values.diasVigenciaPortal,
-      politicaDatosUrl: values.politicaDatosUrl.trim() || null,
-      correoHabeasData: values.correoHabeasData.trim() || null,
-      avisoTratamientoDatos: values.avisoTratamientoDatos.trim() || null,
-      updatedAt: new Date().toISOString(),
-    };
-    setFixtureOverrides((prev) => ({ ...prev, [datasetActivo]: next }));
-    return next;
-  }
-
-  async function subirLogoFixture(dataUrl: string): Promise<ConfiguracionEmpresaDto> {
-    if (!esFixtureEditable || !configuracion) return configuracion as ConfiguracionEmpresaDto;
-    const next: ConfiguracionEmpresaDto = {
-      ...configuracion,
-      logoRuta: dataUrl.trim() || null,
-      updatedAt: new Date().toISOString(),
-    };
-    setFixtureOverrides((prev) => ({ ...prev, [datasetActivo]: next }));
-    return next;
-  }
+    configQuery.error instanceof ApiError
+      ? configQuery.error.message
+      : "No pudimos cargar la configuración de la empresa. Revisa tu conexión e intenta de nuevo.";
 
   return (
     <section className="table-scroll overscroll-contain flex w-full max-w-6xl flex-col gap-5 pb-16 md:h-full md:overflow-y-auto md:pr-1">
@@ -213,28 +149,21 @@ export function ConfiguracionPage() {
         </p>
       </header>
 
-      {isFixtureLoading ? (
+      {configQuery.isLoading ? (
         <ConfiguracionSkeleton />
-      ) : isFixtureError || !configuracion ? (
+      ) : configQuery.isError || !configuracion ? (
         <EstadoError
           mensaje={errorMessage}
-          onReintentar={() => {
-            if (datasetActivo === "error") setDevDataset("demo");
-            else void configQuery.refetch();
-          }}
+          onReintentar={() => void configQuery.refetch()}
         />
       ) : (
         <ConfiguracionProvider
-          key={`${datasetActivo}:${configuracion.updatedAt}`}
+          key={configuracion.updatedAt}
           configuracion={configuracion}
-          onGuardarOverride={esFixtureEditable ? guardarFixture : undefined}
-          onSubirLogoOverride={esFixtureEditable ? subirLogoFixture : undefined}
         >
           <ConfiguracionWorkspace />
         </ConfiguracionProvider>
       )}
-
-      <BreakUiToggle value={devDataset} onChange={setDevDataset} />
     </section>
   );
 }

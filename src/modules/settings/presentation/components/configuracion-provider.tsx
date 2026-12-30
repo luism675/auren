@@ -10,6 +10,7 @@ import {
   type ChangeEvent,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   useForm,
@@ -97,20 +98,16 @@ export function useConfiguracionForm(): ConfiguracionContextValue {
 
 export function ConfiguracionProvider({
   configuracion,
-  onGuardarOverride,
-  onSubirLogoOverride,
   children,
 }: {
   configuracion: ConfiguracionEmpresaDto;
-  onGuardarOverride?: (values: ActualizarConfiguracionInput) => Promise<ConfiguracionEmpresaDto>;
-  onSubirLogoOverride?: (dataUrl: string) => Promise<ConfiguracionEmpresaDto>;
   children: ReactNode;
 }) {
+  const router = useRouter();
   const baseId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<SeccionConfiguracion>("empresa");
   const [logoError, setLogoError] = useState<string | null>(null);
-  const [isFixtureBusy, setIsFixtureBusy] = useState(false);
 
   const actualizar = useActualizarConfiguracion();
   const subirLogo = useSubirLogo();
@@ -157,17 +154,13 @@ export function ConfiguracionProvider({
 
   async function persistirLogo(dataUrl: string, exitoMsg: string, fallbackError: string) {
     setLogoError(null);
-    setIsFixtureBusy(Boolean(onSubirLogoOverride));
     try {
-      if (onSubirLogoOverride) await onSubirLogoOverride(dataUrl);
-      else await subirLogo.mutateAsync({ dataUrl });
+      await subirLogo.mutateAsync({ dataUrl });
       toast.success(exitoMsg);
     } catch (error) {
       const message = error instanceof ApiError ? error.message : fallbackError;
       setLogoError(message);
       toast.error(message);
-    } finally {
-      setIsFixtureBusy(false);
     }
   }
 
@@ -207,20 +200,10 @@ export function ConfiguracionProvider({
   }
 
   async function onSubmit(values: ActualizarConfiguracionInput) {
-    setIsFixtureBusy(Boolean(onGuardarOverride));
     try {
-      const updated = onGuardarOverride
-        ? await onGuardarOverride(values)
-        : await actualizar.mutateAsync(values);
-      if (typeof document !== "undefined") {
-        const contrasteActualizado = calcularContrasteMarca(updated.colorPrimario);
-        document.documentElement.style.setProperty("--primary", contrasteActualizado.fondo);
-        document.documentElement.style.setProperty(
-          "--primary-foreground",
-          contrasteActualizado.texto,
-        );
-        document.documentElement.style.setProperty("--ring", contrasteActualizado.fondo);
-      }
+      const updated = await actualizar.mutateAsync(values);
+      // El layout del servidor vuelve a emitir la marca para ambos temas.
+      router.refresh();
       reset(toFormValues(updated));
       toast.success("Configuración guardada");
     } catch (error) {
@@ -240,8 +223,6 @@ export function ConfiguracionProvider({
       toast.error(
         "No pudimos guardar la configuración. Revisa tu conexión e intenta de nuevo.",
       );
-    } finally {
-      setIsFixtureBusy(false);
     }
   }
 
@@ -268,8 +249,8 @@ export function ConfiguracionProvider({
       errors,
       dirty,
       tabConError,
-      isSaving: actualizar.isPending || isFixtureBusy,
-      isUploadingLogo: subirLogo.isPending || isFixtureBusy,
+      isSaving: actualizar.isPending,
+      isUploadingLogo: subirLogo.isPending,
       logoError,
       activeTab,
       contrasteMarca,
